@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { approveLeads, approvedIds, removeLeads, sendNow, unreviewLeads, updateEmail } from "../actions";
+import { approveLeads, approvedIds, rebuildSites, removeLeads, sendNow, unreviewLeads, updateEmail, useTemplateSite } from "../actions";
 import type { Review } from "@/lib/types";
 import type { SendSummary } from "@/lib/send";
 
@@ -32,7 +32,15 @@ export type ReviewLead = {
   currentSite: string | null;
   siteScore: number | null;
   siteIssues: string[];
+  hasShots: boolean;
+  custom: boolean;
+  builtAt: string | null;
+  buildError: string | null;
+  buildAttempts: number;
+  buildNotes: string | null;
 };
+
+type Tab = "new" | "queued" | "approved";
 
 const CH_LABEL = { email: "✉️ Email", postcard: "📮 Postcard", call: "📞 Call list", none: "⛔ Can't reach" };
 
@@ -47,7 +55,13 @@ export default function ReviewBoard({
   lob: "test" | "live" | "none";
   blockers: { email: string[]; postcard: string[] };
 }) {
-  const [tab, setTab] = useState<"new" | "approved">(leads.some((l) => l.status === "new") ? "new" : "approved");
+  const [tab, setTab] = useState<Tab>(
+    leads.some((l) => l.status === "new") ? "new" : leads.some((l) => l.status === "queued") ? "queued" : "approved",
+  );
+  const pick = (t: Tab) => {
+    setTab(t);
+    setSel(new Set());
+  };
   const [sel, setSel] = useState<Set<number>>(new Set());
   const [pending, start] = useTransition();
   const [confirming, setConfirming] = useState(false);
@@ -156,11 +170,14 @@ export default function ReviewBoard({
       )}
 
       <div className="row gap wrap tabs">
-        <button className={tab === "new" ? "tab on" : "tab"} onClick={() => { setTab("new"); setSel(new Set()); }}>
-          Needs review ({leads.filter((l) => l.status === "new").length})
+        <button className={tab === "new" ? "tab on" : "tab"} onClick={() => pick("new")}>
+          1. Recommended ({leads.filter((l) => l.status === "new").length})
         </button>
-        <button className={tab === "approved" ? "tab on" : "tab"} onClick={() => { setTab("approved"); setSel(new Set()); }}>
-          Approved ({approved.length})
+        <button className={tab === "queued" ? "tab on" : "tab"} onClick={() => pick("queued")}>
+          2. Being built ({leads.filter((l) => l.status === "queued").length})
+        </button>
+        <button className={tab === "approved" ? "tab on" : "tab"} onClick={() => pick("approved")}>
+          3. Ready to send ({approved.length})
         </button>
         <span style={{ flex: 1 }} />
         <label className="row gap small">
@@ -171,19 +188,33 @@ export default function ReviewBoard({
           />
           Select all
         </label>
-        {tab === "new" ? (
+        {tab === "new" && (
           <>
             <button className="btn" disabled={!ids.length || pending} onClick={() => bulk(approveLeads)}>
-              ✓ Approve {ids.length || ""}
+              ✓ Approve and build {ids.length || ""}
             </button>
             <button className="btn danger" disabled={!ids.length || pending} onClick={() => bulk(removeLeads)}>
               ✕ Remove {ids.length || ""}
             </button>
           </>
-        ) : (
+        )}
+        {tab === "queued" && (
           <>
+            <button className="btn" disabled={!ids.length || pending} onClick={() => bulk(useTemplateSite)}>
+              Use basic site instead
+            </button>
+            <button className="btn danger" disabled={!ids.length || pending} onClick={() => bulk(removeLeads)}>
+              ✕ Remove {ids.length || ""}
+            </button>
+          </>
+        )}
+        {tab === "approved" && (
+          <>
+            <button className="btn" disabled={!ids.length || pending} onClick={() => bulk(rebuildSites)}>
+              ↻ Rebuild {ids.length || ""}
+            </button>
             <button className="btn" disabled={!ids.length || pending} onClick={() => bulk(unreviewLeads)}>
-              Move back to review
+              Move back
             </button>
             <button className="btn danger" disabled={!ids.length || pending} onClick={() => bulk(removeLeads)}>
               ✕ Remove {ids.length || ""}
@@ -192,11 +223,19 @@ export default function ReviewBoard({
         )}
       </div>
 
+      {tab === "queued" && shown.length > 0 && (
+        <p className="muted small" style={{ margin: 0 }}>
+          A homepage is researched and built for each of these, usually within an hour of approving. When one is done it moves to Ready to send, where you can look it over before anything goes out.
+        </p>
+      )}
+
       {shown.length === 0 && (
         <div className="card muted">
           {tab === "new"
-            ? "No leads waiting for review. New ones arrive every Monday morning, or press \"Find leads now\" on the dashboard."
-            : "Nothing approved yet."}
+            ? "No recommendations right now. New ones arrive every Monday morning, or press \"Find leads now\" on the dashboard."
+            : tab === "queued"
+              ? "Nothing being built. Approve a recommendation and its homepage gets built here."
+              : "Nothing ready yet."}
         </div>
       )}
 
@@ -241,20 +280,82 @@ function LeadCard({
           <span className="pill">No website</span>
         )}
         <span style={{ flex: 1 }} />
-        {l.status === "new" ? (
+        {l.status === "new" && (
           <>
-            <button className="btn small" disabled={busy} onClick={() => start(() => approveLeads([l.id]))}>✓ Approve</button>
+            <button className="btn small" disabled={busy} onClick={() => start(() => approveLeads([l.id]))}>✓ Approve and build</button>
             <button className="btn small danger" disabled={busy} onClick={() => start(() => removeLeads([l.id]))}>✕ Remove</button>
           </>
-        ) : (
-          <button className="btn small ghost" disabled={busy} onClick={() => start(() => unreviewLeads([l.id]))}>Undo approve</button>
+        )}
+        {l.status === "queued" && (
+          <>
+            <span className="pill">{l.buildError ? "Build hit a snag, retrying" : "Building…"}</span>
+            <button className="btn small ghost" disabled={busy} onClick={() => start(() => unreviewLeads([l.id]))}>Cancel</button>
+          </>
+        )}
+        {l.status === "approved" && (
+          <>
+            {!l.isSample && (
+              <button className="btn small ghost" disabled={busy} onClick={() => start(() => rebuildSites([l.id]))}>↻ Rebuild</button>
+            )}
+            <button className="btn small ghost" disabled={busy} onClick={() => start(() => unreviewLeads([l.id]))}>Move back</button>
+          </>
         )}
       </div>
+      {l.currentSite && (
+        <div className="shots">
+          <div className="shots-label">
+            Their site today{" "}
+            <a href={l.currentSite} target="_blank" rel="noreferrer" className="small">open ↗</a>
+          </div>
+          {l.hasShots ? (
+            <div className="shots-row">
+              <a href={`/api/shot?id=${l.id}&kind=desktop`} target="_blank" rel="noreferrer" className="shot desk">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/api/shot?id=${l.id}&kind=desktop`} alt={`${l.name} website on a computer`} loading="lazy" />
+                <span>Computer</span>
+              </a>
+              <a href={`/api/shot?id=${l.id}&kind=mobile`} target="_blank" rel="noreferrer" className="shot phone">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/api/shot?id=${l.id}&kind=mobile`} alt={`${l.name} website on a phone`} loading="lazy" />
+                <span>Phone</span>
+              </a>
+            </div>
+          ) : (
+            <div className="muted small">Screenshots are taken within the hour.</div>
+          )}
+        </div>
+      )}
+      {l.status === "queued" && l.buildError && (
+        <div className="small err" style={{ marginBottom: 8 }}>
+          Last try failed ({l.buildAttempts}x): {l.buildError}
+        </div>
+      )}
+      {l.buildNotes && l.status === "approved" && (
+        <details className="small" style={{ marginBottom: 8 }}>
+          <summary><b>What the homepage is based on</b></summary>
+          <p style={{ whiteSpace: "pre-wrap" }}>{l.buildNotes}</p>
+        </details>
+      )}
       <div className="lead-body">
-        <a className="thumb" href={`/p/${l.slug}`} target="_blank" rel="noreferrer" title="Open sample site">
-          <iframe src={`/p/${l.slug}`} loading="lazy" tabIndex={-1} title={`${l.name} preview`} />
-          <span>{l.leadType === "outdated" ? "Open redesign sample ↗" : "Open sample site ↗"}</span>
-        </a>
+        {l.status === "queued" ? (
+          <div className="thumb building">
+            <div>
+              <b>Building their homepage</b>
+              <p className="small muted">Researching {l.name} and designing a site from their real details.</p>
+            </div>
+          </div>
+        ) : (
+          <a className="thumb" href={`/p/${l.slug}`} target="_blank" rel="noreferrer" title="Open sample site">
+            <iframe src={`/p/${l.slug}`} loading="lazy" tabIndex={-1} title={`${l.name} preview`} />
+            <span>
+              {l.status === "new"
+                ? "Basic preview (the real one is built after you approve) ↗"
+                : l.custom
+                  ? "Open the homepage we built ↗"
+                  : "Open sample site ↗"}
+            </span>
+          </a>
+        )}
         <div className="facts">
           {l.currentSite && (
             <div>

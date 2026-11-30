@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { all, logEvent, run } from "@/lib/db";
+import { all, logEvent, one, run } from "@/lib/db";
 import { setStatus } from "@/lib/businesses";
 import { weeklyStep } from "@/lib/weekly";
 import { loadSamples } from "@/lib/sample";
@@ -15,8 +15,38 @@ function refresh() {
   revalidatePath("/", "layout");
 }
 
+/** Approving queues a custom homepage build; sample leads (and leads that already have one) skip straight to ready. */
 export async function approveLeads(ids: number[]) {
-  for (const id of ids) await setStatus(id, "approved", "Approved");
+  for (const id of ids) {
+    const b = await one<{ is_sample: number; custom_html: string | null }>(
+      "SELECT is_sample, custom_html FROM businesses WHERE id=?",
+      [id],
+    );
+    if (!b) continue;
+    if (b.is_sample || b.custom_html) await setStatus(id, "approved", "Approved");
+    else {
+      await run("UPDATE businesses SET build_error=NULL, build_attempts=0 WHERE id=?", [id]);
+      await setStatus(id, "queued", "Approved, homepage queued to be built");
+    }
+  }
+  refresh();
+}
+
+/** Throws away the built homepage and builds a fresh one. */
+export async function rebuildSites(ids: number[]) {
+  for (const id of ids) {
+    await run("UPDATE businesses SET build_error=NULL, build_attempts=0, updated_at=datetime('now') WHERE id=?", [id]);
+    await setStatus(id, "queued", "Rebuild requested");
+  }
+  refresh();
+}
+
+/** Gives up on the custom build and uses the basic template site instead. */
+export async function useTemplateSite(ids: number[]) {
+  for (const id of ids) {
+    await run("UPDATE businesses SET custom_html=NULL, custom_built_at=NULL, build_error=NULL WHERE id=?", [id]);
+    await setStatus(id, "approved", "Using the basic template site");
+  }
   refresh();
 }
 

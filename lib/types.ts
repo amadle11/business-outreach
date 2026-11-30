@@ -55,6 +55,11 @@ export type Business = {
   site_score: number | null;
   site_issues: string | null;
   site_checked_at: string | null;
+  custom_html: string | null;
+  custom_built_at: string | null;
+  build_error: string | null;
+  build_attempts: number;
+  build_notes: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -70,6 +75,7 @@ export type EventRow = {
 
 export const STATUSES = [
   "new",
+  "queued",
   "approved",
   "removed",
   "to_call",
@@ -82,8 +88,9 @@ export const STATUSES = [
 ] as const;
 
 export const STATUS_LABEL: Record<string, string> = {
-  new: "Needs review",
-  approved: "Approved, ready to send",
+  new: "Recommended",
+  queued: "Being built",
+  approved: "Site ready to send",
   to_call: "To call",
   removed: "Removed",
   contacted: "Contacted",

@@ -1,5 +1,6 @@
 # Runs the app's scheduled jobs by calling its cron URLs.
-# Needs two repository secrets: APP_URL (e.g. https://your-site.netlify.app) and CRON_SECRET.
+# Needs repository secrets APP_URL (e.g. https://your-site.netlify.app) and CRON_SECRET.
+# The worker job (screenshots + building homepages) also needs DATABASE_URL, DATABASE_AUTH_TOKEN and ANTHROPIC_API_KEY.
 name: Scheduled jobs
 
 on:
@@ -8,12 +9,13 @@ on:
     # odd minutes, and Monday gets hourly tries from 6 AM Eastern. Only the first one searches (?auto=1).
     - cron: "17 11-20 * * 1" # Mondays, hourly 11:17-20:17 UTC: find new leads (first success wins)
     - cron: "43 12 * * *" # Daily 12:43 UTC = 7:43 AM Eastern: check Gmail, send follow-ups
+    - cron: "29 11-23,0-3 * * *" # Hourly 7 AM-11 PM Eastern: screenshots + build approved homepages (skips fast if nothing to do)
   workflow_dispatch:
     inputs:
       job:
         description: "Which job to run"
         type: choice
-        options: [weekly, daily, recheck]
+        options: [weekly, daily, recheck, worker]
         default: daily
 
 jobs:
@@ -59,3 +61,37 @@ jobs:
             echo "$out" | grep -q '"more":true' || exit 0
             sleep 2
           done
+
+  worker:
+    # Also runs right after the Monday search so new recommendations get screenshots.
+    needs: [weekly]
+    if: always() && (github.event.schedule == '29 11-23,0-3 * * *' || github.event.schedule == '17 11-20 * * 1' || inputs.job == 'worker' || inputs.job == 'recheck')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency: { group: worker, cancel-in-progress: false }
+    steps:
+      - name: Anything to do?
+        id: check
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          out=$(curl -sS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/pending")
+          echo "$out"
+          echo "$out" | grep -q '"work":0' && echo "go=no" >> "$GITHUB_OUTPUT" || echo "go=yes" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.go == 'yes'
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.go == 'yes'
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+        if: steps.check.outputs.go == 'yes'
+      - name: Screenshots and homepage builds
+        if: steps.check.outputs.go == 'yes'
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_AUTH_TOKEN: ${{ secrets.DATABASE_AUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CHROME_PATH: /usr/bin/google-chrome
+        run: npx tsx scripts/worker.ts

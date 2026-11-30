@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
 import PreviewSite from "@/components/PreviewSite";
 import { getBySlug } from "@/lib/businesses";
-import { getSettings } from "@/lib/settings";
+import { getSettings, type Settings } from "@/lib/settings";
+import type { Business } from "@/lib/types";
 import { logEvent, run } from "@/lib/db";
 import { COOKIE, sessionValue } from "@/lib/auth";
 
@@ -28,9 +29,46 @@ export default async function Preview({
 
   // Count a view only when it's the business (not you, logged in) and not already counted as a QR scan.
   const isMe = (await cookies()).get(COOKIE)?.value === (await sessionValue());
-  if (!isMe && src !== "qr" && b.status !== "new" && b.status !== "approved") {
+  if (!isMe && src !== "qr" && !["new", "queued", "approved"].includes(b.status)) {
     await run("UPDATE businesses SET views = views + 1 WHERE id = ?", [b.id]);
     await logEvent(b.id, "view", `Sample site opened${src ? ` (from ${src})` : ""}`);
   }
+  if (b.custom_html) return <CustomSite b={b} s={s} />;
   return <PreviewSite b={b} s={s} />;
+}
+
+/** A homepage built for this business: shown full screen under a one-line note saying it's a sample. */
+function CustomSite({ b, s }: { b: Business; s: Settings }) {
+  const tel = s.my_phone ? s.my_phone.replace(/[^\d+]/g, "") : "";
+  return (
+    <div style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", background: "#fff" }}>
+      <div
+        style={{
+          background: "#0c0c0e",
+          color: "#d4d4d8",
+          font: "13px/1.4 system-ui, -apple-system, sans-serif",
+          textAlign: "center",
+          padding: "8px 16px",
+          flex: "none",
+        }}
+      >
+        A free {b.lead_type === "outdated" ? "redesign" : "website"} sample made for {b.name} by {s.my_name}.{" "}
+        {tel ? (
+          <>
+            Like it? Call or text{" "}
+            <a href={`tel:${tel}`} style={{ color: "#fff", fontWeight: 600 }}>
+              {s.my_phone}
+            </a>
+          </>
+        ) : (
+          "Like it? Reply to my message"
+        )}
+      </div>
+      <iframe
+        srcDoc={b.custom_html!}
+        title={b.name}
+        style={{ flex: 1, width: "100%", border: 0, display: "block" }}
+      />
+    </div>
+  );
 }

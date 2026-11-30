@@ -9,7 +9,10 @@ import ReviewBoard, { type ReviewLead } from "./ReviewBoard";
 export default async function ReviewPage() {
   const s = await getSettings();
   const rows = await all<Business>(
-    "SELECT * FROM businesses WHERE status IN ('new','approved') ORDER BY status DESC, lead_type = 'outdated' DESC, site_score DESC, rating IS NULL, review_count DESC, id",
+    "SELECT * FROM businesses WHERE status IN ('new','queued','approved') ORDER BY lead_type = 'outdated' DESC, site_score DESC, rating IS NULL, review_count DESC, id",
+  );
+  const shotIds = new Set(
+    (await all<{ business_id: number }>("SELECT business_id FROM shots WHERE kind='desktop'")).map((r) => Number(r.business_id)),
   );
   const leads: ReviewLead[] = rows.map((b) => ({
     id: b.id,
@@ -37,6 +40,12 @@ export default async function ReviewPage() {
     currentSite: b.lead_type === "outdated" ? b.listed_website : null,
     siteScore: b.site_score,
     siteIssues: parseJson<string[]>(b.site_issues, []),
+    hasShots: shotIds.has(b.id),
+    custom: !!b.custom_html,
+    builtAt: b.custom_built_at,
+    buildError: b.build_error,
+    buildAttempts: b.build_attempts ?? 0,
+    buildNotes: b.build_notes,
   }));
   const probs = setupProblems(s);
   return (

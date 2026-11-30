@@ -148,6 +148,17 @@ a.stat:hover { background: #fbfbfc; }
 .thumb iframe { width: 1200px; height: 900px; transform: scale(.25); transform-origin: 0 0; border: 0; pointer-events: none; }
 .thumb span { position: absolute; left: 10px; bottom: 10px; background: rgba(12,12,14,.85); color: #fff; font-size: 12px; font-weight: 550; padding: 5px 10px; border-radius: 99px; backdrop-filter: blur(6px); }
 .thumb.big { width: 100%; height: 520px; }
+.thumb.building { display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; background: repeating-linear-gradient(135deg, var(--bg), var(--bg) 10px, transparent 10px, transparent 20px); }
+.thumb.building p { margin: 6px 0 0; }
+.shots { margin-bottom: 14px; }
+.shots-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 8px; }
+.shots-label a { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.shots-row { display: flex; gap: 12px; align-items: flex-start; }
+.shot { position: relative; display: block; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); text-decoration: none; }
+.shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.shot.desk { width: 420px; height: 262px; }
+.shot.phone { width: 121px; height: 262px; }
+.shot span { position: absolute; left: 8px; bottom: 8px; background: rgba(12,12,14,.85); color: #fff; font-size: 11px; font-weight: 550; padding: 3px 8px; border-radius: 99px; }
 .thumb.big iframe { width: 200%; height: 1040px; transform: scale(.5); pointer-events: auto; }
 .facts { display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; min-width: 0; }
 .facts > div { display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: baseline; }
@@ -218,6 +229,8 @@ a.stat:hover { background: #fbfbfc; }
   .pagehead h1 { font-size: 24px; }
   .sendbar { flex-direction: column; align-items: stretch; top: 8px; }
   .thumb { width: 100%; }
+  .shot.desk { width: auto; flex: 1; height: 200px; }
+  .shot.phone { width: 92px; height: 200px; }
   .thumb iframe { width: 400%; height: 400%; }
 }
 

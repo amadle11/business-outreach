@@ -1,0 +1,421 @@
+/**
+ * Background worker, run by GitHub Actions (it needs a real browser and can take minutes, which Netlify can't do).
+ *
+ * 1. Screenshots: for every recommended "outdated site" lead, saves what their current site looks like on a
+ *    computer and on a phone, so the Review page can show it.
+ * 2. Builds: for every approved lead waiting in "Being built", researches the business (their current site,
+ *    Google listing, reviews, photos, the web) and has Claude design a custom homepage. It's saved on the lead
+ *    and the lead moves to "Ready to send".
+ *
+ * Env: DATABASE_URL, DATABASE_AUTH_TOKEN, APP_URL, ANTHROPIC_API_KEY, CHROME_PATH (path to Chrome).
+ * Optional: ONLY_ID (one lead), BUILD_LIMIT (default 6), SKIP_SHOTS=1, SKIP_BUILDS=1, OUT_DIR (also writes the HTML there).
+ */
+import fs from "node:fs";
+import path from "node:path";
+import Anthropic from "@anthropic-ai/sdk";
+import puppeteer, { type Browser, type Page } from "puppeteer-core";
+import { all, logEvent, one, run } from "../lib/db";
+import { parseJson, type Business, type Review } from "../lib/types";
+
+const APP_URL = (process.env.APP_URL || "https://anthony-builds.netlify.app").replace(/\/$/, "");
+const CHROME = process.env.CHROME_PATH || "/usr/bin/google-chrome";
+const ONLY_ID = process.env.ONLY_ID ? Number(process.env.ONLY_ID) : null;
+const BUILD_LIMIT = Number(process.env.BUILD_LIMIT || 6);
+const MAX_ATTEMPTS = 3;
+const MODEL = "claude-opus-5-5";
+const UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
+const UA_PHONE =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
+
+const log = (...a: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...a);
+
+// ---------- browser helpers ----------
+
+async function open(browser: Browser, url: string, phone = false): Promise<Page> {
+  const page = await browser.newPage();
+  await page.setUserAgent({ userAgent: phone ? UA_PHONE : UA });
+  await page.setViewport(
+    phone
+      ? { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
+      : { width: 1366, height: 850, deviceScaleFactor: 1 },
+  );
+  let res = null;
+  try {
+    res = await page.goto(url, { waitUntil: "networkidle2", timeout: 35000 });
+  } catch {
+    // Slow trackers keep some sites from ever going idle; whatever loaded is good enough.
+    res = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 25000 }).catch(() => null);
+  }
+  // Don't save Chrome's own error page or a "blocked" page as if it were their site.
+  if (page.url().startsWith("chrome-error:") || (res && res.status() >= 400)) {
+    await page.close();
+    throw new Error(`Site didn't load (${res ? `HTTP ${res.status()}` : "no response"})`);
+  }
+  await new Promise((r) => setTimeout(r, 2000));
+  return page;
+}
+
+async function shoot(page: Page, quality: number) {
+  const buf = await page.screenshot({ type: "jpeg", quality });
+  return Buffer.from(buf).toString("base64");
+}
+
+// ---------- 1. screenshots ----------
+
+async function takeScreenshots(browser: Browser) {
+  const rows = await all<Business>(
+    `SELECT * FROM businesses b WHERE lead_type='outdated' AND listed_website IS NOT NULL
+       AND status IN ('new','queued','approved') ${ONLY_ID ? "AND id=" + ONLY_ID : ""}
+       AND NOT EXISTS (SELECT 1 FROM shots s WHERE s.business_id=b.id) ORDER BY id LIMIT 25`,
+  );
+  log(`Screenshots needed: ${rows.length}`);
+  for (const b of rows) {
+    const url = b.listed_website!;
+    try {
+      const d = await open(browser, url);
+      const desktop = await shoot(d, 72);
+      await d.close();
+      const m = await open(browser, url, true);
+      const mobile = await shoot(m, 60);
+      await m.close();
+      await saveShot(b.id, "desktop", desktop);
+      await saveShot(b.id, "mobile", mobile);
+      log(`  ✓ ${b.name}`);
+    } catch (e) {
+      // Mark it so we don't retry forever; the Review page just says screenshots aren't available.
+      await saveShot(b.id, "failed", "");
+      log(`  ✕ ${b.name}: ${(e as Error).message}`);
+    }
+  }
+}
+
+async function saveShot(id: number, kind: string, data: string) {
+  await run(
+    "INSERT INTO shots (business_id, kind, data) VALUES (?,?,?) ON CONFLICT(business_id, kind) DO UPDATE SET data=excluded.data, created_at=datetime('now')",
+    [id, kind, data],
+  );
+}
+
+// ---------- 2. research ----------
+
+type SitePage = { url: string; title: string; text: string };
+type Research = {
+  pages: SitePage[];
+  siteImages: { url: string; alt: string; w: number; h: number }[];
+  colors: string[];
+  logo: string | null;
+  screenshot: string | null; // base64 jpeg of their homepage
+  photos: { url: string; b64: string | null }[]; // Google listing photos
+};
+
+const PAGE_HINT = /menu|about|service|our-story|story|team|special|pricing|price|treatment|gallery|catering|contact|hours/i;
+
+async function readPage(page: Page) {
+  return page.evaluate(() => {
+    const text = (document.body?.innerText || "").replace(/\n{3,}/g, "\n\n").trim();
+    const imgs = Array.from(document.images)
+      .map((i) => ({ url: i.currentSrc || i.src, alt: i.alt || "", w: i.naturalWidth, h: i.naturalHeight }))
+      .filter((i) => i.url.startsWith("http") && i.w >= 300 && i.h >= 200);
+    // Background images on big blocks (hero banners are often done this way).
+    const bgs: { url: string; alt: string; w: number; h: number }[] = [];
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>("section, header, div")).slice(0, 400)) {
+      const bg = getComputedStyle(el).backgroundImage;
+      const m = bg && bg.match(/url\(["']?(https?:[^"')]+)["']?\)/);
+      const r = el.getBoundingClientRect();
+      if (m && r.width >= 500 && r.height >= 250) bgs.push({ url: m[1], alt: "background", w: Math.round(r.width), h: Math.round(r.height) });
+    }
+    const logoEl = document.querySelector<HTMLImageElement>(
+      'img[src*="logo" i], img[alt*="logo" i], header img, .logo img, #logo img',
+    );
+    const colors: Record<string, number> = {};
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>("a, button, h1, h2, h3, header, nav, footer")).slice(0, 300)) {
+      const cs = getComputedStyle(el);
+      for (const c of [cs.color, cs.backgroundColor]) {
+        if (!c || c === "rgba(0, 0, 0, 0)" || /rgb\((\d+), \1, \1\)/.test(c.replace(/\s/g, " "))) continue;
+        colors[c] = (colors[c] || 0) + 1;
+      }
+    }
+    const links = Array.from(document.querySelectorAll<HTMLAnchorElement>("a[href]"))
+      .map((a) => ({ href: a.href, label: (a.innerText || "").trim().slice(0, 40) }))
+      .filter((l) => l.href.startsWith(location.origin) && !l.href.includes("#"));
+    return {
+      title: document.title,
+      text,
+      imgs: [...imgs, ...bgs],
+      logo: logoEl?.currentSrc || logoEl?.src || null,
+      colors: Object.entries(colors).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([c]) => c),
+      links,
+    };
+  });
+}
+
+async function fetchB64(url: string): Promise<string | null> {
+  try {
+    const r = await fetch(url, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(20000) });
+    if (!r.ok || !(r.headers.get("content-type") || "").startsWith("image/jpeg")) return null;
+    const buf = Buffer.from(await r.arrayBuffer());
+    return buf.length > 3_500_000 ? null : buf.toString("base64");
+  } catch {
+    return null;
+  }
+}
+
+async function research(browser: Browser, b: Business): Promise<Research> {
+  const out: Research = { pages: [], siteImages: [], colors: [], logo: null, screenshot: null, photos: [] };
+
+  const names = parseJson<{ name: string }[]>(b.photos, []).map((p) => p.name).slice(0, 8);
+  for (const n of names) {
+    const url = `${APP_URL}/api/photo?name=${encodeURIComponent(n)}&w=1600`;
+    // A small copy so Claude can see what each photo shows and pick the right ones.
+    const b64 = out.photos.length < 6 ? await fetchB64(`${APP_URL}/api/photo?name=${encodeURIComponent(n)}&w=640`) : null;
+    out.photos.push({ url, b64 });
+  }
+
+  if (b.listed_website) {
+    try {
+      const home = await open(browser, b.listed_website);
+      out.screenshot = await shoot(home, 70);
+      const h = await readPage(home);
+      await home.close();
+      out.pages.push({ url: b.listed_website, title: h.title, text: h.text.slice(0, 9000) });
+      out.logo = h.logo;
+      out.colors = h.colors;
+      const seen = new Set<string>();
+      const imgs = [...h.imgs];
+      const subs = h.links
+        .filter((l) => PAGE_HINT.test(l.href + " " + l.label))
+        .map((l) => l.href.replace(/\/$/, ""))
+        .filter((u) => u !== b.listed_website!.replace(/\/$/, "") && !seen.has(u) && seen.add(u))
+        .slice(0, 4);
+      for (const u of subs) {
+        try {
+          const p = await open(browser, u);
+          const r = await readPage(p);
+          await p.close();
+          out.pages.push({ url: u, title: r.title, text: r.text.slice(0, 7000) });
+          imgs.push(...r.imgs);
+        } catch {
+          /* skip pages that don't load */
+        }
+      }
+      const seenImg = new Set<string>();
+      out.siteImages = imgs.filter((i) => !seenImg.has(i.url) && seenImg.add(i.url)).slice(0, 16);
+    } catch (e) {
+      log(`  (couldn't read their site: ${(e as Error).message})`);
+    }
+  }
+  return out;
+}
+
+// ---------- 3. build with Claude ----------
+
+const SYSTEM = `You are a senior web designer and front-end developer at a small studio. You design homepages for local small businesses that look like they cost several thousand dollars: confident typography, generous spacing, strong photography, a clear call to action, and flawless on phones.
+
+You are making a free sample homepage for a real business, to show the owner what their site could look like. The owner will judge it on two things: does it look professional, and is it accurate about THEIR business. A single made-up detail (a fake award, a wrong year, an invented menu item or price, a made-up staff name) ruins the pitch, so accuracy beats completeness.
+
+Accuracy rules:
+- Use only facts found in the research provided or in your web searches about this exact business (same name AND same town). If a search result might be a different business, don't use it.
+- Never invent prices, menu items, services, years in business, awards, staff names, certifications, or statistics. Leave a section out rather than fill it with guesses. Generic, true-for-any-business copy ("Fresh, made to order" for a pizzeria) is fine in small doses; specific claims must be sourced.
+- Reviews: quote only real reviews provided below, word for word (you may trim with an ellipsis), with the reviewer's first name and last initial.
+- Phone, address and hours must match the Google listing exactly.
+
+Design rules:
+- One complete, self-contained HTML file: inline <style>, no external JS libraries, no build step. Google Fonts via <link> is fine. Tiny inline JS is fine (e.g. mobile menu toggle) but the page must work without it.
+- Images: use ONLY the image URLs given below (their Google listing photos and images from their current site). Never use stock photo URLs or URLs you guessed. If there are few or no usable photos, design a typographic/color-led layout that still looks premium (rich color blocks, patterns made with CSS, large type). Use object-fit: cover and give every image width/height or aspect-ratio so nothing jumps. Add loading="lazy" to images below the fold.
+- If the business has an established brand (logo, colors) on their current site, respect it: reuse their logo image and build the palette around their colors, executed far better. Otherwise pick a palette and type pairing that fits the industry and neighborhood.
+- Structure, adapted to the business: a hero with the name, a one-line promise, and a "Call" button plus one secondary action (directions or menu); quick facts strip (hours today/rating/address); what they offer (menu highlights or services, only if sourced); about/story (only if sourced); real reviews; hours + location with a Google Maps embed (<iframe src="https://www.google.com/maps?q=URL-ENCODED-NAME-AND-ADDRESS&output=embed">); a closing call to action; a simple footer.
+- Mobile first: test your CSS mentally at 375px wide. Add a sticky bottom "Call" bar on phones. Tap targets at least 44px. No horizontal scrolling. Include <meta name="viewport" content="width=device-width, initial-scale=1">.
+- Every link that leaves the page (tel:, maps, social, ordering) must have target="_top" (the page is shown inside a frame). In-page anchor links stay normal.
+- No contact forms, no newsletter signups, no cookie banners, no "lorem ipsum", no placeholder text, no "[insert X]". No mention of the studio, of AI, or that this is a sample (that note is added separately).
+- Don't link to pages that don't exist. Linking to their real existing online ordering or booking page (if you found one) is good.
+- Accessibility: semantic landmarks, alt text, sufficient color contrast.
+
+Output format, exactly:
+<notes>
+4-8 short lines for the person pitching this business: the main sources you used, any facts you chose to leave out because you couldn't confirm them, and anything they should double-check.
+</notes>
+<homepage>
+<!DOCTYPE html>
+...the complete HTML document...
+</homepage>`;
+
+function businessFacts(b: Business, r: Research) {
+  const reviews = parseJson<Review[]>(b.reviews, []);
+  const hours = parseJson<string[]>(b.hours, []);
+  const socials = parseJson<string[]>(b.socials, []);
+  const lines = [
+    `Business: ${b.name}`,
+    `Google category: ${b.category ?? "unknown"} (${b.primary_type ?? ""})`,
+    `Address: ${b.address ?? "none listed"}`,
+    `Phone: ${b.phone ?? "none listed"}`,
+    `Rating: ${b.rating ? `${b.rating} stars from ${b.review_count} Google reviews` : "no ratings yet"}`,
+    `Hours:\n${hours.length ? hours.map((h) => "  " + h).join("\n") : "  not listed"}`,
+    `Google Maps listing: ${b.maps_url ?? "n/a"}`,
+    `Social pages: ${socials.join(", ") || "none listed"}`,
+    `Current website: ${b.listed_website ?? "none (they don't have one)"}`,
+  ];
+  if (b.site_issues) lines.push(`Problems with their current site: ${parseJson<string[]>(b.site_issues, []).join("; ")}`);
+  lines.push(
+    `\nGoogle reviews (real, may be quoted):\n` +
+      (reviews.length
+        ? reviews.map((x) => `- ${x.rating}★ by ${x.author} (${x.when}): "${x.text.replace(/\s+/g, " ")}"`).join("\n")
+        : "none"),
+  );
+  if (r.photos.length)
+    lines.push(
+      `\nGoogle listing photos (usable URLs; the attached images labeled "Google photo N" show what each one is):\n` +
+        r.photos.map((p, i) => `- Google photo ${i + 1}: ${p.url}`).join("\n"),
+    );
+  if (r.logo) lines.push(`\nTheir logo (from current site): ${r.logo}`);
+  if (r.colors.length) lines.push(`Colors used on their current site: ${r.colors.join(", ")}`);
+  if (r.siteImages.length)
+    lines.push(
+      `\nImages on their current site (usable URLs):\n` +
+        r.siteImages.map((i) => `- ${i.url} (${i.w}x${i.h}${i.alt ? `, alt: "${i.alt.slice(0, 80)}"` : ""})`).join("\n"),
+    );
+  for (const p of r.pages) lines.push(`\n--- Text from their site: ${p.url} (${p.title}) ---\n${p.text}`);
+  return lines.join("\n");
+}
+
+async function buildWithClaude(client: Anthropic, b: Business, r: Research) {
+  const content: Anthropic.ContentBlockParam[] = [];
+  if (r.screenshot) {
+    content.push({ type: "text", text: "Screenshot of their current homepage (desktop):" });
+    content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: r.screenshot } });
+  }
+  r.photos.forEach((p, i) => {
+    if (!p.b64) return;
+    content.push({ type: "text", text: `Google photo ${i + 1}:` });
+    content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: p.b64 } });
+  });
+  content.push({
+    type: "text",
+    text: `Research on the business:\n\n${businessFacts(b, r)}\n\nFirst, run a few web searches about "${b.name}" in ${b.city ?? "their town"}, NJ to learn what they're known for (their story, specialties, menu or services, ordering/booking links, press). Only use results that are clearly this business. Then design and write the homepage.`,
+  });
+
+  const messages: Anthropic.MessageParam[] = [{ role: "user", content }];
+  let final: Anthropic.Message | null = null;
+  for (let turn = 0; turn < 5; turn++) {
+    const stream = client.messages.stream({
+      model: MODEL,
+      max_tokens: 64000,
+      thinking: { type: "adaptive" },
+      output_config: { effort: "high" },
+      system: SYSTEM,
+      tools: [{ type: "web_search_20260209", name: "web_search", max_uses: 6 }],
+      messages,
+    });
+    final = await stream.finalMessage();
+    if (final.stop_reason !== "pause_turn") break;
+    messages.push({ role: "assistant", content: final.content });
+  }
+  if (!final) throw new Error("No response");
+  if (final.stop_reason === "refusal") throw new Error("Claude declined to build this one");
+  if (final.stop_reason === "max_tokens") throw new Error("Response ran out of room before the page was finished");
+
+  const text = final.content
+    .filter((c): c is Anthropic.TextBlock => c.type === "text")
+    .map((c) => c.text)
+    .join("");
+  const html = text.match(/<homepage>\s*([\s\S]*?)\s*<\/homepage>/)?.[1]?.trim() ?? "";
+  const notes = text.match(/<notes>\s*([\s\S]*?)\s*<\/notes>/)?.[1]?.trim() ?? "";
+  const problem = checkHtml(html, b);
+  if (problem) throw new Error(problem);
+  log(`  tokens: in ${final.usage.input_tokens}, out ${final.usage.output_tokens}`);
+  return { html, notes };
+}
+
+function checkHtml(html: string, b: Business): string | null {
+  if (!/^<!DOCTYPE html>/i.test(html)) return "Page didn't start with <!DOCTYPE html>";
+  if (!/<\/html>\s*$/i.test(html)) return "Page was cut off";
+  if (html.length < 6000) return "Page was too short";
+  if (!/name=["']viewport["']/i.test(html)) return "Page is missing the mobile viewport tag";
+  const words = b.name.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 3);
+  if (words.length && !words.some((w) => html.toLowerCase().includes(w))) return "Page doesn't mention the business name";
+  if (/lorem ipsum|\[insert|placeholder\.com|unsplash\.com|pexels\.com/i.test(html)) return "Page has placeholder content";
+  return null;
+}
+
+async function buildSites(browser: Browser) {
+  if (!process.env.ANTHROPIC_API_KEY) {
+    log("ANTHROPIC_API_KEY isn't set, so no homepages can be built.");
+    return;
+  }
+  const client = new Anthropic();
+  const rows = await all<Business>(
+    `SELECT * FROM businesses WHERE status='queued' ${ONLY_ID ? "AND id=" + ONLY_ID : ""} ORDER BY updated_at, id LIMIT ?`,
+    [BUILD_LIMIT],
+  );
+  log(`Homepages to build: ${rows.length}`);
+  // Two at a time keeps a batch of six to about ten minutes.
+  const queue = [...rows];
+  const worker = async () => {
+    for (let b = queue.shift(); b; b = queue.shift()) await buildOne(browser, client, b);
+  };
+  await Promise.all([worker(), worker()]);
+}
+
+async function buildOne(browser: Browser, client: Anthropic, b: Business) {
+  const t0 = Date.now();
+  log(`Building ${b.name} (#${b.id})`);
+  try {
+    const r = await research(browser, b);
+    const { html, notes } = await buildWithClaude(client, b, r);
+    const res = await run(
+      `UPDATE businesses SET custom_html=?, custom_built_at=datetime('now'), build_notes=?, build_error=NULL,
+         status='approved', updated_at=datetime('now') WHERE id=? AND status='queued'`,
+      [html, notes, b.id],
+    );
+    if (res.rowsAffected) await logEvent(b.id, "status", "Custom homepage built, ready to send");
+    if (process.env.OUT_DIR) {
+      fs.mkdirSync(process.env.OUT_DIR, { recursive: true });
+      fs.writeFileSync(path.join(process.env.OUT_DIR, `${b.slug}.html`), html);
+      fs.writeFileSync(path.join(process.env.OUT_DIR, `${b.slug}.notes.txt`), notes);
+    }
+    log(`  ✓ ${b.name} in ${Math.round((Date.now() - t0) / 1000)}s`);
+  } catch (e) {
+    const msg = e instanceof Anthropic.APIError ? `API error ${e.status}: ${e.message}` : (e as Error).message;
+    const attempts = (b.build_attempts ?? 0) + 1;
+    log(`  ✕ ${b.name}: ${msg}`);
+    if (attempts >= MAX_ATTEMPTS) {
+      await run(
+        "UPDATE businesses SET build_attempts=?, build_error=?, status='approved', updated_at=datetime('now') WHERE id=? AND status='queued'",
+        [attempts, `Gave up after ${attempts} tries (${msg}); using the basic site`, b.id],
+      );
+      await logEvent(b.id, "status", "Custom build failed; using the basic template site");
+    } else {
+      await run("UPDATE businesses SET build_attempts=?, build_error=?, updated_at=datetime('now') WHERE id=?", [
+        attempts,
+        msg.slice(0, 300),
+        b.id,
+      ]);
+    }
+  }
+}
+
+// ---------- main ----------
+
+async function main() {
+  const browser = await puppeteer.launch({
+    executablePath: CHROME,
+    headless: true,
+    args: ["--no-sandbox", "--disable-dev-shm-usage"],
+  });
+  try {
+    if (!process.env.SKIP_SHOTS) await takeScreenshots(browser);
+    if (!process.env.SKIP_BUILDS) await buildSites(browser);
+  } finally {
+    await browser.close();
+  }
+  const left = await one<{ n: number }>("SELECT count(*) AS n FROM businesses WHERE status='queued'");
+  log(`Done. Still waiting to be built: ${left?.n ?? 0}`);
+}
+
+main().then(
+  () => process.exit(0),
+  (e) => {
+    console.error(e);
+    process.exit(1);
+  },
+);

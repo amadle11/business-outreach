@@ -94,6 +94,18 @@ const MIGRATIONS = [
   "ALTER TABLE businesses ADD COLUMN site_score INTEGER",
   "ALTER TABLE businesses ADD COLUMN site_issues TEXT",
   "ALTER TABLE businesses ADD COLUMN site_checked_at TEXT",
+  "ALTER TABLE businesses ADD COLUMN custom_html TEXT",
+  "ALTER TABLE businesses ADD COLUMN custom_built_at TEXT",
+  "ALTER TABLE businesses ADD COLUMN build_error TEXT",
+  "ALTER TABLE businesses ADD COLUMN build_attempts INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE businesses ADD COLUMN build_notes TEXT",
+  `CREATE TABLE IF NOT EXISTS shots (
+    business_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    data TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (business_id, kind)
+  )`,
 ];
 
 async function migrate(c: Client) {

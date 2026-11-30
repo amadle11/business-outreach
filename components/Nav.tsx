@@ -20,7 +20,7 @@ export function Icon({ d }: { d: string }) {
 
 const TITLES: [RegExp, string, string][] = [
   [/^\/$/, "Home", "What needs you today"],
-  [/^\/review/, "Review", "This week's leads. Approve the good ones and send."],
+  [/^\/review/, "Review", "Approve the businesses worth pitching. Each one gets a custom homepage built, then you send."],
   [/^\/calls/, "Calls", "Who to call today"],
   [/^\/tracker/, "Tracker", "Everyone you've reached out to"],
   [/^\/settings/, "Settings", "Your info, messages and search"],
