@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { cronAuthorized } from "@/lib/cron";
-import { one } from "@/lib/db";
+import { one, run } from "@/lib/db";
 import { weeklyStep } from "@/lib/weekly";
 import { notifySelf } from "@/lib/send";
 import { appUrl, getSettings, setSetting } from "@/lib/settings";
@@ -17,6 +17,11 @@ export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
   const fresh = params.get("fresh") === "1";
   try {
+    // ?recheck=1: run this week's waiting leads through the checks again (after the rules change).
+    if (params.get("recheck") === "1") {
+      const r = await run("UPDATE businesses SET status='checking' WHERE status='new' AND is_sample=0");
+      return NextResponse.json({ done: false, requeued: r.rowsAffected });
+    }
     // GitHub's scheduler can run hours late or skip, so Monday has several tries (?auto=1).
     // Only the first one that gets through does the search; the rest stop here.
     if (fresh && params.get("auto") === "1") {

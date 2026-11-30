@@ -146,7 +146,10 @@ export async function findLeadsChunk(opts: { fresh?: boolean; maxSearches?: numb
       if (p.businessStatus && p.businessStatus !== "OPERATIONAL") continue;
       const state = comp(p, "administrative_area_level_1", true);
       if (state && state !== "NJ") continue;
-      const site = p.websiteUri;
+      let site = p.websiteUri;
+      // Google sometimes lists a google.com/url?q=<real site> redirect: unwrap it.
+      const wrapped = site?.match(/google\.[a-z.]+\/url\?(?:.*&)?q=([^&]+)/i)?.[1];
+      if (wrapped) site = decodeURIComponent(wrapped);
       const hasRealSite = !!site && !NOT_A_WEBSITE.test(site);
       if (hasRealSite && mode === "no_site") {
         skipped++;
@@ -196,8 +199,9 @@ export async function findLeadsChunk(opts: { fresh?: boolean; maxSearches?: numb
         business_status: p.businessStatus ?? null,
         search_query: query,
         lead_type: hasRealSite ? "outdated" : "no_site",
-        // Businesses with a site stay hidden until their site has been checked.
-        status: hasRealSite ? "checking" : "new",
+        // Everyone stays hidden until checked: real sites get audited, "no site" ones get a search
+        // for a website Google doesn't know about.
+        status: "checking",
       });
       added++;
     }

@@ -13,12 +13,12 @@ on:
       job:
         description: "Which job to run"
         type: choice
-        options: [weekly, daily]
+        options: [weekly, daily, recheck]
         default: daily
 
 jobs:
   weekly:
-    if: github.event.schedule == '17 11-20 * * 1' || inputs.job == 'weekly'
+    if: github.event.schedule == '17 11-20 * * 1' || inputs.job == 'weekly' || inputs.job == 'recheck'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -29,6 +29,10 @@ jobs:
         run: |
           q="?fresh=1"
           [ "${{ github.event_name }}" = "schedule" ] && q="?fresh=1&auto=1"
+          if [ "${{ inputs.job }}" = "recheck" ]; then
+            curl -sS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/weekly?recheck=1"; echo
+            q=""
+          fi
           for i in $(seq 1 60); do
             out=$(curl -sS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/weekly$q")
             echo "$out"

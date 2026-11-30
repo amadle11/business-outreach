@@ -17,12 +17,22 @@ export type Audit = {
   emails: string[];
   issues: string[];
   score: number;
+  /** True only when at least one problem a business owner would clearly agree is a problem was found. */
+  major: boolean;
+  /** Why the site was skipped without judging it (blocked us, chain location page, etc.). */
+  skipped: string | null;
 };
 
-const UA = "Mozilla/5.0 (compatible; LocalSiteCheck/1.0)";
+const UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const YEAR = new Date().getFullYear();
 
-async function get(url: string, timeoutMs = 5000): Promise<{ ok: boolean; status: number; url: string; html: string } | null> {
+type Got = { ok: boolean; status: number; url: string; html: string } | null;
+/** Set when the last get() failed because the domain doesn't exist at all (a real, dead website). */
+let lastDnsFail = false;
+
+export async function get(url: string, timeoutMs = 6000): Promise<Got> {
+  lastDnsFail = false;
   try {
     const res = await fetch(url, {
       redirect: "follow",
@@ -32,8 +42,27 @@ async function get(url: string, timeoutMs = 5000): Promise<{ ok: boolean; status
     const type = res.headers.get("content-type") || "";
     const html = type.includes("html") || type === "" ? (await res.text()).slice(0, 600_000) : "";
     return { ok: res.ok, status: res.status, url: res.url, html };
-  } catch {
+  } catch (e) {
+    const code = (e as { cause?: { code?: string } })?.cause?.code;
+    lastDnsFail = code === "ENOTFOUND";
     return null;
+  }
+}
+
+/** Does this domain resolve to anything at all? (true = something answers, even an error page) */
+export async function domainExists(url: string): Promise<{ exists: boolean; page: Got }> {
+  const page = await get(url, 5000);
+  return { exists: !!page || !lastDnsFail, page };
+}
+
+/** A location page of a chain (sportclips.com/us-nj-..., tonybeef.com/somers-point): not a local site to pitch. */
+export function looksLikeChainPage(url: string) {
+  try {
+    const u = new URL(/^https?:\/\//.test(url) ? url : `http://${url}`);
+    const path = u.pathname.replace(/\/+$/, "").toLowerCase();
+    return path !== "" && !/^\/(index\.(php|html?|asp)|home|default\.aspx?)$/.test(path);
+  } catch {
+    return false;
   }
 }
 
@@ -98,19 +127,34 @@ export async function auditSite(rawUrl: string): Promise<Audit> {
     emails: [],
     issues: [],
     score: 0,
+    major: false,
+    skipped: null,
   };
   let score = 0;
-  const add = (points: number, issue: string) => {
+  const add = (points: number, issue: string, major = false) => {
     score += points;
     a.issues.push(issue);
+    if (major) a.major = true;
   };
+  if (looksLikeChainPage(rawUrl)) {
+    a.skipped = "chain or franchise location page";
+    return a;
+  }
 
-  const [secure, plain] = await Promise.all([get(`https://${host}/`), get(`http://${host}/`)]);
+  const secure = await get(`https://${host}/`);
+  const secureDns = lastDnsFail;
+  const plain = secure && secure.ok ? null : await get(`http://${host}/`);
   const page = secure && secure.status < 500 ? secure : plain;
   a.https = !!secure && secure.status < 500 && secure.url.startsWith("https://");
   if (!page || page.status >= 400 || !page.html) {
-    a.issues.push(page ? `Website returns an error (${page.status})` : "Website doesn't load at all");
-    a.score = 100;
+    if (!page && secureDns && lastDnsFail) {
+      // The domain itself is gone: their Google listing points at a dead website.
+      add(90, "The website on their Google listing no longer exists", true);
+      a.score = 90;
+      return a;
+    }
+    // Blocked us, timed out, or a server hiccup: we can't judge it, so don't pitch on a guess.
+    a.skipped = page ? `site answered ${page.status}` : "site didn't respond";
     return a;
   }
   a.reachable = true;
@@ -119,29 +163,35 @@ export async function auditSite(rawUrl: string): Promise<Audit> {
   const lower = html.toLowerCase();
   const text = visibleText(html);
 
+  // Cloudflare/bot challenge pages aren't their real site.
+  if (/just a moment|cf-browser-verification|challenge-platform|attention required/i.test(html.slice(0, 20000))) {
+    a.skipped = "bot check page";
+    return a;
+  }
+  const builder = /wixstatic|wix\.com website builder|squarespace|shopify|godaddy\.com\/websites|weebly|webflow|duda|toasttab|popmenu|bentobox|spothopper|owner\.com/i.test(html);
   if (!a.https) add(25, 'No secure connection (https): Chrome shows "Not secure" next to the address');
 
   a.mobileFriendly = /<meta[^>]+name=["']viewport["']/i.test(html);
-  if (!a.mobileFriendly) add(30, "Not built for phones: on a phone the page shows up tiny and zoomed out");
+  if (!a.mobileFriendly) add(35, "Not built for phones: on a phone the page shows up tiny and zoomed out", true);
 
   const years = [...text.matchAll(/(?:©|&copy;|copyright)\s*(?:\d{4}\s*[-–]\s*)?(\d{4})/gi)].map((m) => Number(m[1]));
   const valid = years.filter((y) => y >= 1995 && y <= YEAR);
   if (valid.length) {
     a.copyrightYear = Math.max(...valid);
     const age = YEAR - a.copyrightYear;
-    if (age >= 5) add(20, `Footer still says © ${a.copyrightYear}, so it looks abandoned`);
+    if (age >= 5) add(20, `Footer still says © ${a.copyrightYear}, so it looks abandoned`, !a.https);
     else if (age >= 2) add(10, `Footer says © ${a.copyrightYear}`);
   }
 
   const gen = html.match(/<meta[^>]+name=["']generator["'][^>]+content=["']([^"']+)/i)?.[1];
   if (gen) a.tech.push(gen);
-  if (/frontpage/i.test(gen || "") || /_vti_/i.test(html)) add(25, "Built with Microsoft FrontPage (early-2000s software)");
-  if (/swfobject|\.swf["']/i.test(html)) add(20, "Uses Flash, which no browser supports anymore");
+  if (/frontpage/i.test(gen || "") || /_vti_/i.test(html)) add(35, "Built with Microsoft FrontPage (early-2000s software)", true);
+  if (/swfobject|\.swf["']/i.test(html)) add(35, "Uses Flash, which no browser supports anymore", true);
   if (/best viewed (in|with)/i.test(text)) add(15, 'Still says "best viewed in" an old browser');
   if (/hit counter|site ?meter|visitor(s)? since|you are visitor/i.test(lower)) add(15, "Has an old-school visitor counter");
   if ((html.match(/<table/gi) || []).length >= 6 && !/<(header|nav|section|main)\b/i.test(html))
     add(15, "Old table-based page layout from the 2000s");
-  if (/<frameset|<frame\s/i.test(html)) add(20, "Uses frames, a 1990s web technique");
+  if (/<frameset|<frame\s/i.test(html)) add(35, "Uses frames, a 1990s web technique", true);
   if (/<marquee|<blink/i.test(html)) add(15, "Has scrolling/blinking text effects from the 90s");
   const jq = html.match(/jquery[.-]?(1\.\d+(\.\d+)?)/i)?.[1];
   if (jq) {
@@ -154,13 +204,14 @@ export async function auditSite(rawUrl: string): Promise<Audit> {
   if (/godaddy|starfield technologies/i.test(html)) a.tech.push("GoDaddy builder");
 
   if (/default index\.html|it works!|welcome to nginx|apache2 ubuntu default|this domain is parked|domain (is )?for sale|account suspended/i.test(text))
-    add(60, "Shows a placeholder, parked or suspended page instead of the business's website");
+    add(80, "Shows a placeholder, parked or suspended page instead of the business's website", true);
   if (/lorem ipsum|\{\{\s*\w+\s*\}\}|\bslide 1\b|mysite|your (business|company) name here|sample page/i.test(text))
     add(15, "Has leftover template or placeholder text visible to customers");
-  if (/(casino|kasyno|slot gacor|judi|togel|viagra|cialis|payday loan|betting)/i.test(text))
-    add(60, "Looks hacked or taken over: the site shows gambling/spam content");
-  if (!/href=["']tel:/i.test(html)) add(10, "No tap-to-call phone link");
-  if (text.trim().length < 300) add(15, "Almost no content on the homepage");
+  // Only unmistakable spam-injection words. Plain "casino"/"betting" are normal near Atlantic City.
+  const spam = text.match(/slot gacor|situs (judi|slot)|judi online|togel|bandar (judi|togel)|kasyno|viagra|cialis|replica watches/gi) || [];
+  if (spam.length >= 2) add(80, "Looks hacked: spam links (gambling/pills) are showing on the site", true);
+  if (!/href=["']tel:/i.test(html)) add(5, "No tap-to-call phone link");
+  if (!builder && a.mobileFriendly === false && text.trim().length < 300) add(10, "Almost no content on the homepage");
 
   a.emails = extractEmails(html);
   if (!a.emails.length) {
