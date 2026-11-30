@@ -158,6 +158,7 @@ export const DEFAULTS: Record<string, string> = {
   run_added: "0",
   run_searches: "0",
   last_inbox_check: "",
+  last_weekly_done: "",
   min_reviews: "0",
 };
 

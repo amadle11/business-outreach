@@ -4,8 +4,10 @@ name: Scheduled jobs
 
 on:
   schedule:
-    - cron: "0 13 * * 1" # Mondays 13:00 UTC = 8 AM Eastern (9 AM in summer): find new leads
-    - cron: "0 14 * * *" # Daily 14:00 UTC = 9 AM Eastern: check Gmail, send follow-ups
+    # GitHub runs schedules late (sometimes hours) and busy top-of-hour slots get dropped, so these use
+    # odd minutes, and Monday gets hourly tries from 6 AM Eastern. Only the first one searches (?auto=1).
+    - cron: "17 11-20 * * 1" # Mondays, hourly 11:17-20:17 UTC: find new leads (first success wins)
+    - cron: "43 12 * * *" # Daily 12:43 UTC = 7:43 AM Eastern: check Gmail, send follow-ups
   workflow_dispatch:
     inputs:
       job:
@@ -16,7 +18,7 @@ on:
 
 jobs:
   weekly:
-    if: github.event.schedule == '0 13 * * 1' || inputs.job == 'weekly'
+    if: github.event.schedule == '17 11-20 * * 1' || inputs.job == 'weekly'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -26,6 +28,7 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           q="?fresh=1"
+          [ "${{ github.event_name }}" = "schedule" ] && q="?fresh=1&auto=1"
           for i in $(seq 1 60); do
             out=$(curl -sS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/weekly$q")
             echo "$out"
@@ -36,7 +39,7 @@ jobs:
           echo "Stopped after 60 steps"; exit 1
 
   daily:
-    if: github.event.schedule == '0 14 * * *' || inputs.job == 'daily'
+    if: github.event.schedule == '43 12 * * *' || inputs.job == 'daily'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

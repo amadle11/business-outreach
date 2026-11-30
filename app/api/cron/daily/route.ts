@@ -25,7 +25,8 @@ export async function GET(req: Request) {
     }
     return NextResponse.json(await sendDueFollowups(5));
   } catch (e) {
-    return NextResponse.json({ error: String(e), more: false }, { status: 500 });
+    const x = e as { responseText?: string; response?: string };
+    return NextResponse.json({ error: String(e), detail: x?.responseText || x?.response || "", more: false }, { status: 500 });
   }
 }
 

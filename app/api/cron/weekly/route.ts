@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { cronAuthorized } from "@/lib/cron";
+import { one } from "@/lib/db";
 import { weeklyStep } from "@/lib/weekly";
 import { notifySelf } from "@/lib/send";
-import { appUrl } from "@/lib/settings";
+import { appUrl, getSettings, setSetting } from "@/lib/settings";
 
 export const maxDuration = 26;
 
@@ -13,10 +14,22 @@ export const maxDuration = 26;
  */
 export async function GET(req: Request) {
   if (!cronAuthorized(req)) return new NextResponse("Unauthorized", { status: 401 });
-  const fresh = new URL(req.url).searchParams.get("fresh") === "1";
+  const params = new URL(req.url).searchParams;
+  const fresh = params.get("fresh") === "1";
   try {
+    // GitHub's scheduler can run hours late or skip, so Monday has several tries (?auto=1).
+    // Only the first one that gets through does the search; the rest stop here.
+    if (fresh && params.get("auto") === "1") {
+      const last = (await getSettings()).last_weekly_done;
+      const recent = await one<{ n: number }>(
+        "SELECT count(*) AS n FROM businesses WHERE is_sample=0 AND created_at > datetime('now','-5 days')",
+      );
+      if ((last && Date.now() - new Date(last).getTime() < 5 * 86400000) || (recent?.n ?? 0) > 0)
+        return NextResponse.json({ done: true, skipped: "already ran this week" });
+    }
     const r = await weeklyStep(fresh);
     if (r.done) {
+      await setSetting("last_weekly_done", new Date().toISOString());
       await notifySelf(
         r.error ? "Weekly lead search hit a problem" : `${r.ready} new leads ready for review`,
         `This week's search found ${r.ready} local businesses to pitch.\n\nReview and approve them here: ${appUrl()}/review\n${r.error ? "\nError:\n" + r.error : ""}`,

@@ -30,6 +30,11 @@ export async function checkInbox(): Promise<InboxResult> {
     : new Date(Date.now() - 30 * 86400000);
   const me = process.env.GMAIL_ADDRESS!.toLowerCase();
   const result: InboxResult = { replies: 0, answered: 0, bounces: 0 };
+  // Nobody emailed yet: nothing to look for, so don't open the mailbox at all.
+  if (leads.length === 0) {
+    await setSetting("last_inbox_check", new Date().toISOString());
+    return result;
+  }
 
   const client = new ImapFlow({
     host: "imap.gmail.com",
@@ -43,8 +48,13 @@ export async function checkInbox(): Promise<InboxResult> {
     // 1) Incoming mail
     let lock = await client.getMailboxLock("INBOX");
     try {
-      const uids = (await client.search({ since }, { uid: true })) || [];
-      for await (const msg of client.fetch(uids, { envelope: true, source: true }, { uid: true })) {
+      // Only look at mail from businesses you contacted (and bounce notices), not your whole inbox.
+      const found = new Set<number>();
+      for (const from of [...byEmail.keys(), "mailer-daemon", "postmaster"]) {
+        for (const u of (await client.search({ from, since }, { uid: true })) || []) found.add(u);
+      }
+      const uids = [...found];
+      if (uids.length) for await (const msg of client.fetch(uids, { envelope: true, source: true }, { uid: true })) {
         const from = msg.envelope?.from?.[0]?.address?.toLowerCase() ?? "";
         const date = msg.envelope?.date ? new Date(msg.envelope.date) : new Date();
         const inReplyTo = msg.envelope?.inReplyTo ?? "";
@@ -97,6 +107,7 @@ export async function checkInbox(): Promise<InboxResult> {
       try {
         for (const b of flagged) {
           const uids = (await client.search({ to: b.email!, since }, { uid: true })) || [];
+          if (!uids.length) continue;
           for await (const msg of client.fetch(uids, { envelope: true }, { uid: true })) {
             const when = (msg.envelope?.date ? new Date(msg.envelope.date) : new Date(0))
               .toISOString()
