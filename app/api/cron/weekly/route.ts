@@ -37,7 +37,7 @@ export async function GET(req: Request) {
       await setSetting("last_weekly_done", new Date().toISOString());
       await notifySelf(
         r.error ? "Weekly lead search hit a problem" : `${r.ready} new leads ready for review`,
-        `This week's search found ${r.ready} local businesses to pitch.\n\nReview and approve them here: ${appUrl()}/review\n${r.error ? "\nError:\n" + r.error : ""}`,
+        `This week's search found ${r.ready} local businesses to pitch.\n\nReview and approve them here: ${appUrl()}/pipeline?stage=recommended\n${r.error ? "\nError:\n" + r.error : ""}`,
       ).catch(() => {});
     }
     return NextResponse.json(r);

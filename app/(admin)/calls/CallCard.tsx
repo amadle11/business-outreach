@@ -24,12 +24,12 @@ export type CallLead = {
 type Outcome = Parameters<typeof callOutcome>[1];
 
 const OUTCOMES: [Outcome, string, string][] = [
-  ["no_answer", "No answer", "btn small"],
-  ["voicemail", "Voicemail", "btn small"],
-  ["texted", "Texted link ✓", "btn small primary"],
-  ["interested", "Interested! 🔥", "btn small primary"],
-  ["not_interested", "Not interested", "btn small danger"],
-  ["bad_number", "Wrong # / closed", "btn small ghost"],
+  ["no_answer", "No answer", "chip"],
+  ["voicemail", "Voicemail", "chip"],
+  ["texted", "Texted the link", "chip good"],
+  ["interested", "Interested 🔥", "chip good"],
+  ["not_interested", "Not interested", "chip bad"],
+  ["bad_number", "Wrong # / closed", "chip bad"],
 ];
 
 export default function CallCard({ lead: l }: { lead: CallLead }) {
@@ -54,13 +54,13 @@ export default function CallCard({ lead: l }: { lead: CallLead }) {
           <span className={l.hoursToday === "Closed" ? "err" : "muted"}>Today: {l.hoursToday ?? "hours unknown"}</span>
         </div>
         <div className="row gap wrap">
-          <a className="btn" href={`/p/${l.slug}`} target="_blank" rel="noreferrer">Their sample site ↗</a>
-          {l.sms && <a className="btn primary" href={l.sms}>💬 Text sample link</a>}
+          <a className="btn" href={`/p/${l.slug}`} target="_blank" rel="noreferrer">Their homepage ↗</a>
+          {l.sms && <a className="btn primary" href={l.sms}>💬 Text link</a>}
           <button className="btn ghost" onClick={() => setShowScript(!showScript)}>{showScript ? "Hide" : "Show"} script</button>
         </div>
       </div>
       {showScript && <pre className="emailpre script">{l.script}</pre>}
-      <div className="row gap wrap" style={{ marginTop: 10 }}>
+      <div className="row gap wrap" style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--line-2)" }}>
         <span className="small muted">How did it go?</span>
         {OUTCOMES.map(([o, label, cls]) => (
           <button key={o} className={cls} disabled={pending} onClick={() => start(() => callOutcome(l.id, o))}>

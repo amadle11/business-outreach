@@ -5,6 +5,7 @@ import { fill, vars } from "@/lib/template";
 import { fmtDate } from "@/lib/format";
 import { parseJson, type Business } from "@/lib/types";
 import CallCard from "./CallCard";
+import { PageHead } from "@/components/Nav";
 
 function todaysHours(hoursJson: string | null) {
   const day = new Date().toLocaleDateString("en-US", { weekday: "long", timeZone: "America/New_York" });
@@ -60,23 +61,19 @@ export default async function CallsPage() {
 
   return (
     <div className="stack">
-      <div className="card">
-        <h3 style={{ margin: 0 }}>📞 Call list: {due.length} to call today</h3>
-        <p className="muted small" style={{ margin: "6px 0 0" }}>
-          Tap the number to call. If they say yes, tap <b>Text sample link</b>: it opens your phone&apos;s messages with the link
-          already written. Then tap how it went. &quot;No answer&quot; and &quot;Voicemail&quot; bring them back in 2–3 days. Edit
-          the script and text in <Link href="/settings#templates">Settings</Link>.
-        </p>
-      </div>
+      <PageHead
+        title={due.length ? `${due.length} to call today` : "Calls"}
+        sub={<>Tap the number to call. If they&apos;re interested, tap <b>Text link</b> to send the homepage. Then tap how it went; no answer brings them back in 2 to 3 days.</>}
+      />
       {due.length === 0 && (
-        <div className="card muted">
-          Nobody to call right now. Approve leads on <Link href="/review">Review</Link> and press Send to add them here.
+        <div className="card empty">
+          <b>Nobody to call right now</b> Approve businesses in the <Link href="/pipeline?stage=recommended">Pipeline</Link> and send them to add them here.
         </div>
       )}
       {due.map(card)}
       {later.length > 0 && (
         <>
-          <h3 style={{ margin: "12px 0 0" }}>Try again later ({later.length})</h3>
+          <div className="eyebrow" style={{ marginTop: 12 }}>Try again later · {later.length}</div>
           {later.map(card)}
         </>
       )}

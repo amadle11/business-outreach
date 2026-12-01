@@ -3,140 +3,186 @@ import { all, one } from "@/lib/db";
 import { getSettings, setupProblems } from "@/lib/settings";
 import { EVENT_ICON, fmtDate } from "@/lib/format";
 import ActionButton from "@/components/ActionButton";
-import { checkInboxNow, clearFollowUp, loadSampleLeads, markHandled } from "./actions";
 import FindLeadsButton from "@/components/FindLeadsButton";
+import { PageHead } from "@/components/Nav";
+import { Icon, ICONS } from "@/components/icons";
+import { STAGES } from "@/lib/stages";
 import type { Business, EventRow } from "@/lib/types";
-import { lobMode } from "@/lib/postcard";
+import { checkInboxNow, clearFollowUp, markHandled } from "./actions";
 
 type Ev = EventRow & { name: string | null };
 
-export default async function Dashboard() {
+function greeting() {
+  const h = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "America/New_York" }));
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
+
+export default async function Today() {
   const s = await getSettings();
   const probs = setupProblems(s);
   const today = new Date().toISOString().slice(0, 10);
-  const st = (await one<Record<string, number>>(`SELECT
-      coalesce(sum(status='new'),0) AS review, coalesce(sum(status='approved'),0) AS approved,
-      coalesce(sum(contacted_at IS NOT NULL),0) AS contacted, coalesce(sum(last_reply_at IS NOT NULL),0) AS replied,
-      coalesce(sum(status='won'),0) AS won, coalesce(sum(scans),0) AS scans, coalesce(sum(views),0) AS views,
-      coalesce(sum(CASE WHEN status='won' THEN deal_value END),0) AS revenue
-      FROM businesses`))!;
+
+  const counts = new Map(
+    (await all<{ status: string; n: number }>("SELECT status, count(*) AS n FROM businesses GROUP BY status")).map((r) => [
+      r.status,
+      Number(r.n),
+    ]),
+  );
+  const inStage = (k: string) =>
+    (STAGES.find((x) => x.key === k)?.statuses ?? []).reduce((n, st) => n + (counts.get(st) ?? 0), 0);
+  const callsToday = Number(
+    (await one<{ n: number }>(
+      "SELECT count(*) AS n FROM businesses WHERE status='to_call' AND (follow_up_at IS NULL OR follow_up_at <= ?)",
+      [today],
+    ))?.n ?? 0,
+  );
   const needs = await all<Business>("SELECT * FROM businesses WHERE needs_response=1 ORDER BY last_reply_at DESC");
-  // Emails waiting on their one automatic follow-up are handled by the bot, so they aren't listed here.
   const due = await all<Business>(
     `SELECT * FROM businesses WHERE follow_up_at IS NOT NULL AND follow_up_at <= ? AND status IN ('contacted','replied','talking')
        AND NOT (channel='email' AND followups_sent=0 AND ?='1' AND status='contacted') ORDER BY follow_up_at`,
     [today, s.followup_enabled],
   );
   const hot = await all<Business>(
-    "SELECT * FROM businesses WHERE status='contacted' AND (scans>0 OR views>0) ORDER BY updated_at DESC LIMIT 10",
+    "SELECT * FROM businesses WHERE status='contacted' AND (scans>0 OR views>0) ORDER BY updated_at DESC LIMIT 6",
   );
   const events = await all<Ev>(
-    "SELECT e.*, b.name FROM events e LEFT JOIN businesses b ON b.id=e.business_id WHERE e.type NOT IN ('found','edit') ORDER BY e.id DESC LIMIT 25",
+    "SELECT e.*, b.name FROM events e LEFT JOIN businesses b ON b.id=e.business_id WHERE e.type NOT IN ('found','edit') ORDER BY e.id DESC LIMIT 14",
   );
-  const lob = lobMode();
-  const pc = s.outreach_mode === "postcard";
+  const setup = [...probs.leads, ...probs.email];
+
+  const todos = [
+    { n: needs.length, title: "Replies to answer", sub: "Businesses that wrote back", href: "#replies", ic: "orange", icon: ICONS.mail },
+    { n: inStage("recommended"), title: "Recommendations to review", sub: "Approve the ones worth pitching", href: "/pipeline?stage=recommended", ic: "violet", icon: ICONS.spark },
+    { n: inStage("ready"), title: "Homepages ready to send", sub: "Look them over, then send", href: "/pipeline?stage=ready", ic: "green", icon: ICONS.send },
+    { n: callsToday, title: "Calls for today", sub: "Script and text link included", href: "/calls", ic: "blue", icon: ICONS.calls },
+    { n: due.length, title: "Follow-ups due", sub: "People to nudge again", href: "#followups", ic: "", icon: ICONS.refresh },
+  ];
+  const active = todos.filter((t) => t.n > 0);
+  const quiet = todos.filter((t) => t.n === 0);
+  const building = inStage("building");
 
   return (
-    <div className="stack">
-      <div className="stats">
-        <Link href="/review" className="stat"><b>{st.review}</b><span>to review</span></Link>
-        <Link href="/review" className="stat"><b>{st.approved}</b><span>approved, unsent</span></Link>
-        <Link href="/tracker" className="stat"><b>{st.contacted}</b><span>contacted</span></Link>
-        <div className="stat"><b>{st.views + st.scans}</b><span>site views + QR scans</span></div>
-        <Link href="/tracker?status=replied" className="stat"><b>{st.replied}</b><span>replied</span></Link>
-        <Link href="/tracker?status=won" className="stat"><b>{st.won}</b><span>won{st.revenue ? ` · $${st.revenue}` : ""}</span></Link>
+    <div className="stack lg">
+      <div className="hello">
+        <PageHead
+          title={`${greeting()}, ${s.my_name || "there"}`}
+          sub={
+            active.length
+              ? `${active.reduce((n, t) => n + t.n, 0)} things need you today.${building ? ` ${building} homepage${building > 1 ? "s are" : " is"} being built.` : ""}`
+              : `You're all caught up.${building ? ` ${building} homepage${building > 1 ? "s are" : " is"} being built.` : " New recommendations arrive Monday morning."}`
+          }
+        >
+          <ActionButton action={checkInboxNow} label="Check Gmail" busyLabel="Checking…" />
+          <FindLeadsButton />
+        </PageHead>
       </div>
 
-      {(probs.email.length > 0 || (pc && probs.postcard.length > 0) || probs.leads.length > 0 || s.live_sending !== "1" || (pc && lob === "test")) && (
+      {setup.length > 0 && (
         <div className="card warn">
-          <h3>Setup checklist</h3>
-          <ul>
-            {probs.leads.map((p) => <li key={p}>Lead search: {p}</li>)}
-            {probs.email.map((p) => <li key={p}>Email: {p}</li>)}
-            {pc && probs.postcard.map((p) => <li key={p}>Postcards: {p}</li>)}
-            {pc && lob === "test" && <li>Postcards: your Lob key is a test key, so cards are created but never mailed.</li>}
-            {s.live_sending !== "1" && (
-              <li>
-                Practice mode is on: every email goes to you, not the business, so you can see exactly what they&apos;d get. Turn on Live in{" "}
-                <Link href="/settings#sending">Settings</Link> when you&apos;re ready.
-              </li>
-            )}
-          </ul>
+          <h3>Finish setup</h3>
+          <ul>{setup.map((p) => <li key={p}>{p}</li>)}</ul>
         </div>
       )}
 
-      <div className="row gap wrap">
-        <FindLeadsButton />
-        <ActionButton action={checkInboxNow} label="Check Gmail for replies" busyLabel="Checking…" />
-        <ActionButton action={loadSampleLeads} label="Add sample leads" />
-      </div>
-
-      <div className="grid2">
-        <div className="card">
-          <h3>Needs your response ({needs.length})</h3>
-          {needs.length === 0 && <p className="muted">No replies waiting. Replies in Gmail show up here automatically.</p>}
-          {needs.map((b) => (
-            <div key={b.id} className="item">
-              <div>
-                <Link href={`/leads/${b.id}`}><b>{b.name}</b></Link>{" "}
-                <span className="muted small">{fmtDate(b.last_reply_at, true)}</span>
-                <p className="snippet">{b.last_reply_snippet}</p>
-              </div>
-              <div className="row gap">
-                <a className="btn small" target="_blank" rel="noreferrer" href={`https://mail.google.com/mail/u/0/#search/${encodeURIComponent("from:" + (b.email || ""))}`}>Open in Gmail</a>
-                <ActionButton className="btn small ghost" action={markHandled.bind(null, b.id)} label="Done" />
-              </div>
-            </div>
+      <div className="split">
+        <div className="stack">
+          {active.map((t) => (
+            <Link key={t.title} href={t.href} className="todo">
+              <span className={`ic ${t.ic}`}><Icon d={t.icon} size={20} /></span>
+              <span className="tx"><b>{t.title}</b><span>{t.sub}</span></span>
+              <span className="n">{t.n}</span>
+              <span className="go"><Icon d={ICONS.arrow} /></span>
+            </Link>
           ))}
-        </div>
-        <div className="card">
-          <h3>Follow-ups due ({due.length})</h3>
-          {due.length === 0 && <p className="muted">Nothing due. Postcard leads get a &quot;give them a call&quot; reminder 10 days after mailing.</p>}
-          {due.map((b) => (
-            <div key={b.id} className="item">
-              <div>
-                <Link href={`/leads/${b.id}`}><b>{b.name}</b></Link>{" "}
-                <span className="muted small">due {fmtDate(b.follow_up_at)} · {b.channel}</span>
-                <div className="small">
-                  {b.phone && <a href={`tel:${b.phone}`}>{b.phone}</a>}{" "}
-                  {b.scans > 0 && <span className="pill green">scanned {b.scans}×</span>}
-                  {b.views > 0 && <span className="pill green">viewed {b.views}×</span>}
+          {quiet.length > 0 && (
+            <div className="row gap wrap">
+              {quiet.map((t) => (
+                <span key={t.title} className="pill"><Icon d={ICONS.check} size={12} /> {t.title}: none</span>
+              ))}
+            </div>
+          )}
+
+          {needs.length > 0 && (
+            <div className="card" id="replies">
+              <h3>Replies to answer <span className="badge hot">{needs.length}</span></h3>
+              {needs.map((b) => (
+                <div key={b.id} className="reply">
+                  <div className="row gap">
+                    <Link href={`/leads/${b.id}`}><b>{b.name}</b></Link>
+                    <span className="muted small">{fmtDate(b.last_reply_at, true)}</span>
+                  </div>
+                  <p className="snippet">{b.last_reply_snippet}</p>
+                  <div className="row gap">
+                    <a className="btn small primary" target="_blank" rel="noreferrer" href={`https://mail.google.com/mail/u/0/#search/${encodeURIComponent("from:" + (b.email || ""))}`}>Reply in Gmail</a>
+                    <ActionButton className="btn small ghost" action={markHandled.bind(null, b.id)} label="Mark answered" />
+                  </div>
                 </div>
-              </div>
-              <ActionButton className="btn small ghost" action={clearFollowUp.bind(null, b.id)} label="Clear" />
+              ))}
             </div>
-          ))}
-        </div>
-      </div>
+          )}
 
-      {hot.length > 0 && (
-        <div className="card">
-          <h3>Looked at their site but haven&apos;t replied</h3>
-          {hot.map((b) => (
-            <div key={b.id} className="item">
-              <Link href={`/leads/${b.id}`}><b>{b.name}</b></Link>
-              <span className="small">
-                {b.scans > 0 && `${b.scans} scan${b.scans > 1 ? "s" : ""} `}
-                {b.views > 0 && `${b.views} view${b.views > 1 ? "s" : ""} `}
-                {b.phone && <a href={`tel:${b.phone}`}>· {b.phone}</a>}
-              </span>
+          {due.length > 0 && (
+            <div className="card" id="followups">
+              <h3>Follow-ups due</h3>
+              {due.map((b) => (
+                <div key={b.id} className="item">
+                  <div>
+                    <Link href={`/leads/${b.id}`}><b>{b.name}</b></Link>
+                    <div className="muted small">
+                      due {fmtDate(b.follow_up_at)} · {b.channel}
+                      {b.phone && <> · <a href={`tel:${b.phone}`}>{b.phone}</a></>}
+                    </div>
+                  </div>
+                  <ActionButton className="btn small ghost" action={clearFollowUp.bind(null, b.id)} label="Done" />
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      )}
+          )}
 
-      <div className="card">
-        <h3>Recent activity</h3>
-        {events.length === 0 && <p className="muted">Nothing yet.</p>}
-        <ul className="timeline">
-          {events.map((e) => (
-            <li key={e.id}>
-              <span className="ico">{EVENT_ICON[e.type] ?? "•"}</span>
-              <span className="muted small when">{fmtDate(e.created_at, true)}</span>
-              {e.business_id && e.name ? <Link href={`/leads/${e.business_id}`}><b>{e.name}</b></Link> : null} {e.detail}
-            </li>
-          ))}
-        </ul>
+          {hot.length > 0 && (
+            <div className="card">
+              <h3>Opened your site, no reply yet</h3>
+              {hot.map((b) => (
+                <div key={b.id} className="item">
+                  <Link href={`/leads/${b.id}`}><b>{b.name}</b></Link>
+                  <span className="row gap small">
+                    <span className="pill green"><Icon d={ICONS.eye} size={12} /> {b.views + b.scans}×</span>
+                    {b.phone && <a href={`tel:${b.phone}`}>{b.phone}</a>}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="stack">
+          <div className="card">
+            <h3>Pipeline</h3>
+            <div className="stack" style={{ gap: 2 }}>
+              {STAGES.filter((x) => x.key !== "closed").map((x) => (
+                <Link key={x.key} href={`/pipeline?stage=${x.key}`} className="item" style={{ textDecoration: "none", padding: "9px 0", alignItems: "center" }}>
+                  <span>{x.label}</span>
+                  <b style={{ fontVariantNumeric: "tabular-nums" }}>{inStage(x.key)}</b>
+                </Link>
+              ))}
+            </div>
+          </div>
+          <div className="card">
+            <h3>Recent activity</h3>
+            {events.length === 0 && <p className="muted small" style={{ margin: 0 }}>Nothing yet.</p>}
+            <ul className="feed">
+              {events.map((e) => (
+                <li key={e.id}>
+                  <span className="ico">{EVENT_ICON[e.type] ?? "•"}</span>
+                  <span>
+                    {e.business_id && e.name ? <Link href={`/leads/${e.business_id}`}>{e.name}</Link> : null} {e.detail}
+                    <span className="when">{fmtDate(e.created_at, true)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
       </div>
     </div>
   );

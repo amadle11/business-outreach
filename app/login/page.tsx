@@ -23,7 +23,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <div className="login">
       <form action={login} className="card">
         <h1>Anthony Builds</h1>
-        <p className="muted">Log in to review leads.</p>
+        <p className="muted">Welcome back.</p>
         <input type="hidden" name="next" value={sp.next || "/"} />
         <input type="password" name="password" placeholder="Password" autoFocus required />
         {sp.error && <p className="err">Wrong password.</p>}

@@ -2,7 +2,9 @@ import { appUrl, getSettings, setupProblems } from "@/lib/settings";
 import { PLACEHOLDERS } from "@/lib/template";
 import { lobMode } from "@/lib/postcard";
 import { gmailConfigured } from "@/lib/mail";
-import { saveSettings } from "../actions";
+import { clearSamples, loadSampleLeads, saveSettings } from "../actions";
+import { PageHead } from "@/components/Nav";
+import ActionButton from "@/components/ActionButton";
 import TemplateEditor from "./TemplateEditor";
 
 function Saved({ on }: { on: boolean }) {
@@ -22,8 +24,19 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   ] as const;
 
   return (
-    <div className="stack narrow">
-      <div className="card">
+    <>
+    <PageHead title="Settings" sub="Your info, the wording businesses see, and where to search." />
+    <div className="settings-grid">
+      <nav className="settings-nav">
+        <a href="#connections">Connections</a>
+        <a href="#you">About you</a>
+        <a href="#templates">Wording</a>
+        <a href="#search">Lead search</a>
+        <a href="#sending">Sending</a>
+        <a href="#practice">Practice data</a>
+      </nav>
+    <div className="stack">
+      <div className="card" id="connections">
         <h3>Connections</h3>
         <div className="conns">
           {env.map(([label, ok]) => (
@@ -142,6 +155,17 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         )}
         <button className="btn primary">Save</button>
       </form>
+
+      <div className="card" id="practice">
+        <h3>Practice data</h3>
+        <p className="muted small" style={{ marginTop: 0 }}>Made-up businesses for trying the flow. Sending to them is always simulated.</p>
+        <div className="row gap wrap">
+          <ActionButton action={loadSampleLeads} label="Add sample businesses" />
+          <ActionButton className="btn ghost danger" action={async () => { "use server"; await clearSamples(); return "Sample businesses removed."; }} label="Remove them" />
+        </div>
+      </div>
     </div>
+    </div>
+    </>
   );
 }

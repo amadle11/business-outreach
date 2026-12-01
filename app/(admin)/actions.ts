@@ -206,3 +206,24 @@ export async function resetTemplate(keys: string[]) {
 export async function leadIdsByStatus(status: string) {
   return (await all<{ id: number }>("SELECT id FROM businesses WHERE status=?", [status])).map((r) => r.id);
 }
+
+/** Sends one lead from its detail page. */
+export async function sendOne(id: number): Promise<string> {
+  const r = await sendApproved([id]);
+  refresh();
+  if (r.errors.length) return `Failed: ${r.errors[0].error}`;
+  if (r.skipped.length) return `Skipped: ${r.skipped[0].reason}`;
+  if (r.tests) return "Practice send: the email went to you.";
+  if (r.emailed) return "Emailed.";
+  if (r.calls) return "Added to your call list.";
+  if (r.postcards) return "Postcard sent.";
+  return "Nothing sent.";
+}
+
+/** Moves a lead to a status from its detail page. */
+export async function markStatus(id: number, status: string) {
+  if (!(STATUSES as readonly string[]).includes(status)) return;
+  if (status === "won" || status === "lost") await run("UPDATE businesses SET needs_response=0, follow_up_at=NULL WHERE id=?", [id]);
+  await setStatus(id, status);
+  refresh();
+}
