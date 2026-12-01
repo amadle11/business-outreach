@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { COOKIE, sessionValue } from "./lib/auth";
 
 // Public: sample sites, QR redirects, unsubscribe, images, cron (secret-checked in the route), login.
-const PUBLIC = [/^\/p\//, /^\/q\//, /^\/u\//, /^\/api\/photo/, /^\/api\/qr\//, /^\/api\/cron\//, /^\/api\/unsubscribe\//, /^\/login/];
+const PUBLIC = [/^\/p\//, /^\/q\//, /^\/u\//, /^\/api\/photo/, /^\/api\/qr\//, /^\/api\/cron\//, /^\/api\/worker/, /^\/api\/unsubscribe\//, /^\/login/];
 
 export async function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;

@@ -7,7 +7,7 @@
  *    Google listing, reviews, photos, the web) and has Claude design a custom homepage. It's saved on the lead
  *    and the lead moves to "Ready to send".
  *
- * Env: DATABASE_URL, DATABASE_AUTH_TOKEN, APP_URL, ANTHROPIC_API_KEY, CHROME_PATH (path to Chrome).
+ * Env: APP_URL, CRON_SECRET, ANTHROPIC_API_KEY, CHROME_PATH (path to Chrome). It reaches the database only through the app.
  * Optional UNSPLASH_ACCESS_KEY: adds on-theme stock photos for atmosphere; without it only the business's own photos are used.
  * Optional: ONLY_ID (one lead), BUILD_LIMIT (default 6), SKIP_SHOTS=1, SKIP_BUILDS=1, OUT_DIR (also writes the HTML there).
  */
@@ -15,14 +15,33 @@ import fs from "node:fs";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import puppeteer, { type Browser, type Page } from "puppeteer-core";
-import { all, logEvent, one, run } from "../lib/db";
 import { parseJson, type Business, type Review } from "../lib/types";
 
 const APP_URL = (process.env.APP_URL || "https://anthony-builds.netlify.app").replace(/\/$/, "");
 const CHROME = process.env.CHROME_PATH || "/usr/bin/google-chrome";
 const ONLY_ID = process.env.ONLY_ID ? Number(process.env.ONLY_ID) : null;
 const BUILD_LIMIT = Number(process.env.BUILD_LIMIT || 6);
-const MAX_ATTEMPTS = 3;
+const CRON_SECRET = process.env.CRON_SECRET || "";
+
+/** The worker never touches the database directly: it asks the app for work and hands results back. */
+async function api<T>(method: "GET" | "POST", query = "", body?: unknown): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      const r = await fetch(`${APP_URL}/api/worker${query}`, {
+        method,
+        headers: { authorization: `Bearer ${CRON_SECRET}`, "content-type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(30000),
+      });
+      if (!r.ok) throw new Error(`App said HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
+      return (await r.json()) as T;
+    } catch (e) {
+      if (i >= 2) throw e;
+      await new Promise((res) => setTimeout(res, 3000 * (i + 1)));
+    }
+  }
+}
+type Jobs = { shots: Business[]; builds: Business[] };
 const MODEL = "claude-opus-5-5";
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
@@ -64,12 +83,7 @@ async function shoot(page: Page, quality: number) {
 
 // ---------- 1. screenshots ----------
 
-async function takeScreenshots(browser: Browser) {
-  const rows = await all<Business>(
-    `SELECT * FROM businesses b WHERE lead_type='outdated' AND listed_website IS NOT NULL
-       AND status IN ('new','queued','approved') ${ONLY_ID ? "AND id=" + ONLY_ID : ""}
-       AND NOT EXISTS (SELECT 1 FROM shots s WHERE s.business_id=b.id) ORDER BY id LIMIT 25`,
-  );
+async function takeScreenshots(browser: Browser, rows: Business[]) {
   log(`Screenshots needed: ${rows.length}`);
   for (const b of rows) {
     const url = b.listed_website!;
@@ -92,10 +106,7 @@ async function takeScreenshots(browser: Browser) {
 }
 
 async function saveShot(id: number, kind: string, data: string) {
-  await run(
-    "INSERT INTO shots (business_id, kind, data) VALUES (?,?,?) ON CONFLICT(business_id, kind) DO UPDATE SET data=excluded.data, created_at=datetime('now')",
-    [id, kind, data],
-  );
+  await api("POST", "", { type: "shot", id, kind, data });
 }
 
 // ---------- 2. research ----------
@@ -397,16 +408,12 @@ function checkHtml(html: string, b: Business, stock: Stock[]): string | null {
   return null;
 }
 
-async function buildSites(browser: Browser) {
+async function buildSites(browser: Browser, rows: Business[]) {
   if (!process.env.ANTHROPIC_API_KEY) {
     log("ANTHROPIC_API_KEY isn't set, so no homepages can be built.");
     return;
   }
   const client = new Anthropic();
-  const rows = await all<Business>(
-    `SELECT * FROM businesses WHERE status='queued' ${ONLY_ID ? "AND id=" + ONLY_ID : ""} ORDER BY updated_at, id LIMIT ?`,
-    [BUILD_LIMIT],
-  );
   log(`Homepages to build: ${rows.length}`);
   // Two at a time keeps a batch of six to about ten minutes.
   const queue = [...rows];
@@ -422,12 +429,7 @@ async function buildOne(browser: Browser, client: Anthropic, b: Business) {
   try {
     const r = await research(browser, b);
     const { html, notes } = await buildWithClaude(client, b, r);
-    const res = await run(
-      `UPDATE businesses SET custom_html=?, custom_built_at=datetime('now'), build_notes=?, build_error=NULL,
-         status='approved', updated_at=datetime('now') WHERE id=? AND status='queued'`,
-      [html, notes, b.id],
-    );
-    if (res.rowsAffected) await logEvent(b.id, "status", "Custom homepage built, ready to send");
+    await api("POST", "", { type: "built", id: b.id, html, notes });
     if (process.env.OUT_DIR) {
       fs.mkdirSync(process.env.OUT_DIR, { recursive: true });
       fs.writeFileSync(path.join(process.env.OUT_DIR, `${b.slug}.html`), html);
@@ -435,22 +437,21 @@ async function buildOne(browser: Browser, client: Anthropic, b: Business) {
     }
     log(`  ✓ ${b.name} in ${Math.round((Date.now() - t0) / 1000)}s`);
   } catch (e) {
-    const msg = e instanceof Anthropic.APIError ? `API error ${e.status}: ${e.message}` : (e as Error).message;
-    const attempts = (b.build_attempts ?? 0) + 1;
+    const msg =
+      e instanceof Anthropic.AuthenticationError
+        ? "The Anthropic API key in GitHub isn't valid"
+        : e instanceof Anthropic.APIError && /credit|billing/i.test(e.message)
+          ? "The Anthropic account is out of credit (add some under Billing)"
+          : e instanceof Anthropic.APIError
+            ? `API error ${e.status}: ${e.message}`
+            : (e as Error).message;
+    // A bad or unfunded API key isn't this lead's fault, so it doesn't count toward giving up.
+    const keyProblem = e instanceof Anthropic.APIError && [401, 402, 403].includes(e.status ?? 0);
+    const attempts = (b.build_attempts ?? 0) + (keyProblem ? 0 : 1);
     log(`  ✕ ${b.name}: ${msg}`);
-    if (attempts >= MAX_ATTEMPTS) {
-      await run(
-        "UPDATE businesses SET build_attempts=?, build_error=?, status='approved', updated_at=datetime('now') WHERE id=? AND status='queued'",
-        [attempts, `Gave up after ${attempts} tries (${msg}); using the basic site`, b.id],
-      );
-      await logEvent(b.id, "status", "Custom build failed; using the basic template site");
-    } else {
-      await run("UPDATE businesses SET build_attempts=?, build_error=?, updated_at=datetime('now') WHERE id=?", [
-        attempts,
-        msg.slice(0, 300),
-        b.id,
-      ]);
-    }
+    await api("POST", "", { type: "failed", id: b.id, attempts, error: msg }).catch((e2) =>
+      log(`  (couldn't record the failure: ${(e2 as Error).message})`),
+    );
   }
 }
 
@@ -462,14 +463,15 @@ async function main() {
     headless: true,
     args: ["--no-sandbox", "--disable-dev-shm-usage"],
   });
+  if (!CRON_SECRET) throw new Error("CRON_SECRET isn't set");
+  const jobs = await api<Jobs>("GET", `?limit=${BUILD_LIMIT}${ONLY_ID ? `&only=${ONLY_ID}` : ""}`);
   try {
-    if (!process.env.SKIP_SHOTS) await takeScreenshots(browser);
-    if (!process.env.SKIP_BUILDS) await buildSites(browser);
+    if (!process.env.SKIP_SHOTS) await takeScreenshots(browser, jobs.shots);
+    if (!process.env.SKIP_BUILDS) await buildSites(browser, jobs.builds);
   } finally {
     await browser.close();
   }
-  const left = await one<{ n: number }>("SELECT count(*) AS n FROM businesses WHERE status='queued'");
-  log(`Done. Still waiting to be built: ${left?.n ?? 0}`);
+  log("Done.");
 }
 
 main().then(

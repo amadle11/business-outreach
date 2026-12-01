@@ -1,6 +1,6 @@
 # Runs the app's scheduled jobs by calling its cron URLs.
 # Needs repository secrets APP_URL (e.g. https://your-site.netlify.app) and CRON_SECRET.
-# The worker job (screenshots + building homepages) also needs DATABASE_URL, DATABASE_AUTH_TOKEN and ANTHROPIC_API_KEY.
+# The worker job (screenshots + building homepages) also needs ANTHROPIC_API_KEY (and optionally UNSPLASH_ACCESS_KEY).
 name: Scheduled jobs
 
 on:
@@ -90,8 +90,7 @@ jobs:
         if: steps.check.outputs.go == 'yes'
         env:
           APP_URL: ${{ secrets.APP_URL }}
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          DATABASE_AUTH_TOKEN: ${{ secrets.DATABASE_AUTH_TOKEN }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
           CHROME_PATH: /usr/bin/google-chrome
