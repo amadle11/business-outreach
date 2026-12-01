@@ -8,6 +8,7 @@
  *    and the lead moves to "Ready to send".
  *
  * Env: DATABASE_URL, DATABASE_AUTH_TOKEN, APP_URL, ANTHROPIC_API_KEY, CHROME_PATH (path to Chrome).
+ * Optional UNSPLASH_ACCESS_KEY: adds on-theme stock photos for atmosphere; without it only the business's own photos are used.
  * Optional: ONLY_ID (one lead), BUILD_LIMIT (default 6), SKIP_SHOTS=1, SKIP_BUILDS=1, OUT_DIR (also writes the HTML there).
  */
 import fs from "node:fs";
@@ -107,7 +108,55 @@ type Research = {
   logo: string | null;
   screenshot: string | null; // base64 jpeg of their homepage
   photos: { url: string; b64: string | null }[]; // Google listing photos
+  stock: Stock[]; // Unsplash photos that fit the business type (only when UNSPLASH_ACCESS_KEY is set)
 };
+type Stock = { url: string; alt: string; by: string; profile: string; download: string };
+
+/** Fetches a few on-theme Unsplash photos. Returns [] without a key or on any error. */
+async function stockPhotos(b: Business): Promise<Stock[]> {
+  const key = process.env.UNSPLASH_ACCESS_KEY;
+  if (!key) return [];
+  const kind = (b.category || b.primary_type || "local business").replace(/_/g, " ");
+  const out: Stock[] = [];
+  for (const q of [kind, `${kind} interior`]) {
+    try {
+      const r = await fetch(
+        `https://api.unsplash.com/search/photos?query=${encodeURIComponent(q)}&per_page=6&orientation=landscape&content_filter=high`,
+        { headers: { Authorization: `Client-ID ${key}`, "Accept-Version": "v1" }, signal: AbortSignal.timeout(15000) },
+      );
+      if (!r.ok) {
+        log(`  (Unsplash: HTTP ${r.status})`);
+        break;
+      }
+      const j = (await r.json()) as {
+        results: { urls: { raw: string }; alt_description: string | null; user: { name: string; links: { html: string } }; links: { download_location: string } }[];
+      };
+      for (const x of j.results) {
+        if (out.some((o) => o.download === x.links.download_location)) continue;
+        out.push({
+          url: `${x.urls.raw}&w=1600&q=80&auto=format&fit=crop`,
+          alt: x.alt_description || q,
+          by: x.user.name,
+          profile: `${x.user.links.html}?utm_source=anthony_builds&utm_medium=referral`,
+          download: x.links.download_location,
+        });
+      }
+    } catch {
+      break;
+    }
+  }
+  return out.slice(0, 10);
+}
+
+/** Unsplash asks apps to report when a photo is actually used. */
+async function reportStockUse(html: string, stock: Stock[]) {
+  const key = process.env.UNSPLASH_ACCESS_KEY;
+  if (!key) return;
+  for (const p of stock) {
+    if (!html.includes(p.url.split("?")[0])) continue;
+    await fetch(p.download, { headers: { Authorization: `Client-ID ${key}` } }).catch(() => {});
+  }
+}
 
 const PAGE_HINT = /menu|about|service|our-story|story|team|special|pricing|price|treatment|gallery|catering|contact|hours/i;
 
@@ -162,7 +211,7 @@ async function fetchB64(url: string): Promise<string | null> {
 }
 
 async function research(browser: Browser, b: Business): Promise<Research> {
-  const out: Research = { pages: [], siteImages: [], colors: [], logo: null, screenshot: null, photos: [] };
+  const out: Research = { pages: [], siteImages: [], colors: [], logo: null, screenshot: null, photos: [], stock: await stockPhotos(b) };
 
   const names = parseJson<{ name: string }[]>(b.photos, []).map((p) => p.name).slice(0, 8);
   for (const n of names) {
@@ -223,7 +272,7 @@ Accuracy rules:
 Design rules:
 - The bar is a modern, polished site of the kind top studios ship with React + Tailwind (think Linear, Vercel, or a high-end restaurant group): crisp type scale, tight grid, layered depth (soft shadows, subtle gradients, glassy sticky nav with backdrop blur), rounded media, refined hover and focus states, and tasteful motion (fade/slide-up reveals on scroll, smooth anchor scrolling, gentle image zoom on hover). Respect prefers-reduced-motion.
 - Deliver it as one complete HTML file with no build step: use Tailwind via <script src="https://cdn.tailwindcss.com"></script> (configure theme colors/fonts in a tailwind.config script), Google Fonts via <link>, and Lucide icons via <script src="https://unpkg.com/lucide@latest"></script> with lucide.createIcons(). Extra CSS goes in a <style> tag. Keep custom JS small and vanilla (IntersectionObserver reveals, mobile menu toggle). Content must stay visible if JS fails: only hide elements for reveal animations after JS adds a class to <html>.
-- Images: use ONLY the image URLs given below (their Google listing photos and images from their current site). Never use stock photo URLs or URLs you guessed. If there are few or no usable photos, design a typographic/color-led layout that still looks premium (rich color blocks, patterns made with CSS, large type). Use object-fit: cover and give every image width/height or aspect-ratio so nothing jumps. Add loading="lazy" to images below the fold.
+- Images: use ONLY the image URLs given below: their Google listing photos, images from their current site, and (when provided) a few Unsplash stock photos. Never use URLs you guessed. Prefer their real photos wherever they're good enough, especially for the hero and anything showing their food, work, storefront or people. Use stock photos only for general atmosphere (textures, ingredients, tools, ambience), never in a way that presents them as this business's actual shop, staff or products. If you use any Unsplash photo, credit it in the footer: "Photos by NAME on Unsplash" linking to the photographer link given and to https://unsplash.com/?utm_source=anthony_builds&utm_medium=referral (target="_top"). If there are few or no usable photos, design a typographic/color-led layout that still looks premium (rich color blocks, patterns made with CSS, large type). Use object-fit: cover and give every image width/height or aspect-ratio so nothing jumps. Add loading="lazy" to images below the fold.
 - If the business has an established brand (logo, colors) on their current site, respect it: reuse their logo image and build the palette around their colors, executed far better. Otherwise pick a palette and type pairing that fits the industry and neighborhood.
 - Structure, adapted to the business: a hero with the name, a one-line promise, and a "Call" button plus one secondary action (directions or menu); quick facts strip (hours today/rating/address); what they offer (menu highlights or services, only if sourced); about/story (only if sourced); real reviews; hours + location with a Google Maps embed (<iframe src="https://www.google.com/maps?q=URL-ENCODED-NAME-AND-ADDRESS&output=embed">); a closing call to action; a simple footer.
 - Mobile first: test your CSS mentally at 375px wide. Add a sticky bottom "Call" bar on phones. Tap targets at least 44px. No horizontal scrolling. Include <meta name="viewport" content="width=device-width, initial-scale=1">.
@@ -267,6 +316,11 @@ function businessFacts(b: Business, r: Research) {
     lines.push(
       `\nGoogle listing photos (usable URLs; the attached images labeled "Google photo N" show what each one is):\n` +
         r.photos.map((p, i) => `- Google photo ${i + 1}: ${p.url}`).join("\n"),
+    );
+  if (r.stock.length)
+    lines.push(
+      `\nUnsplash stock photos (atmosphere only, credit if used):\n` +
+        r.stock.map((p) => `- ${p.url} ("${p.alt}", by ${p.by}, photographer link ${p.profile})`).join("\n"),
     );
   if (r.logo) lines.push(`\nTheir logo (from current site): ${r.logo}`);
   if (r.colors.length) lines.push(`Colors used on their current site: ${r.colors.join(", ")}`);
@@ -321,13 +375,14 @@ async function buildWithClaude(client: Anthropic, b: Business, r: Research) {
     .join("");
   const html = text.match(/<homepage>\s*([\s\S]*?)\s*<\/homepage>/)?.[1]?.trim() ?? "";
   const notes = text.match(/<notes>\s*([\s\S]*?)\s*<\/notes>/)?.[1]?.trim() ?? "";
-  const problem = checkHtml(html, b);
+  const problem = checkHtml(html, b, r.stock);
   if (problem) throw new Error(problem);
   log(`  tokens: in ${final.usage.input_tokens}, out ${final.usage.output_tokens}`);
+  await reportStockUse(html, r.stock);
   return { html, notes };
 }
 
-function checkHtml(html: string, b: Business): string | null {
+function checkHtml(html: string, b: Business, stock: Stock[]): string | null {
   if (!/^<!DOCTYPE html>/i.test(html)) return "Page didn't start with <!DOCTYPE html>";
   if (!/<\/html>\s*$/i.test(html)) return "Page was cut off";
   if (html.length < 6000) return "Page was too short";
@@ -335,7 +390,10 @@ function checkHtml(html: string, b: Business): string | null {
   if (!/name=["']viewport["']/i.test(html)) return "Page is missing the mobile viewport tag";
   const words = b.name.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 3);
   if (words.length && !words.some((w) => html.toLowerCase().includes(w))) return "Page doesn't mention the business name";
-  if (/lorem ipsum|\[insert|placeholder\.com|unsplash\.com|pexels\.com/i.test(html)) return "Page has placeholder content";
+  if (/lorem ipsum|\[insert|placeholder\.com|pexels\.com|source\.unsplash\.com/i.test(html)) return "Page has placeholder content";
+  const allowed = new Set(stock.map((p) => p.url.split("?")[0]));
+  for (const m of html.matchAll(/https:\/\/images\.unsplash\.com\/[^"'\s)?]+/g))
+    if (!allowed.has(m[0])) return "Page used a stock photo that wasn't supplied";
   return null;
 }
 
