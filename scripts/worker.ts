@@ -221,7 +221,8 @@ Accuracy rules:
 - Phone, address and hours must match the Google listing exactly.
 
 Design rules:
-- One complete, self-contained HTML file: inline <style>, no external JS libraries, no build step. Google Fonts via <link> is fine. Tiny inline JS is fine (e.g. mobile menu toggle) but the page must work without it.
+- The bar is a modern, polished site of the kind top studios ship with React + Tailwind (think Linear, Vercel, or a high-end restaurant group): crisp type scale, tight grid, layered depth (soft shadows, subtle gradients, glassy sticky nav with backdrop blur), rounded media, refined hover and focus states, and tasteful motion (fade/slide-up reveals on scroll, smooth anchor scrolling, gentle image zoom on hover). Respect prefers-reduced-motion.
+- Deliver it as one complete HTML file with no build step: use Tailwind via <script src="https://cdn.tailwindcss.com"></script> (configure theme colors/fonts in a tailwind.config script), Google Fonts via <link>, and Lucide icons via <script src="https://unpkg.com/lucide@latest"></script> with lucide.createIcons(). Extra CSS goes in a <style> tag. Keep custom JS small and vanilla (IntersectionObserver reveals, mobile menu toggle). Content must stay visible if JS fails: only hide elements for reveal animations after JS adds a class to <html>.
 - Images: use ONLY the image URLs given below (their Google listing photos and images from their current site). Never use stock photo URLs or URLs you guessed. If there are few or no usable photos, design a typographic/color-led layout that still looks premium (rich color blocks, patterns made with CSS, large type). Use object-fit: cover and give every image width/height or aspect-ratio so nothing jumps. Add loading="lazy" to images below the fold.
 - If the business has an established brand (logo, colors) on their current site, respect it: reuse their logo image and build the palette around their colors, executed far better. Otherwise pick a palette and type pairing that fits the industry and neighborhood.
 - Structure, adapted to the business: a hero with the name, a one-line promise, and a "Call" button plus one secondary action (directions or menu); quick facts strip (hours today/rating/address); what they offer (menu highlights or services, only if sourced); about/story (only if sourced); real reviews; hours + location with a Google Maps embed (<iframe src="https://www.google.com/maps?q=URL-ENCODED-NAME-AND-ADDRESS&output=embed">); a closing call to action; a simple footer.
@@ -330,6 +331,7 @@ function checkHtml(html: string, b: Business): string | null {
   if (!/^<!DOCTYPE html>/i.test(html)) return "Page didn't start with <!DOCTYPE html>";
   if (!/<\/html>\s*$/i.test(html)) return "Page was cut off";
   if (html.length < 6000) return "Page was too short";
+  if (!/cdn\.tailwindcss\.com|<style/i.test(html)) return "Page has no styling";
   if (!/name=["']viewport["']/i.test(html)) return "Page is missing the mobile viewport tag";
   const words = b.name.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 3);
   if (words.length && !words.some((w) => html.toLowerCase().includes(w))) return "Page doesn't mention the business name";
