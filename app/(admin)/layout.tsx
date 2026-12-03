@@ -1,6 +1,7 @@
 import { one } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import Nav from "@/components/Nav";
+import Motion from "@/components/Motion";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         live={s.live_sending === "1"}
       />
       <main className="page">{children}</main>
+      <Motion />
     </>
   );
 }

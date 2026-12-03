@@ -90,7 +90,7 @@ export default async function Today() {
             <Link key={t.title} href={t.href} className="todo">
               <span className={`ic ${t.ic}`}><Icon d={t.icon} size={20} /></span>
               <span className="tx"><b>{t.title}</b><span>{t.sub}</span></span>
-              <span className="n">{t.n}</span>
+              <span className="n" data-count={t.n}>{t.n}</span>
               <span className="go"><Icon d={ICONS.arrow} /></span>
             </Link>
           ))}
@@ -162,7 +162,7 @@ export default async function Today() {
               {STAGES.filter((x) => x.key !== "closed").map((x) => (
                 <Link key={x.key} href={`/pipeline?stage=${x.key}`} className="item" style={{ textDecoration: "none", padding: "9px 0", alignItems: "center" }}>
                   <span>{x.label}</span>
-                  <b style={{ fontVariantNumeric: "tabular-nums" }}>{inStage(x.key)}</b>
+                  <b style={{ fontVariantNumeric: "tabular-nums" }} data-count={inStage(x.key)}>{inStage(x.key)}</b>
                 </Link>
               ))}
             </div>

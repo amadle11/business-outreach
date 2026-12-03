@@ -73,7 +73,7 @@ code { font-family: var(--mono); background: var(--line-2); padding: 1px 6px; bo
 .modepill i { width: 7px; height: 7px; border-radius: 99px; background: #f5a524; box-shadow: 0 0 0 3px rgba(245, 165, 36, .18); }
 .modepill.live i { background: var(--good); box-shadow: 0 0 0 3px rgba(18, 161, 80, .18); }
 
-.page { max-width: 1240px; margin: 0 auto; padding: 36px 28px 110px; animation: rise .35s var(--ease); }
+.page { max-width: 1240px; margin: 0 auto; padding: 36px 28px 110px; }
 .pagehead { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 26px; flex-wrap: wrap; }
 .pagehead h1 { margin: 0; font-size: 30px; font-weight: 650; letter-spacing: -0.035em; line-height: 1.15; }
 .pagehead p { margin: 6px 0 0; color: var(--mute); font-size: 15px; }
@@ -204,7 +204,7 @@ a.todo:hover { border-color: #d6d6df; box-shadow: var(--shadow-lg); transform: t
 .actionbar .btn:not(.accent):hover:not(:disabled) { background: rgba(255, 255, 255, .14); }
 
 /* ---------- Lead cards (pipeline) ---------- */
-.lead { padding: 0; overflow: hidden; transition: border-color .15s, box-shadow .2s; animation: rise .35s var(--ease) both; }
+.lead { padding: 0; overflow: hidden; transition: border-color .15s, box-shadow .2s; }
 .lead:hover { box-shadow: var(--shadow-lg); }
 .lead.sel { border-color: var(--violet); box-shadow: 0 0 0 3px rgba(109, 94, 252, .15); }
 .lead-head { display: flex; align-items: center; gap: 10px; padding: 16px 20px; border-bottom: 1px solid var(--line-2); flex-wrap: wrap; }
@@ -402,3 +402,46 @@ a.frame:hover { box-shadow: var(--shadow-lg); transform: translateY(-1px); }
   .search input { width: 100%; }
   .search { flex: 1; }
 }
+
+/* ---------- Feel: spotlight, press feedback, native touch ---------- */
+html { -webkit-tap-highlight-color: transparent; text-size-adjust: 100%; }
+body { overscroll-behavior-y: none; }
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.card, .todo, .lead { position: relative; isolation: isolate; }
+@media (pointer: fine) {
+  .card::after, .todo::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1; opacity: 0; transition: opacity .3s; background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(109, 94, 252, .07), transparent 60%); }
+  .card:hover::after, .todo:hover::after { opacity: 1; }
+  .btn:hover:not(:disabled) { transform: translateY(-1px); }
+  .btn.accent:hover:not(:disabled) { box-shadow: 0 10px 24px -8px rgba(255, 91, 46, .7), inset 0 1px 0 rgba(255, 255, 255, .22); }
+}
+.btn:active:not(:disabled), .chip:active:not(:disabled) { transform: scale(.97); transition-duration: .06s; }
+a.todo:active, a.frame:active, .stepper a:active, .tabbar a:active, .rowi:active { transform: scale(.985); transition: transform .06s; }
+.rowi { transition: background .12s, transform .12s; }
+.tabbar a { transition: color .15s, transform .12s; }
+.tabbar a.on svg { transform: translateY(-1px); }
+@media (max-width: 720px) {
+  .topbar { padding-top: env(safe-area-inset-top); }
+  .btn { min-height: 40px; }
+  .btn.small { min-height: 34px; }
+  .lead-foot .btn { flex: 1; }
+  .lead-foot .spacer { display: none; }
+  .card { border-radius: 18px; padding: 18px; }
+  .todo { padding: 14px; border-radius: 18px; }
+  .actionbar { border-radius: 20px; left: 0; right: 0; }
+  input, select, textarea { font-size: 16px; }
+  .card.lead, .card.rows { padding: 0; }
+  .lead-head { padding: 14px 16px; }
+  .lead-main > * { padding: 16px; }
+  .lead-foot { padding: 12px 16px; }
+  .pagehead { margin-bottom: 14px; }
+  .pagehead p { font-size: 14.5px; }
+  .frame.none { aspect-ratio: 16 / 7; }
+  .nextstep { padding: 18px; }
+  .nextstep > .row { width: 100%; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .nextstep > .row > * { width: 100%; }
+  .nextstep > .row > .btn.accent, .nextstep > .row > :has(.btn.accent) { grid-column: 1 / -1; order: -1; }
+  .nextstep .btn.accent { padding: 12px; }
+  .nextstep .action, .nextstep .action .btn { display: block; width: 100%; }
+}
+.hello .pagehead, .stack.lg > div > .pagehead { margin-bottom: 0; }
