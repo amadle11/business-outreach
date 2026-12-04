@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getBusiness, channelFor } from "@/lib/businesses";
 import { all, one } from "@/lib/db";
-import { EVENT_ICON, fmtDate } from "@/lib/format";
+import { fmtDate } from "@/lib/format";
 import { PROFILES } from "@/lib/profiles";
 import { getSettings } from "@/lib/settings";
 import { composeEmail, postcardBackMessage } from "@/lib/outreach";
@@ -22,7 +22,7 @@ import {
   useTemplateSite,
 } from "../../actions";
 import ActionButton from "@/components/ActionButton";
-import { Icon, ICONS } from "@/components/icons";
+import { EventIcon, Icon, ICONS } from "@/components/icons";
 
 export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
   const b = await getBusiness(Number((await params).id));
@@ -110,14 +110,14 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           a: (
             <>
               {b.needs_response ? <ActionButton className="btn" action={markHandled.bind(null, b.id)} label="Mark answered" /> : null}
-              <ActionButton className="btn" action={markStatus.bind(null, b.id, "lost")} label="Lost" />
-              <ActionButton className="btn" action={markStatus.bind(null, b.id, "won")} label="Won 🎉" />
+              <ActionButton className="btn" action={markStatus.bind(null, b.id, "lost")} label="Mark lost" />
+              <ActionButton className="btn" action={markStatus.bind(null, b.id, "won")} label="Mark won" />
               <a className="btn accent" href={gmail} target="_blank" rel="noreferrer">Reply in Gmail</a>
             </>
           ),
         };
       case "won":
-        return { k: "Won", t: "Customer 🎉", d: b.deal_value ? `$${b.deal_value} deal.` : "Add the deal value under Details.", a: null };
+        return { k: "Won", t: "Customer", d: b.deal_value ? `$${b.deal_value} deal.` : "Add the deal value under Details.", a: null };
       default:
         return {
           k: "Closed",
@@ -267,7 +267,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             <ul className="feed">
               {events.map((e) => (
                 <li key={e.id}>
-                  <span className="ico">{EVENT_ICON[e.type] ?? "•"}</span>
+                  <EventIcon type={e.type} />
                   <span>{e.detail}<span className="when">{fmtDate(e.created_at, true)}</span></span>
                 </li>
               ))}

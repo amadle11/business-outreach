@@ -13,6 +13,10 @@ export const ICONS = {
   send: "M4 12l16-8-6 16-2-7z",
   ext: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
   eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  reply: "M4 5h16v11H8l-4 4z",
+  globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18",
+  image: "M4 5h16v14H4zM4 15l5-5 5 5 3-3 3 3",
+  map: "M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11zM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
   refresh: "M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4",
 };
 
@@ -24,3 +28,35 @@ export function Icon({ d, size = 18 }: { d: string; size?: number }) {
   );
 }
 
+
+const EV: Record<string, string> = {
+  found: ICONS.search,
+  lead_search: ICONS.search,
+  status: "M4 12l8-8 8 8-8 8zM12 9v6",
+  email_sent: ICONS.mail,
+  followup_sent: ICONS.refresh,
+  test_send: ICONS.mail,
+  postcard_sent: ICONS.mail,
+  scan: ICONS.eye,
+  view: ICONS.eye,
+  reply: "M4 5h16v11H8l-4 4z",
+  you_replied: ICONS.check,
+  handled: ICONS.check,
+  call: ICONS.calls,
+  edit: "M4 20h4L19 9l-4-4L4 16zM14 6l4 4",
+  bounce: "M12 4l9 16H3zM12 10v4M12 17v.5",
+  error: "M12 4l9 16H3zM12 10v4M12 17v.5",
+  unsubscribe: "M5 5l14 14M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z",
+  send_run: ICONS.send,
+  inbox_check: ICONS.mail,
+};
+
+/** Small round icon for an activity-feed event. */
+export function EventIcon({ type }: { type: string }) {
+  const tone = ["reply", "view", "scan"].includes(type) ? "good" : ["bounce", "error", "unsubscribe"].includes(type) ? "bad" : "";
+  return (
+    <span className={`ico ${tone}`}>
+      <Icon d={EV[type] ?? ICONS.check} size={13} />
+    </span>
+  );
+}

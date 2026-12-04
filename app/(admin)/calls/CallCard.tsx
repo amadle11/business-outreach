@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { callOutcome } from "../actions";
+import { Icon, ICONS } from "@/components/icons";
 
 export type CallLead = {
   id: number;
@@ -27,7 +28,7 @@ const OUTCOMES: [Outcome, string, string][] = [
   ["no_answer", "No answer", "chip"],
   ["voicemail", "Voicemail", "chip"],
   ["texted", "Texted the link", "chip good"],
-  ["interested", "Interested 🔥", "chip good"],
+  ["interested", "Interested", "chip good"],
   ["not_interested", "Not interested", "chip bad"],
   ["bad_number", "Wrong # / closed", "chip bad"],
 ];
@@ -46,7 +47,7 @@ export default function CallCard({ lead: l }: { lead: CallLead }) {
         {l.nextTry && <span className="pill">try again {l.nextTry}</span>}
       </div>
       <div className="callrow">
-        <a className="phone" href={`tel:${l.phone.replace(/[^\d+]/g, "")}`}>📞 {l.phone}</a>
+        <a className="phone" href={`tel:${l.phone.replace(/[^\d+]/g, "")}`}><Icon d={ICONS.calls} size={18} /> {l.phone}</a>
         <div className="small">
           {l.category} · {l.town}
           {l.rating ? ` · ★ ${l.rating.toFixed(1)} (${l.reviewCount})` : ""}
@@ -55,7 +56,7 @@ export default function CallCard({ lead: l }: { lead: CallLead }) {
         </div>
         <div className="row gap wrap">
           <a className="btn" href={`/p/${l.slug}`} target="_blank" rel="noreferrer">Their homepage ↗</a>
-          {l.sms && <a className="btn primary" href={l.sms}>💬 Text link</a>}
+          {l.sms && <a className="btn primary" href={l.sms}><Icon d={ICONS.reply} size={15} /> Text link</a>}
           <button className="btn ghost" onClick={() => setShowScript(!showScript)}>{showScript ? "Hide" : "Show"} script</button>
         </div>
       </div>

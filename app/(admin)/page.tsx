@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { all, one } from "@/lib/db";
 import { getSettings, setupProblems } from "@/lib/settings";
-import { EVENT_ICON, fmtDate } from "@/lib/format";
+import { fmtDate } from "@/lib/format";
 import ActionButton from "@/components/ActionButton";
 import FindLeadsButton from "@/components/FindLeadsButton";
 import { PageHead } from "@/components/Nav";
-import { Icon, ICONS } from "@/components/icons";
+import { EventIcon, Icon, ICONS } from "@/components/icons";
 import { STAGES } from "@/lib/stages";
 import type { Business, EventRow } from "@/lib/types";
 import { checkInboxNow, clearFollowUp, markHandled } from "./actions";
@@ -51,7 +51,6 @@ export default async function Today() {
   const setup = [...probs.leads, ...probs.email];
 
   const todos = [
-    { n: needs.length, title: "Replies to answer", sub: "Businesses that wrote back", href: "#replies", ic: "orange", icon: ICONS.mail },
     { n: inStage("recommended"), title: "Recommendations to review", sub: "Approve the ones worth pitching", href: "/pipeline?stage=recommended", ic: "violet", icon: ICONS.spark },
     { n: inStage("ready"), title: "Homepages ready to send", sub: "Look them over, then send", href: "/pipeline?stage=ready", ic: "green", icon: ICONS.send },
     { n: callsToday, title: "Calls for today", sub: "Script and text link included", href: "/calls", ic: "blue", icon: ICONS.calls },
@@ -67,8 +66,8 @@ export default async function Today() {
         <PageHead
           title={`${greeting()}, ${s.my_name || "there"}`}
           sub={
-            active.length
-              ? `${active.reduce((n, t) => n + t.n, 0)} things need you today.${building ? ` ${building} homepage${building > 1 ? "s are" : " is"} being built.` : ""}`
+            active.length || needs.length
+              ? `${active.reduce((n, t) => n + t.n, needs.length)} things need you today.${building ? ` ${building} homepage${building > 1 ? "s are" : " is"} being built.` : ""}`
               : `You're all caught up.${building ? ` ${building} homepage${building > 1 ? "s are" : " is"} being built.` : " New recommendations arrive Monday morning."}`
           }
         >
@@ -78,33 +77,22 @@ export default async function Today() {
       </div>
 
       {setup.length > 0 && (
-        <div className="card warn">
-          <h3>Finish setup</h3>
+        <details className="setupbar">
+          <summary>
+            <span className="dot" />
+            <b>Finish setup</b>
+            <span className="muted">{setup.length} item{setup.length > 1 ? "s" : ""} left before you can go live</span>
+            <Link href="/settings" className="btn small">Open settings</Link>
+          </summary>
           <ul>{setup.map((p) => <li key={p}>{p}</li>)}</ul>
-        </div>
+        </details>
       )}
 
       <div className="split">
         <div className="stack">
-          {active.map((t) => (
-            <Link key={t.title} href={t.href} className="todo">
-              <span className={`ic ${t.ic}`}><Icon d={t.icon} size={20} /></span>
-              <span className="tx"><b>{t.title}</b><span>{t.sub}</span></span>
-              <span className="n" data-count={t.n}>{t.n}</span>
-              <span className="go"><Icon d={ICONS.arrow} /></span>
-            </Link>
-          ))}
-          {quiet.length > 0 && (
-            <div className="row gap wrap">
-              {quiet.map((t) => (
-                <span key={t.title} className="pill"><Icon d={ICONS.check} size={12} /> {t.title}: none</span>
-              ))}
-            </div>
-          )}
-
           {needs.length > 0 && (
             <div className="card" id="replies">
-              <h3>Replies to answer <span className="badge hot">{needs.length}</span></h3>
+              <h3>They wrote back <span className="badge hot">{needs.length}</span></h3>
               {needs.map((b) => (
                 <div key={b.id} className="reply">
                   <div className="row gap">
@@ -117,6 +105,22 @@ export default async function Today() {
                     <ActionButton className="btn small ghost" action={markHandled.bind(null, b.id)} label="Mark answered" />
                   </div>
                 </div>
+              ))}
+            </div>
+          )}
+
+          {active.map((t) => (
+            <Link key={t.title} href={t.href} className="todo">
+              <span className={`ic ${t.ic}`}><Icon d={t.icon} size={20} /></span>
+              <span className="tx"><b>{t.title}</b><span>{t.sub}</span></span>
+              <span className="n" data-count={t.n}>{t.n}</span>
+              <span className="go"><Icon d={ICONS.arrow} /></span>
+            </Link>
+          ))}
+          {quiet.length > 0 && (
+            <div className="row gap wrap">
+              {quiet.map((t) => (
+                <span key={t.title} className="pill"><Icon d={ICONS.check} size={12} /> {t.title}: none</span>
               ))}
             </div>
           )}
@@ -173,7 +177,7 @@ export default async function Today() {
             <ul className="feed">
               {events.map((e) => (
                 <li key={e.id}>
-                  <span className="ico">{EVENT_ICON[e.type] ?? "•"}</span>
+                  <EventIcon type={e.type} />
                   <span>
                     {e.business_id && e.name ? <Link href={`/leads/${e.business_id}`}>{e.name}</Link> : null} {e.detail}
                     <span className="when">{fmtDate(e.created_at, true)}</span>

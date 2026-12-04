@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import {
   approveLeads,
   approvedIds,
@@ -53,6 +53,7 @@ export default function Board({ stage, leads, live }: { stage: Stage; leads: Boa
   const [confirming, setConfirming] = useState(false);
   const [result, setResult] = useState<SendSummary | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
+  useShortcuts();
 
   const counts = useMemo(
     () => ({
@@ -121,6 +122,9 @@ export default function Board({ stage, leads, live }: { stage: Stage; leads: Boa
             Select all
           </label>
           <span className="spacer" />
+          {stage === "recommended" && (
+            <span className="hint keys"><kbd>J</kbd><kbd>K</kbd> move · <kbd>A</kbd> approve · <kbd>X</kbd> not a fit · <kbd>O</kbd> open</span>
+          )}
           {stage === "ready" && (
             <span className="hint">
               {counts.email} by email · {counts.call} to call{counts.postcard ? ` · ${counts.postcard} postcard` : ""}
@@ -214,129 +218,124 @@ function LeadCard({
   const where = l.address?.split(",")[1]?.trim() ?? l.town ?? "";
   const searchEmail = `https://www.google.com/search?q=${encodeURIComponent(`"${l.name}" ${where} email`)}`;
   return (
-    <div className={`card lead ${selected ? "sel" : ""}`} style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
-      <div className="lead-head">
-        <input type="checkbox" checked={selected} onChange={onToggle} aria-label={`Select ${l.name}`} />
-        <h3><Link href={`/leads/${l.id}`}>{l.name}</Link></h3>
-        <span className="meta">
+    <article
+      className={`card lead ${selected ? "sel" : ""}`}
+      tabIndex={0}
+      data-lead={l.id}
+      data-status={l.status}
+      data-href={`/p/${l.slug}`}
+      aria-label={l.name}
+    >
+      <div className="lead-thumbs">
+        <figure>
+          <figcaption>Today</figcaption>
+          {!l.currentSite ? (
+            <div className="frame none sm"><Icon d={ICONS.globe} size={18} /><span>No website</span></div>
+          ) : l.hasShots ? (
+            <a className="frame sm" href={`/api/shot?id=${l.id}&kind=desktop`} target="_blank" rel="noreferrer" title="Their site today">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/api/shot?id=${l.id}&kind=desktop`} alt={`${l.name} site today`} loading="lazy" />
+            </a>
+          ) : (
+            <a className="frame none sm" href={l.currentSite} target="_blank" rel="noreferrer"><Icon d={ICONS.image} size={18} /><span>Screenshot soon</span></a>
+          )}
+        </figure>
+        <figure>
+          <figcaption className="after">{l.status === "new" ? "Draft" : "Ours"}</figcaption>
+          {l.status === "queued" ? (
+            <div className="frame building sm"><span className="pill violet"><span className="dot live" /> Building</span></div>
+          ) : (
+            <a className="frame sm" href={`/p/${l.slug}`} target="_blank" rel="noreferrer" title="Open our homepage">
+              <iframe src={`/p/${l.slug}`} loading="lazy" tabIndex={-1} title={`${l.name} preview`} />
+            </a>
+          )}
+        </figure>
+      </div>
+
+      <div className="lead-info">
+        <div className="lead-title">
+          <input type="checkbox" checked={selected} onChange={onToggle} aria-label={`Select ${l.name}`} />
+          <h3><Link href={`/leads/${l.id}`}>{l.name}</Link></h3>
+          {l.isSample && <span className="pill">sample</span>}
+        </div>
+        <div className="meta">
           {[l.category, where, l.rating ? `★ ${l.rating.toFixed(1)} (${l.reviewCount})` : null].filter(Boolean).join(" · ")}
-        </span>
-        {l.isSample && <span className="pill">sample</span>}
-        <span className="spacer" />
-        {l.leadType === "outdated" ? <span className="pill red">Outdated site</span> : <span className="pill orange">No website</span>}
-        <span className={`pill ch-${l.channel}`}>{CH_LABEL[l.channel]}</span>
+        </div>
+        <ul className="issues">
+          {l.leadType === "outdated" ? null : <li className="soft">No website</li>}
+          {l.siteIssues.slice(0, 3).map((x) => <li key={x}>{x}</li>)}
+          {l.siteIssues.length > 3 && <li className="soft">+{l.siteIssues.length - 3} more</li>}
+        </ul>
+        <div className="contact">
+          {l.phone ? <a href={`tel:${l.phone}`} className="cpill"><Icon d={ICONS.calls} size={13} />{l.phone}</a> : <span className="cpill muted">No phone</span>}
+          <span className="emailfield">
+            <Icon d={ICONS.mail} size={13} />
+            <input value={email} placeholder="Add email" onChange={(e) => setEmail(e.target.value)} aria-label={`Email for ${l.name}`} />
+            {dirty ? (
+              <button className="btn small primary" onClick={() => start(() => updateEmail(l.id, email))}>Save</button>
+            ) : !l.email ? (
+              <a className="small" href={searchEmail} target="_blank" rel="noreferrer">find</a>
+            ) : null}
+          </span>
+          {l.mapsUrl && <a href={l.mapsUrl} target="_blank" rel="noreferrer" className="cpill"><Icon d={ICONS.map} size={13} />Maps</a>}
+          <span className={`cpill ch-${l.channel}`}>{CH_LABEL[l.channel]}</span>
+        </div>
+        {l.status === "queued" && l.buildError && <div className="small err">Last try: {l.buildError}</div>}
       </div>
 
-      <div className="lead-main">
-        <div className="ba">
-          <div>
-            <div className="ba-label">
-              Today
-              {l.currentSite && <a href={l.currentSite} target="_blank" rel="noreferrer">visit ↗</a>}
-            </div>
-            {!l.currentSite ? (
-              <div className="frame none"><div><b>No website</b>Only a Google listing{l.socials.length ? " and social pages" : ""}.</div></div>
-            ) : l.hasShots ? (
-              <div className="shots-pair">
-                <a className="frame" href={`/api/shot?id=${l.id}&kind=desktop`} target="_blank" rel="noreferrer">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/api/shot?id=${l.id}&kind=desktop`} alt={`${l.name} site on a computer`} loading="lazy" />
-                </a>
-                <a className="frame phone" href={`/api/shot?id=${l.id}&kind=mobile`} target="_blank" rel="noreferrer">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/api/shot?id=${l.id}&kind=mobile`} alt={`${l.name} site on a phone`} loading="lazy" />
-                </a>
-              </div>
-            ) : (
-              <div className="frame none"><div><b>Screenshot coming</b>Taken within the hour.</div></div>
-            )}
-            {l.siteIssues.length > 0 && <ul className="issues">{l.siteIssues.map((x) => <li key={x}>{x}</li>)}</ul>}
-          </div>
-          <div>
-            <div className="ba-label after">
-              {l.status === "new" ? "Ours (rough draft)" : "Ours"}
-              {l.status !== "queued" && <a href={`/p/${l.slug}`} target="_blank" rel="noreferrer">open ↗</a>}
-            </div>
-            {l.status === "queued" ? (
-              <div className="frame building">
-                <div><b>Building…</b>{l.buildError ? `Retrying (${l.buildAttempts} tries)` : "Researching and designing"}</div>
-              </div>
-            ) : (
-              <a className="frame" href={`/p/${l.slug}`} target="_blank" rel="noreferrer">
-                <iframe src={`/p/${l.slug}`} loading="lazy" tabIndex={-1} title={`${l.name} preview`} />
-                {l.status === "new" && <span className="tag">Real one is built after you approve</span>}
-                {l.status === "approved" && !l.custom && <span className="tag">Basic template</span>}
-              </a>
-            )}
-          </div>
-        </div>
-
-        <div className="facts">
-          <div><b>Phone</b><span>{l.phone ? <a href={`tel:${l.phone}`}>{l.phone}</a> : <span className="muted">none listed</span>}</span></div>
-          <div>
-            <b>Email</b>
-            <span className="row gap">
-              <input className="inline" value={email} placeholder="not found, paste one" onChange={(e) => setEmail(e.target.value)} />
-              {dirty ? (
-                <button className="btn small primary" onClick={() => start(() => updateEmail(l.id, email))}>Save</button>
-              ) : (
-                <a className="small muted" href={searchEmail} target="_blank" rel="noreferrer">find</a>
-              )}
-            </span>
-          </div>
-          <div><b>Address</b><span>{l.address || <span className="muted">none listed</span>}</span></div>
-          {l.socials.length > 0 && (
-            <div><b>Social</b><span>{l.socials.map((s) => <a key={s} href={s} target="_blank" rel="noreferrer" className="trunc">{s.replace(/^https?:\/\/(www\.)?/, "")}</a>)}</span></div>
-          )}
-          {l.mapsUrl && <div><b>Google</b><span><a href={l.mapsUrl} target="_blank" rel="noreferrer">Maps listing ↗</a></span></div>}
-          {l.reviews.length > 0 && (
-            <div>
-              <b>Reviews</b>
-              <details>
-                <summary>{l.reviews.length} recent</summary>
-                {l.reviews.map((r, k) => (
-                  <p key={k} className="review-q"><b>{"★".repeat(Math.round(r.rating))}</b> {r.text} <span className="muted">· {r.author}</span></p>
-                ))}
-              </details>
-            </div>
-          )}
-          {l.buildNotes && l.status === "approved" && (
-            <div>
-              <b>Built from</b>
-              <details><summary>Sources and checks</summary><p className="small" style={{ whiteSpace: "pre-wrap" }}>{l.buildNotes}</p></details>
-            </div>
-          )}
-          {l.status === "queued" && l.buildError && <div><b>Last try</b><span className="small err">{l.buildError}</span></div>}
-        </div>
-      </div>
-
-      <div className="lead-foot">
+      <div className="lead-actions">
         {l.status === "new" && (
           <>
-            <button className="btn small primary" disabled={busy} onClick={() => start(() => approveLeads([l.id]))}>
+            <button className="btn primary" disabled={busy} onClick={() => start(() => approveLeads([l.id]))} data-act="approve">
               <Icon d={ICONS.hammer} size={14} /> Approve and build
             </button>
-            <button className="btn small ghost danger" disabled={busy} onClick={() => start(() => removeLeads([l.id]))}>Not a fit</button>
+            <button className="btn ghost" disabled={busy} onClick={() => start(() => removeLeads([l.id]))} data-act="skip">Not a fit</button>
           </>
         )}
         {l.status === "queued" && (
           <>
-            <span className="pill violet"><span className="dot live" /> Building</span>
-            <span className="spacer" />
-            <button className="btn small ghost" disabled={busy} onClick={() => start(() => useTemplateSite([l.id]))}>Use basic site</button>
-            <button className="btn small ghost" disabled={busy} onClick={() => start(() => unreviewLeads([l.id]))}>Cancel</button>
+            <button className="btn" disabled={busy} onClick={() => start(() => useTemplateSite([l.id]))}>Use basic site</button>
+            <button className="btn ghost" disabled={busy} onClick={() => start(() => unreviewLeads([l.id]))}>Cancel</button>
           </>
         )}
         {l.status === "approved" && (
           <>
-            <a className="btn small primary" href={`/p/${l.slug}`} target="_blank" rel="noreferrer"><Icon d={ICONS.eye} size={14} /> Check the homepage</a>
-            <Link className="btn small" href={`/leads/${l.id}`}>Preview message</Link>
-            <span className="spacer" />
-            {!l.isSample && <button className="btn small ghost" disabled={busy} onClick={() => start(() => rebuildSites([l.id]))}><Icon d={ICONS.refresh} size={14} /> Rebuild</button>}
-            <button className="btn small ghost" disabled={busy} onClick={() => start(() => unreviewLeads([l.id]))}>Move back</button>
+            <a className="btn primary" href={`/p/${l.slug}`} target="_blank" rel="noreferrer"><Icon d={ICONS.eye} size={14} /> Check homepage</a>
+            <Link className="btn" href={`/leads/${l.id}`}>Preview message</Link>
+            {!l.isSample && <button className="btn ghost" disabled={busy} onClick={() => start(() => rebuildSites([l.id]))}><Icon d={ICONS.refresh} size={14} /> Rebuild</button>}
           </>
         )}
       </div>
-    </div>
+    </article>
   );
+}
+
+/** J/K move between cards, A approves, X skips, O opens our homepage, Space selects. */
+function useShortcuts() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(t.tagName)) return;
+      const cards = Array.from(document.querySelectorAll<HTMLElement>("[data-lead]"));
+      if (!cards.length) return;
+      const cur = t.closest<HTMLElement>("[data-lead]");
+      const idx = cur ? cards.indexOf(cur) : -1;
+      const k = e.key.toLowerCase();
+      if (k === "j" || k === "k") {
+        e.preventDefault();
+        const next = cards[Math.max(0, Math.min(cards.length - 1, idx + (k === "j" ? 1 : -1)))] ?? cards[0];
+        next.focus();
+        next.scrollIntoView({ block: "center", behavior: "smooth" });
+      } else if (cur && (k === "a" || k === "x")) {
+        cur.querySelector<HTMLButtonElement>(`[data-act="${k === "a" ? "approve" : "skip"}"]`)?.click();
+      } else if (cur && k === "o") {
+        window.open(cur.dataset.href, "_blank");
+      } else if (cur && k === " ") {
+        e.preventDefault();
+        cur.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 }
