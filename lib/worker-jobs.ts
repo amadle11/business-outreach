@@ -1,3 +1,4 @@
+import { ensurePhotos } from "./places";
 import { all, logEvent, run } from "./db";
 import type { Business } from "./types";
 
@@ -17,7 +18,8 @@ export async function pendingJobs(onlyId: number | null, buildLimit: number) {
     [buildLimit],
   );
   const strip = (b: Business) => ({ ...b, custom_html: null });
-  return { shots: shots.map(strip), builds: builds.map(strip) };
+  const withPhotos = await Promise.all(builds.map((b) => ensurePhotos(b)));
+  return { shots: shots.map(strip), builds: withPhotos.map(strip) };
 }
 
 export async function saveShot(id: number, kind: string, data: string) {

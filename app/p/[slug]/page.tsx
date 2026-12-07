@@ -6,6 +6,7 @@ import { getSettings, type Settings } from "@/lib/settings";
 import type { Business } from "@/lib/types";
 import { logEvent, run } from "@/lib/db";
 import { COOKIE, sessionValue } from "@/lib/auth";
+import { ensurePhotos } from "@/lib/places";
 
 export const dynamic = "force-dynamic";
 
@@ -23,8 +24,9 @@ export default async function Preview({
 }) {
   const { slug } = await params;
   const { src } = await searchParams;
-  const b = await getBySlug(slug);
-  if (!b || b.status === "opted_out") notFound();
+  const found = await getBySlug(slug);
+  if (!found || found.status === "opted_out") notFound();
+  const b = found.custom_html ? found : await ensurePhotos(found);
   const s = await getSettings();
 
   // Count a view only when it's the business (not you, logged in) and not already counted as a QR scan.
