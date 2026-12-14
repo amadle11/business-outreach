@@ -3,9 +3,9 @@
 import { useEffect } from "react";
 
 /**
- * Motion for the sample homepages: hero entrance, cards settling in, scroll reveals, a slow photo
- * parallax, and Lenis smooth scrolling on computers. If GSAP or Lenis fail to load, or the visitor
- * prefers reduced motion, the page simply shows everything as normal.
+ * One orchestrated moment for the sample homepages: the hero photo settles in while the name rises
+ * into place, then the supporting details fade up. Lenis smooth scrolling on computers.
+ * If GSAP or Lenis fail to load, or the visitor prefers reduced motion, everything just shows.
  */
 export default function PreviewMotion() {
   useEffect(() => {
@@ -16,23 +16,13 @@ export default function PreviewMotion() {
 
     (async () => {
       try {
-        const [{ gsap }, { ScrollTrigger }] = await Promise.all([import("gsap"), import("gsap/ScrollTrigger")]);
+        const { gsap } = await import("gsap");
         if (!alive) return;
-        gsap.registerPlugin(ScrollTrigger);
         const ctx = gsap.context(() => {
-          const ease = "power3.out";
-          gsap.fromTo("[data-hero] > *", { y: 28, opacity: 0 }, { y: 0, opacity: 1, duration: 1, ease, stagger: 0.08 });
-          gsap.fromTo(
-            "[data-card]",
-            { y: 48, opacity: 0, scale: 0.96 },
-            { y: 0, opacity: 1, scale: 1, duration: 1.1, ease: "expo.out", stagger: 0.1, delay: 0.25, clearProps: "transform", onComplete: ready },
-          );
-          gsap.utils.toArray<HTMLElement>("[data-reveal]").forEach((el) => {
-            gsap.from(el, { y: 36, opacity: 0, duration: 0.9, ease, scrollTrigger: { trigger: el, start: "top 90%", once: true } });
-          });
-          const img = document.querySelector("[data-parallax]");
-          if (img)
-            gsap.to(img, { yPercent: 8, ease: "none", scrollTrigger: { trigger: img.parentElement, start: "top top", end: "bottom top", scrub: true } });
+          const tl = gsap.timeline({ defaults: { ease: "power3.out" }, onComplete: ready });
+          tl.fromTo("[data-hero-img]", { scale: 1.08 }, { scale: 1, duration: 1.6, ease: "power2.out" }, 0)
+            .fromTo("[data-hero-line]", { yPercent: 40, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 1.1 }, 0.15)
+            .fromTo("[data-hero-fade]", { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, stagger: 0.07 }, 0.45);
         });
         undo.push(() => ctx.revert());
 
@@ -40,7 +30,6 @@ export default function PreviewMotion() {
           const { default: Lenis } = await import("lenis");
           if (!alive) return;
           const lenis = new Lenis({ lerp: 0.11, anchors: true });
-          lenis.on("scroll", ScrollTrigger.update);
           const tick = (t: number) => lenis.raf(t * 1000);
           gsap.ticker.add(tick);
           gsap.ticker.lagSmoothing(0);

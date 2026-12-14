@@ -221,23 +221,38 @@ export async function findLeadsChunk(opts: { fresh?: boolean; maxSearches?: numb
 }
 
 /**
- * Leads saved without Google photos get them filled in the first time their sample site is opened.
- * Stores "[ ]" when Google has none, so it only asks once.
+ * Leads saved without Google photos or reviews get them filled in the first time their sample site is
+ * opened (or before an AI build). Stores "[ ]" when Google has none, so it only asks once.
  */
-export async function ensurePhotos<T extends { id: number; place_id: string | null; photos: string | null }>(b: T): Promise<T> {
+export async function ensurePhotos<T extends { id: number; place_id: string | null; photos: string | null; reviews: string | null }>(b: T): Promise<T> {
   const key = process.env.GOOGLE_PLACES_API_KEY;
-  if (!key || !b.place_id || (b.photos && b.photos !== "[]")) return b;
+  const needPhotos = !b.photos || b.photos === "[]";
+  const needReviews = !b.reviews || b.reviews === "[]";
+  if (!key || !b.place_id || (!needPhotos && !needReviews)) return b;
   try {
     const res = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(b.place_id)}`, {
-      headers: { "X-Goog-Api-Key": key, "X-Goog-FieldMask": "photos" },
+      headers: { "X-Goog-Api-Key": key, "X-Goog-FieldMask": "photos,reviews" },
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) return b;
-    const p = (await res.json()) as Pick<PlaceApi, "photos">;
-    const photos = (p.photos ?? []).slice(0, 6).map((ph) => ({ name: ph.name, attribution: ph.authorAttributions?.[0]?.displayName }));
-    const json = photos.length ? JSON.stringify(photos) : "[ ]";
-    await run("UPDATE businesses SET photos = ? WHERE id = ?", [json, b.id]);
-    return { ...b, photos: json };
+    const p = (await res.json()) as Pick<PlaceApi, "photos" | "reviews">;
+    const next = { ...b };
+    if (needPhotos) {
+      const photos = (p.photos ?? []).slice(0, 8).map((ph) => ({ name: ph.name, attribution: ph.authorAttributions?.[0]?.displayName }));
+      next.photos = photos.length ? JSON.stringify(photos) : "[ ]";
+      await run("UPDATE businesses SET photos = ? WHERE id = ?", [next.photos, b.id]);
+    }
+    if (needReviews) {
+      const reviews: Review[] = (p.reviews ?? []).map((r) => ({
+        author: r.authorAttribution?.displayName ?? "Google user",
+        rating: r.rating ?? 0,
+        text: r.text?.text ?? r.originalText?.text ?? "",
+        when: r.relativePublishTimeDescription ?? "",
+      }));
+      next.reviews = reviews.length ? JSON.stringify(reviews) : "[ ]";
+      await run("UPDATE businesses SET reviews = ? WHERE id = ?", [next.reviews, b.id]);
+    }
+    return next;
   } catch {
     return b;
   }

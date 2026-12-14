@@ -16,6 +16,7 @@ import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import puppeteer, { type Browser, type Page } from "puppeteer-core";
 import { parseJson, type Business, type Review } from "../lib/types";
+import { kindOf, stockPhotos as curatedStock } from "../lib/stock";
 
 const APP_URL = (process.env.APP_URL || "https://anthony-builds.netlify.app").replace(/\/$/, "");
 const CHROME = process.env.CHROME_PATH || "/usr/bin/google-chrome";
@@ -126,7 +127,15 @@ type Stock = { url: string; alt: string; by: string; profile: string; download: 
 /** Fetches a few on-theme Unsplash photos. Returns [] without a key or on any error. */
 async function stockPhotos(b: Business): Promise<Stock[]> {
   const key = process.env.UNSPLASH_ACCESS_KEY;
-  if (!key) return [];
+  if (!key)
+    // No API key: fall back to the hand-picked Unsplash set for this kind of business.
+    return curatedStock(kindOf(b.category, b.profile)).map((u) => ({
+      url: u(1600),
+      alt: `${(b.category || "local business").toLowerCase()} stock photo`,
+      by: "Unsplash",
+      profile: "https://unsplash.com/?utm_source=anthony_builds&utm_medium=referral",
+      download: "",
+    }));
   const kind = (b.category || b.primary_type || "local business").replace(/_/g, " ");
   const out: Stock[] = [];
   for (const q of [kind, `${kind} interior`]) {
@@ -281,11 +290,12 @@ Accuracy rules:
 - Phone, address and hours must match the Google listing exactly.
 
 Design rules:
-- The bar is a top product studio (the kind of work featured on land-book.com and supahero.io): clean type with a clear scale, consistent spacing on an 8px rhythm, right-sized boxes with no dead empty space, layered depth (soft shadows, subtle gradients, a glassy sticky nav with backdrop blur), rounded media, and polished hover AND press feedback on every interactive element (e.g. slight lift on hover, scale(.97) on :active).
+- Design it the way a good independent web designer would for this one business, not the way a template or an AI would. Owners have seen generic AI sites and reject them on sight. Avoid these tells completely: a cream/beige background with a serif headline and a terracotta accent; a dark page with one neon accent; content chopped into rows of identical rounded cards with the same soft shadow; gradient blobs, glassmorphism and decorative glows; ALL-CAPS tracked-out labels above every heading; "A · B · C" meta strings; arrows appended to every link; "01 / 02 / 03" numbering on things that aren't steps; fade-up animations on every section; marquees, count-up numbers, cursor spotlights and magnetic buttons.
+- Instead: let real photography and the business's own details lead. Pick a look from the business's world (a pizzeria's red-and-white sign, a marina's navy and brass, a salon's calm editorial feel) with one or two characterful Google Fonts used confidently, a 4-5 color palette, and a layout with real hierarchy (a big full-bleed photo hero, an asymmetric split, or the phone number as the headline for trades). Spend boldness in one place and keep the rest quiet: clean type scale, consistent spacing, generous but not empty sections, sharp hover and :active press feedback on buttons and links.
 - Deliver one complete HTML file with no build step:
-  - Tailwind via <script src="https://cdn.tailwindcss.com"></script> (theme colors/fonts in a tailwind.config script), Google Fonts via <link>, Lucide icons via <script src="https://unpkg.com/lucide@latest"></script> + lucide.createIcons().
-  - Motion with GSAP + ScrollTrigger: <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script> and <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>. Use it for a staggered hero entrance (split the headline into words/lines and reveal them), scroll-triggered reveals of sections, counting up the rating/review numbers, and a subtle parallax on the hero image. Rebuild React Bits-style effects in GSAP/CSS where they fit (split-text reveal, spotlight/glow following the cursor on cards, magnetic primary button, marquee of review snippets).
-  - Smooth scrolling on computers with Lenis: <script src="https://unpkg.com/lenis@1/dist/lenis.min.js"></script>, only when (pointer: fine), wired to ScrollTrigger (lenis.on('scroll', ScrollTrigger.update); gsap.ticker.add(t => lenis.raf(t*1000))).
+  - Plain CSS in a <style> tag (or Tailwind via <script src="https://cdn.tailwindcss.com"></script> if you prefer), Google Fonts via <link>. Inline SVG for the few icons you need (phone, map pin); no icon fonts.
+  - Motion with GSAP: <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>. One orchestrated page-load moment only: the hero photo settling in and the headline rising into place, then the supporting details. Nothing else animates on its own; motion elsewhere only answers a tap or hover.
+  - Smooth scrolling on computers with Lenis: <script src="https://unpkg.com/lenis@1/dist/lenis.min.js"></script>, only when (pointer: fine), driven by gsap.ticker (gsap.ticker.add(t => lenis.raf(t*1000))).
   - Robustness: every library is optional. Guard each use (if (window.gsap) …, if (window.Lenis) …). Content must be fully visible with no JS: only hide things for animation after JS adds a class to <html>, and remove that class on a 2.5s timeout if GSAP never loaded. If matchMedia('(prefers-reduced-motion: reduce)') matches, skip all animation and Lenis.
   - Phones should feel like a native app: 100dvh hero sizing, env(safe-area-inset-*) padding on the sticky call bar, -webkit-tap-highlight-color: transparent, no hover-only interactions, momentum-friendly layout, 16px+ body text.
 - If the business has an established brand (logo, colors) on their current site, respect it: reuse their logo image and build the palette around their colors, executed far better. Otherwise pick a palette and type pairing that fits the industry and neighborhood.
