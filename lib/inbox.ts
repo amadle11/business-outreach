@@ -5,7 +5,7 @@ import { getSettings, setSetting } from "./settings";
 import { gmailConfigured } from "./mail";
 import type { Business } from "./types";
 
-export type InboxResult = { replies: number; answered: number; bounces: number };
+export type InboxResult = { replies: number; answered: number; bounces: number; replyIds: number[] };
 
 function cleanSnippet(text: string) {
   // Drop the quoted original ("On ... wrote:") and keep the top of the reply.
@@ -29,7 +29,7 @@ export async function checkInbox(): Promise<InboxResult> {
     ? new Date(new Date(s.last_inbox_check).getTime() - 2 * 86400000)
     : new Date(Date.now() - 30 * 86400000);
   const me = process.env.GMAIL_ADDRESS!.toLowerCase();
-  const result: InboxResult = { replies: 0, answered: 0, bounces: 0 };
+  const result: InboxResult = { replies: 0, answered: 0, bounces: 0, replyIds: [] };
   // Nobody emailed yet: nothing to look for, so don't open the mailbox at all.
   if (leads.length === 0) {
     await setSetting("last_inbox_check", new Date().toISOString());
@@ -95,6 +95,7 @@ export async function checkInbox(): Promise<InboxResult> {
         );
         lead.last_reply_at = when;
         result.replies++;
+        if (!result.replyIds.includes(lead.id)) result.replyIds.push(lead.id);
       }
     } finally {
       lock.release();

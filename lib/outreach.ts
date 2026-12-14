@@ -6,14 +6,14 @@ export function unsubscribeUrl(b: Business) {
   return `${appUrl()}/u/${b.token}`;
 }
 
-/** Footer appended to every email: intentionally empty. */
+/** Footer appended to every email. Off by default (Anthony asked for none); Settings can turn on a one-line opt-out. */
 export function complianceFooter(b: Business, s: Settings) {
-  // Per Anthony: no address or unsubscribe text in the email body. Opt-outs come from the
-  // "reply and I'll stop" line (lib/inbox.ts) and Gmail's invisible List-Unsubscribe header.
-  const addr = "";
+  if (s.email_optout_line !== "1") return { text: "", html: "" };
+  const addr = mailingAddressText(s);
+  const line = `Not for you? Just reply "stop" and I won't email again.${addr ? ` ${s.my_name}, ${addr}` : ""}`;
   return {
-    text: addr,
-    html: addr,
+    text: `\n\n${line}`,
+    html: `<p style="margin:22px 0 0;font-size:12px;color:#777">${escapeHtml(line)}</p>`,
   };
 }
 

@@ -135,8 +135,34 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
       <form action={saveSettings} className="card form" id="sending">
         <input type="hidden" name="_section" value="sending" />
-        <input type="hidden" name="_checkboxes" value="live_sending" />
+        <input type="hidden" name="_checkboxes" value="live_sending,autopilot,email_optout_line" />
         <h3>Sending <Saved on={saved === "sending"} /></h3>
+        <label className="row gap check">
+          <input type="checkbox" name="autopilot" defaultChecked={s.autopilot === "1"} />
+          <span>
+            <b>Autopilot.</b> Each weekday morning it picks the best new leads and builds their homepages. The next weekday
+            at about 9:15 AM it sends them, after your 8 AM summary email lists them. Replies are checked every hour and
+            you get an email the moment someone writes back.
+          </span>
+        </label>
+        <label>Homepages to build per weekday
+          <input type="number" name="daily_builds" min={1} max={25} defaultValue={s.daily_builds} style={{ maxWidth: 120 }} />
+        </label>
+        <label className="row gap check">
+          <input type="checkbox" name="email_optout_line" defaultChecked={s.email_optout_line === "1"} />
+          <span>
+            Add a small line at the end of emails: Not for you? Just reply &quot;stop&quot; and I won&apos;t email again, with
+            the mailing address below. Cold sales emails in the US are expected to include both.
+          </span>
+        </label>
+        <label>Mailing address (street, or a PO box)
+          <input name="mailing_address_line1" defaultValue={s.mailing_address_line1} />
+        </label>
+        <div className="row gap">
+          <label style={{ flex: 2 }}>Town<input name="mailing_city" defaultValue={s.mailing_city} /></label>
+          <label style={{ flex: 1 }}>State<input name="mailing_state" defaultValue={s.mailing_state} /></label>
+          <label style={{ flex: 1 }}>ZIP<input name="mailing_zip" defaultValue={s.mailing_zip} /></label>
+        </div>
         <label>How to reach businesses
           <select name="outreach_mode" defaultValue={s.outreach_mode}>
             <option value="call">Email if we found one, otherwise put them on my call list</option>

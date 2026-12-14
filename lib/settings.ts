@@ -160,6 +160,9 @@ export const DEFAULTS: Record<string, string> = {
   last_inbox_check: "",
   last_weekly_done: "",
   min_reviews: "0",
+  autopilot: "0",
+  daily_builds: "5",
+  email_optout_line: "0",
 };
 
 export type Settings = typeof DEFAULTS;

@@ -8,14 +8,15 @@ on:
     # GitHub runs schedules late (sometimes hours) and busy top-of-hour slots get dropped, so these use
     # odd minutes, and Monday gets hourly tries from 6 AM Eastern. Only the first one searches (?auto=1).
     - cron: "17 11-20 * * 1" # Mondays, hourly 11:17-20:17 UTC: find new leads (first success wins)
-    - cron: "43 12 * * *" # Daily 12:43 UTC = 7:43 AM Eastern: check Gmail, send follow-ups
+    - cron: "43 12 * * *" # Daily 12:43 UTC = 7:43 AM Eastern: check Gmail, autopilot picks, morning summary, follow-ups
+    - cron: "13 14 * * 1-5" # Weekdays 14:13 UTC = 9:13 AM Eastern: autopilot sends what was built before today
     - cron: "29 11-23,0-3 * * *" # Hourly 7 AM-11 PM Eastern: screenshots + build approved homepages (skips fast if nothing to do)
   workflow_dispatch:
     inputs:
       job:
         description: "Which job to run"
         type: choice
-        options: [weekly, daily, recheck, worker]
+        options: [weekly, daily, send, replies, recheck, worker]
         default: daily
 
 jobs:
@@ -61,6 +62,36 @@ jobs:
             echo "$out" | grep -q '"more":true' || exit 0
             sleep 2
           done
+
+  send:
+    if: github.event.schedule == '13 14 * * 1-5' || inputs.job == 'send'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Autopilot send
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          for i in $(seq 1 10); do
+            out=$(curl -sS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/daily?part=send")
+            echo "$out"
+            echo "$out" | grep -q '"more":true' || exit 0
+            sleep 2
+          done
+
+  replies:
+    # Hourly Gmail check so you hear about a reply within the hour.
+    if: github.event.schedule == '29 11-23,0-3 * * *' || inputs.job == 'replies'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check for replies
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -sS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/daily?part=replies"; echo
 
   worker:
     # Also runs right after the Monday search so new recommendations get screenshots.

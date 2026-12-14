@@ -5,12 +5,15 @@ import { notifySelf, sendDueFollowups } from "@/lib/send";
 import { one } from "@/lib/db";
 import { appUrl } from "@/lib/settings";
 import { gmailConfigured } from "@/lib/mail";
+import { autoPick, autoSend, autopilotOn, dailySummary, pingReplies } from "@/lib/autopilot";
 
 export const maxDuration = 26;
 
 /**
  * Daily jobs, split so each request stays short:
- *   ?part=inbox      check Gmail for replies, answers and bounces
+ *   ?part=inbox      check Gmail for replies, pick today's autopilot builds, email the morning summary
+ *   ?part=replies    hourly: check Gmail and ping you right away about new replies
+ *   ?part=send       weekday mornings: autopilot sends what was built before today (up to 10 per call)
  *   ?part=followups  send up to 5 due follow-ups; call again while { more: true }
  */
 export async function GET(req: Request) {
@@ -20,9 +23,22 @@ export async function GET(req: Request) {
     if (part === "inbox") {
       if (!gmailConfigured()) return NextResponse.json({ skipped: "Gmail not configured" });
       const result = await checkInbox();
+      await pingReplies(result.replyIds).catch(() => {});
+      if (await autopilotOn()) {
+        const { picked } = await autoPick();
+        await dailySummary(picked);
+        return NextResponse.json({ ...result, picked });
+      }
       await dailyDigest().catch(() => {});
       return NextResponse.json(result);
     }
+    if (part === "replies") {
+      if (!gmailConfigured()) return NextResponse.json({ skipped: "Gmail not configured" });
+      const result = await checkInbox();
+      await pingReplies(result.replyIds);
+      return NextResponse.json(result);
+    }
+    if (part === "send") return NextResponse.json(await autoSend());
     return NextResponse.json(await sendDueFollowups(5));
   } catch (e) {
     const x = e as { responseText?: string; response?: string };
@@ -30,7 +46,7 @@ export async function GET(req: Request) {
   }
 }
 
-/** One short email to you, only on days something needs you. */
+/** One short email to you, only on days something needs you (when autopilot is off). */
 async function dailyDigest() {
   const c = await one<{ replies: number; calls: number; due: number }>(
     `SELECT (SELECT count(*) FROM businesses WHERE needs_response=1) AS replies,
