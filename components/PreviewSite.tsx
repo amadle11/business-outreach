@@ -273,7 +273,7 @@ export default function PreviewSite({ b, s, banner = true }: { b: Business; s: S
 .ps .pcard .pic{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--tint);color:var(--a);margin-bottom:8px}
 .ps .c-rate{grid-column:1/-1;gap:14px;padding:26px}
 .ps .c-rate .rate{display:flex;align-items:center;gap:16px}
-.ps .c-rate .rate b.d{font-size:64px;font-weight:${t.weight}}
+.ps .c-rate .rate b.d{font-variant-numeric:lining-nums;font-size:64px;font-weight:${t.weight}}
 .ps .c-rate .rate small{display:block;margin-top:2px}
 .ps .c-rate .pbig{font-size:30px;line-height:1.1}
 .ps .c-rate figure{margin:0;padding-top:16px;border-top:1px solid var(--line)}
@@ -337,7 +337,7 @@ export default function PreviewSite({ b, s, banner = true }: { b: Business; s: S
 
 .ps .reviews{background:var(--panel);border-block:1px solid var(--line)}
 .ps .reviews .grid{display:grid;grid-template-columns:.8fr 1.6fr;gap:64px;align-items:start}
-.ps .score b{font-size:clamp(84px,9vw,128px);display:block;margin:10px 0 6px}
+.ps .score b{font-variant-numeric:lining-nums;font-size:clamp(84px,9vw,128px);display:block;margin:10px 0 6px}
 .ps .score p{color:var(--soft);margin:10px 0 22px}
 .ps .rv{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
 .ps .rv figure{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:24px;padding:26px;display:flex;flex-direction:column;gap:16px}
