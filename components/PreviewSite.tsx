@@ -153,7 +153,7 @@ export default function PreviewSite({ b, s, banner = true }: { b: Business; s: S
       <link rel="stylesheet" href={`https://fonts.googleapis.com/css2?${L.fonts}&display=swap`} />
       <script
         dangerouslySetInnerHTML={{
-          __html: `(function(){try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;var st=document.createElement('style');st.id='ps-hide';st.textContent='[data-ps] [data-hero-line],[data-ps] [data-hero-fade]{opacity:0}';document.head.appendChild(st);setTimeout(function(){st.remove()},2500)}catch(e){}})();`,
+          __html: `(function(){try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;var st=document.createElement('style');st.id='ps-hide';st.textContent='[data-ps] [data-hero-line],[data-ps] [data-hero-fade]{opacity:0}[data-ps] [data-mbar]{transform:translateY(140%)}';document.head.appendChild(st);setTimeout(function(){st.remove()},2500)}catch(e){}})();`,
         }}
       />
       <style>{css(L)}</style>
@@ -172,7 +172,7 @@ export default function PreviewSite({ b, s, banner = true }: { b: Business; s: S
         </div>
       )}
 
-      <nav className="top">
+      <nav className="top" data-top>
         <div className="w">
           <a href="#top" className="wm">
             {b.name}
@@ -307,7 +307,7 @@ export default function PreviewSite({ b, s, banner = true }: { b: Business; s: S
               </ul>
             )}
           </div>
-          <figure className="ab-img">
+          <figure className="ab-img" data-reveal-img>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={pic(1, 1200)} alt="" loading="lazy" />
           </figure>
@@ -317,7 +317,7 @@ export default function PreviewSite({ b, s, banner = true }: { b: Business; s: S
       {pics.length > 2 && (
         <section className={`gal g${Math.min(3, pics.length - 2)}`} aria-label="Photos">
           {[2, 3, 4].slice(0, Math.max(1, Math.min(3, pics.length - 2))).map((i) => (
-            <figure key={i}>
+            <figure key={i} data-reveal-img>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={pic(i, 1000)} alt="" loading="lazy" />
             </figure>
@@ -329,7 +329,7 @@ export default function PreviewSite({ b, s, banner = true }: { b: Business; s: S
         <section className="rv">
           <div className="w">
             {b.rating ? (
-              <p className="rv-big">
+              <p className="rv-big" data-reveal-text>
                 Rated {b.rating.toFixed(1)} out of 5 by {b.review_count ?? "hundreds of"} people on Google.
               </p>
             ) : null}
@@ -413,7 +413,7 @@ export default function PreviewSite({ b, s, banner = true }: { b: Business; s: S
       </footer>
 
       {tel && (
-        <div className="mb">
+        <div className="mb" data-mbar>
           <a href={tel} className="mb-call">
             <Ico d={P.phone} size={18} />
             Call
@@ -465,6 +465,18 @@ function css(L: Look) {
 .ps .nl{display:flex;align-items:center;gap:30px;font-size:15.5px;font-weight:500;flex:none}
 .ps .nl a{color:var(--soft);transition:color .15s}
 .ps .nl a:hover{color:var(--ink)}
+.ps .nl a:not(.nl-call){background:linear-gradient(currentColor,currentColor) 0 100%/0 1.5px no-repeat;padding-bottom:2px;transition:color .15s,background-size .25s ease}
+.ps .nl a:not(.nl-call):hover{background-size:100% 1.5px}
+.ps .top{transition:box-shadow .3s ease}
+.ps .top.is-scrolled{box-shadow:0 8px 24px -16px rgba(0,0,0,.35)}
+.ps .b-btn svg{transition:transform .25s ease}
+.ps .b-btn:hover svg{transform:rotate(-12deg)}
+.ps .bar-addr{transition:text-decoration-color .2s}
+.ps .bar-addr:hover{text-decoration-color:currentColor}
+.ps .rv-link{transition:text-underline-offset .2s}
+.ps .rv-link:hover{text-underline-offset:8px}
+.ps .hrs tr{transition:background-color .2s}
+.ps .hrs tr:hover th,.ps .hrs tr:hover td{color:var(--ink)}
 .ps .nl .nl-call{display:inline-flex;align-items:center;gap:8px;color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
 
 .ps .kick{font-size:17px;font-weight:500;margin-bottom:18px}
@@ -473,6 +485,7 @@ function css(L: Look) {
 /* Poster */
 .ps .hp{position:relative;height:min(84svh,860px);min-height:520px;overflow:hidden;color:#fff;display:flex;align-items:flex-end;isolation:isolate}
 .ps .hp>img{position:absolute;inset:0;z-index:-2}
+.ps [data-hero-img]{top:-8%;height:108%}
 .ps .hp::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(0,0,0,.05) 25%,rgba(0,0,0,.7) 100%)}
 .ps .hp-copy{width:100%;padding-bottom:44px}
 .ps .hp .kick{color:rgba(255,255,255,.92);text-shadow:0 1px 12px rgba(0,0,0,.4)}
