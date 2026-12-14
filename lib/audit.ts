@@ -215,10 +215,14 @@ export async function auditSite(rawUrl: string): Promise<Audit> {
 
   a.emails = extractEmails(html);
   if (!a.emails.length) {
-    const contact = findContactLink(html, page.url);
-    if (contact && new URL(contact).host.replace(/^www\./, "") === new URL(page.url).host.replace(/^www\./, "")) {
-      const c = await get(contact, 4000);
+    // Try their contact page, then the usual contact/about addresses, until an email turns up.
+    const host = (u: string) => new URL(u).host.replace(/^www\./, "");
+    const tries = [findContactLink(html, page.url), ...["/contact", "/contact-us", "/about", "/about-us"].map((p) => new URL(p, page.url).toString())]
+      .filter((u): u is string => !!u && host(u) === host(page.url));
+    for (const u of [...new Set(tries)].slice(0, 4)) {
+      const c = await get(u, 4000);
       if (c?.html) a.emails = extractEmails(c.html);
+      if (a.emails.length) break;
     }
   }
   a.emails = [...new Set(a.emails)].slice(0, 3);

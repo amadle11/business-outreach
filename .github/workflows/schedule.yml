@@ -7,7 +7,7 @@ on:
   schedule:
     # GitHub runs schedules late (sometimes hours) and busy top-of-hour slots get dropped, so these use
     # odd minutes, and Monday gets hourly tries from 6 AM Eastern. Only the first one searches (?auto=1).
-    - cron: "17 11-20 * * 1" # Mondays, hourly 11:17-20:17 UTC: find new leads (first success wins)
+    - cron: "17 10-20 * * 1-5" # Weekdays, hourly from 5:17 AM Eastern: find new leads (first success that day wins)
     - cron: "43 12 * * *" # Daily 12:43 UTC = 7:43 AM Eastern: check Gmail, autopilot picks, morning summary, follow-ups
     - cron: "13 14 * * 1-5" # Weekdays 14:13 UTC = 9:13 AM Eastern: autopilot sends what was built before today
     - cron: "29 11-23,0-3 * * *" # Hourly 7 AM-11 PM Eastern: screenshots + build approved homepages (skips fast if nothing to do)
@@ -21,7 +21,7 @@ on:
 
 jobs:
   weekly:
-    if: github.event.schedule == '17 11-20 * * 1' || inputs.job == 'weekly' || inputs.job == 'recheck'
+    if: github.event.schedule == '17 10-20 * * 1-5' || inputs.job == 'weekly' || inputs.job == 'recheck'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -96,7 +96,7 @@ jobs:
   worker:
     # Also runs right after the Monday search so new recommendations get screenshots.
     needs: [weekly]
-    if: always() && (github.event.schedule == '29 11-23,0-3 * * *' || github.event.schedule == '17 11-20 * * 1' || inputs.job == 'worker' || inputs.job == 'recheck')
+    if: always() && (github.event.schedule == '29 11-23,0-3 * * *' || github.event.schedule == '17 10-20 * * 1-5' || inputs.job == 'worker' || inputs.job == 'recheck')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     concurrency: { group: worker, cancel-in-progress: false }

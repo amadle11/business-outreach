@@ -22,7 +22,7 @@ export async function autopilotOn() {
   return (await getSettings()).autopilot === "1";
 }
 
-/** Queue today's builds: leads with an email address first, then the best-reviewed. */
+/** Queue today's builds. Outreach is email only, so only leads with an email address, most outdated first. */
 export async function autoPick(): Promise<{ picked: string[] }> {
   const s = await getSettings();
   if (s.autopilot !== "1" || !isWeekday()) return { picked: [] };
@@ -33,15 +33,15 @@ export async function autoPick(): Promise<{ picked: string[] }> {
   const n = want - Number(already);
   if (n <= 0) return { picked: [] };
   const rows = await all<Business>(
-    `SELECT * FROM businesses WHERE status='new' AND is_sample=0
-       ORDER BY (email IS NOT NULL) DESC, coalesce(site_score,0) DESC,
+    `SELECT * FROM businesses WHERE status='new' AND is_sample=0 AND email IS NOT NULL
+       ORDER BY coalesce(site_score,0) DESC,
                 coalesce(rating,0) * coalesce(review_count,0) DESC, id
        LIMIT ?`,
     [n],
   );
   for (const b of rows) {
     await setStatus(b.id, "queued", "Autopilot picked this one; homepage queued to be built");
-    await logEvent(b.id, "autopilot_pick", `Picked by autopilot${b.email ? " (has an email address)" : " (call only)"}`);
+    await logEvent(b.id, "autopilot_pick", `Picked by autopilot (will email ${b.email})`);
   }
   return { picked: rows.map((b) => b.name) };
 }
@@ -58,7 +58,8 @@ export async function autoSend(): Promise<(SendSummary & { more: boolean }) | { 
   const s = await getSettings();
   if (s.autopilot !== "1") return { skipped: "autopilot off", more: false };
   if (!isWeekday()) return { skipped: "weekend", more: false };
-  const due = await dueToSend();
+  // Email only: leads without an address stay in Ready for you to handle by hand.
+  const due = (await dueToSend()).filter((b) => b.email);
   if (!due.length) return { skipped: "nothing ready", more: false };
   const r = await sendApproved(due.slice(0, 8).map((b) => b.id));
   return { ...r, more: due.length > 8 && r.errors.length === 0 };
@@ -78,16 +79,13 @@ export async function summaryText(picked: string[]) {
   const live = s.live_sending === "1";
   const app = appUrl();
   const replies = await all<Business>("SELECT * FROM businesses WHERE needs_response=1 ORDER BY last_reply_at DESC");
-  const due = isWeekday() ? await dueToSend() : [];
+  const due = isWeekday() ? (await dueToSend()).filter((b) => b.email) : [];
   const sentYesterday = await all<Business & { kind: string }>(
     `SELECT b.*, e.type AS kind FROM events e JOIN businesses b ON b.id=e.business_id
        WHERE e.type IN ('email_sent','followup_sent','test_send') AND date(e.created_at)=date('now','-1 day')`,
   );
-  const calls = await all<Business>(
-    "SELECT * FROM businesses WHERE status='to_call' AND (follow_up_at IS NULL OR follow_up_at <= date('now')) ORDER BY updated_at LIMIT 15",
-  );
   const building = (await one<{ n: number }>("SELECT count(*) AS n FROM businesses WHERE status='queued'"))?.n ?? 0;
-  const pool = (await one<{ n: number }>("SELECT count(*) AS n FROM businesses WHERE status='new' AND is_sample=0"))?.n ?? 0;
+  const pool = (await one<{ n: number }>("SELECT count(*) AS n FROM businesses WHERE status='new' AND is_sample=0 AND email IS NOT NULL"))?.n ?? 0;
 
   const parts: string[] = [];
   if (replies.length)
@@ -102,11 +100,9 @@ export async function summaryText(picked: string[]) {
       : `READY (${due.length}). Practice mode is on, so at 9:15 AM you get a test copy of each email instead of the business.`;
     parts.push(
       `${head}\n` +
-        due.map((b) => line(b, previewUrl(b)) + (withEmail.includes(b) ? `\n  emails ${b.email}` : "\n  no email: goes on your call list")).join("\n"),
+        due.map((b) => line(b, previewUrl(b)) + (withEmail.includes(b) ? `\n  emails ${b.email}` : "")).join("\n"),
     );
   }
-  if (calls.length)
-    parts.push(`TO CALL (${calls.length})\n` + calls.map((b) => line(b, `${app}/leads/${b.id}`)).join("\n"));
   if (sentYesterday.length)
     parts.push(
       `SENT YESTERDAY (${sentYesterday.length})\n` +
@@ -115,7 +111,7 @@ export async function summaryText(picked: string[]) {
   parts.push(
     [
       picked.length ? `Building today: ${picked.join(", ")}.` : building ? `${building} homepages still building.` : "",
-      `${pool} new leads waiting in the pool.`,
+      `${pool} new leads with an email address waiting.`,
       live ? "" : "Practice mode: no business has been contacted.",
       live && setupProblems(s).email.length ? `Email is paused: ${setupProblems(s).email[0]}.` : "",
     ]
@@ -126,7 +122,6 @@ export async function summaryText(picked: string[]) {
   const subjectBits = [
     replies.length && `${replies.length} ${replies.length === 1 ? "reply" : "replies"}`,
     due.length && `${due.length} ready to send`,
-    calls.length && `${calls.length} to call`,
   ].filter(Boolean);
   return {
     subject: `Outreach today: ${subjectBits.length ? subjectBits.join(", ") : "nothing needs you"}`,
