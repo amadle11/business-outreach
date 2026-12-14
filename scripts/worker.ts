@@ -7,6 +7,10 @@
  *    Google listing, reviews, photos, the web) and has Claude design a custom homepage. It's saved on the lead
  *    and the lead moves to "Ready to send".
  *
+ * 3. Quality check: every built sample is opened on a computer and a phone, checked for broken layout and
+ *    images, and reviewed by Claude against the reference sample (Walt's). A custom design that fails falls
+ *    back to the standard design; if that fails too, the sample is held back and never sent.
+ *
  * Env: APP_URL, CRON_SECRET, ANTHROPIC_API_KEY, CHROME_PATH (path to Chrome). It reaches the database only through the app.
  * Optional UNSPLASH_ACCESS_KEY: adds on-theme stock photos for atmosphere; without it only the business's own photos are used.
  * Optional: ONLY_ID (one lead), BUILD_LIMIT (default 6), SKIP_SHOTS=1, SKIP_BUILDS=1, OUT_DIR (also writes the HTML there).
@@ -42,7 +46,7 @@ async function api<T>(method: "GET" | "POST", query = "", body?: unknown): Promi
     }
   }
 }
-type Jobs = { shots: Business[]; builds: Business[] };
+type Jobs = { shots: Business[]; builds: Business[]; qa: Business[] };
 const MODEL = "claude-opus-5-5";
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
@@ -469,6 +473,157 @@ async function buildOne(browser: Browser, client: Anthropic, b: Business) {
   }
 }
 
+
+// ---------- 3. quality check ----------
+
+const REFERENCE_SLUG = process.env.REFERENCE_SLUG || "walts-original-primo-pizza-ar9xi";
+
+type Capture = { view: string; full: string; checks: string[] };
+
+/** Opens a sample like a visitor would, lets the animations finish, and captures it. */
+async function capture(browser: Browser, url: string, phone: boolean): Promise<Capture> {
+  const newPage = async () => {
+    const pg = await browser.newPage();
+    await pg.setUserAgent({ userAgent: phone ? UA_PHONE : UA });
+    await pg.setViewport(
+      phone
+        ? { width: 390, height: 844, deviceScaleFactor: 1, isMobile: true, hasTouch: true }
+        : { width: 1366, height: 850, deviceScaleFactor: 1 },
+    );
+    return pg;
+  };
+  const page = await newPage();
+  let inner: Page | null = null;
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String((e as Error).message ?? e).slice(0, 120)));
+  try {
+    await page.goto(url, { waitUntil: "networkidle2", timeout: 40000 }).catch(() => null);
+    await new Promise((r) => setTimeout(r, 3000));
+    const view = Buffer.from(await page.screenshot({ type: "jpeg", quality: 70 })).toString("base64");
+    // A custom design sits in a full-screen frame: open its HTML on its own page to check and capture all of it.
+    const custom = page.frames().find((f) => f.url() === "about:srcdoc");
+    let target = page;
+    if (custom) {
+      const html = await custom.content();
+      inner = await newPage();
+      inner.on("pageerror", (e) => errors.push(String((e as Error).message ?? e).slice(0, 120)));
+      await inner.setContent(html, { waitUntil: "load", timeout: 40000 }).catch(() => null);
+      await new Promise((r) => setTimeout(r, 3000));
+      target = inner;
+    }
+    // Scroll through so scroll-triggered reveals finish.
+    await target.evaluate(async () => {
+      for (let y = 0; y < document.documentElement.scrollHeight; y += 400) {
+        window.scrollTo(0, y);
+        await new Promise((r) => setTimeout(r, 120));
+      }
+      window.scrollTo(0, 0);
+    }).catch(() => {});
+    await new Promise((r) => setTimeout(r, 1500));
+    const checks = await target.evaluate((isPhone: boolean) => {
+      const out: string[] = [];
+      const de = document.documentElement;
+      if (isPhone && de.scrollWidth > window.innerWidth + 2) out.push(`page is wider than the phone screen (${de.scrollWidth}px)`);
+      const broken = [...document.images].filter((i) => i.complete && i.naturalWidth === 0 && i.getBoundingClientRect().width > 40);
+      if (broken.length) out.push(`${broken.length} image(s) failed to load`);
+      if ((document.body?.innerText || "").trim().length < 400) out.push("page has almost no text");
+      if (!document.querySelector("h1")) out.push("page has no main heading");
+      return out;
+    }, phone).catch(() => ["couldn't inspect the page"]);
+    if (errors.length) checks.push(`script errors: ${errors.slice(0, 2).join("; ")}`);
+    const h = await target.evaluate(() => document.documentElement.scrollHeight);
+    const full = Buffer.from(
+      await target.screenshot({
+        type: "jpeg",
+        quality: 55,
+        clip: { x: 0, y: 0, width: phone ? 390 : 1366, height: Math.min(h, phone ? 7000 : 5500) },
+        captureBeyondViewport: true,
+      }),
+    ).toString("base64");
+    return { view, full, checks };
+  } finally {
+    await page.close();
+    if (inner) await inner.close();
+  }
+}
+
+const QA_PROMPT = `You are the final quality check before a sample homepage is emailed to a real local business as a sales pitch.
+The first two images are the REFERENCE sample (the quality bar the owner approved): desktop, then phone.
+The next two images are the CANDIDATE sample for a different business: full desktop page, then full phone page.
+
+Pass the candidate only if a professional web designer would be proud to send it, at the same level as the reference:
+- Looks like a real, finished, custom website for this business. Nothing templated, generic or AI-looking.
+- Clean typography, consistent spacing, nothing overlapping, cut off, misaligned or oddly empty.
+- Photos load, fit the business, and are not stretched, blurry, repeated awkwardly or mismatched.
+- Works on the phone: readable text, nothing too wide, buttons easy to tap.
+- Copy reads naturally, with no placeholder text, wrong business details or broken characters.
+Animations may be mid-way in a screenshot; don't penalize that.
+
+Reply with only JSON: {"score": 1-10, "pass": true|false, "problems": ["short plain-English problem", ...], "summary": "one sentence"}
+Pass means score 8 or higher and no problem that a business owner would notice.`;
+
+async function reviewWithClaude(client: Anthropic, ref: { d: Capture; m: Capture }, d: Capture, m: Capture) {
+  const img = (data: string): Anthropic.ImageBlockParam => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } });
+  const msg = await client.messages.create({
+    model: MODEL,
+    max_tokens: 4000,
+    thinking: { type: "adaptive" },
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Reference, desktop:" }, img(ref.d.view),
+          { type: "text", text: "Reference, phone:" }, img(ref.m.view),
+          { type: "text", text: "Candidate, desktop (full page):" }, img(d.full),
+          { type: "text", text: "Candidate, phone (full page):" }, img(m.full),
+          { type: "text", text: QA_PROMPT },
+        ],
+      },
+    ],
+  });
+  const text = msg.content.filter((c): c is Anthropic.TextBlock => c.type === "text").map((c) => c.text).join("");
+  const json = text.match(/\{[\s\S]*\}/)?.[0];
+  if (!json) throw new Error("Quality review gave no answer");
+  const r = JSON.parse(json) as { score: number; pass: boolean; problems?: string[]; summary?: string };
+  return { pass: !!r.pass && Number(r.score) >= 8, score: Number(r.score) || 0, problems: r.problems ?? [], summary: r.summary ?? "" };
+}
+
+async function qualityCheck(browser: Browser, rows: Business[]) {
+  if (!rows.length) return;
+  if (!process.env.ANTHROPIC_API_KEY) {
+    log("ANTHROPIC_API_KEY isn't set, so samples can't be quality-checked.");
+    return;
+  }
+  const client = new Anthropic();
+  log(`Samples to quality-check: ${rows.length}`);
+  const refUrl = `${APP_URL}/p/${REFERENCE_SLUG}?src=qa`;
+  const ref = { d: await capture(browser, refUrl, false), m: await capture(browser, refUrl, true) };
+  for (const b of rows) {
+    try {
+      const url = `${APP_URL}/p/${b.slug}?src=qa`;
+      const d = await capture(browser, url, false);
+      const m = await capture(browser, url, true);
+      // Previews for your daily email.
+      await saveShot(b.id, "sample_desktop", d.view);
+      await saveShot(b.id, "sample_mobile", m.view);
+      const hard = [...d.checks.map((c) => `computer: ${c}`), ...m.checks.map((c) => `phone: ${c}`)];
+      let pass = false;
+      let notes = "";
+      if (hard.length) {
+        notes = hard.join("; ");
+      } else {
+        const r = await reviewWithClaude(client, ref, d, m);
+        pass = r.pass;
+        notes = `Score ${r.score}/10. ${r.summary}${r.problems.length ? ` Problems: ${r.problems.join("; ")}` : ""}`;
+      }
+      await api("POST", "", { type: "qa", id: b.id, pass, notes });
+      log(`  ${pass ? "✓" : "✕"} ${b.name}: ${notes.slice(0, 160)}`);
+    } catch (e) {
+      log(`  ? ${b.name}: quality check didn't finish (${(e as Error).message}); will retry next run`);
+    }
+  }
+}
+
 // ---------- main ----------
 
 async function main() {
@@ -482,6 +637,12 @@ async function main() {
   try {
     if (!process.env.SKIP_SHOTS) await takeScreenshots(browser, jobs.shots);
     if (!process.env.SKIP_BUILDS) await buildSites(browser, jobs.builds);
+    // Two rounds: a custom design that fails is swapped for the standard design, which is then checked too.
+    for (let round = 0; round < 2; round++) {
+      const next = await api<Jobs>("GET", `?limit=0${ONLY_ID ? `&only=${ONLY_ID}` : ""}`);
+      if (!next.qa?.length) break;
+      await qualityCheck(browser, next.qa);
+    }
   } finally {
     await browser.close();
   }

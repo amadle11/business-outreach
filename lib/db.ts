@@ -99,6 +99,10 @@ const MIGRATIONS = [
   "ALTER TABLE businesses ADD COLUMN build_error TEXT",
   "ALTER TABLE businesses ADD COLUMN build_attempts INTEGER NOT NULL DEFAULT 0",
   "ALTER TABLE businesses ADD COLUMN build_notes TEXT",
+  "ALTER TABLE businesses ADD COLUMN qa_status TEXT",
+  "ALTER TABLE businesses ADD COLUMN qa_notes TEXT",
+  "ALTER TABLE businesses ADD COLUMN qa_at TEXT",
+  "ALTER TABLE businesses ADD COLUMN ok_to_send INTEGER NOT NULL DEFAULT 0",
   `CREATE TABLE IF NOT EXISTS shots (
     business_id INTEGER NOT NULL,
     kind TEXT NOT NULL,

@@ -2,20 +2,27 @@ import { all, logEvent, one } from "./db";
 import { setStatus } from "./businesses";
 import { notifySelf, sendApproved, type SendSummary } from "./send";
 import { appUrl, getSettings, setupProblems } from "./settings";
-import { previewUrl } from "./template";
-import type { Business } from "./types";
+import { previewUrl, escapeHtml } from "./template";
+import { decisionLink } from "./sign";
+import { parseJson, type Business } from "./types";
 
-// Autopilot runs outreach for you:
-//   ~7:45 AM Eastern  pick today's best new leads (their homepages get built during the day)
-//                     and email you the daily summary
-//   ~9:15 AM weekdays send everything built before today (email if we have one, otherwise your call list)
-//   hourly            check Gmail and ping you the moment a business replies
+// Autopilot runs outreach for you. Email only, and nothing goes out without your OK.
+//   ~5 AM weekdays   search for new leads (only ones with an email address can be picked)
+//   ~7:45 AM daily   pick today's leads (weekdays), then email you the brief: what to do, samples to approve, progress
+//   during the day   build each sample, then quality-check it on a computer and a phone (held back if it fails)
+//   hourly           check Gmail and ping you about replies; send the samples you approved (weekdays 9 AM to 5 PM)
 
-function nyDay(d = new Date()) {
-  return new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" }).format(d);
+function nyParts(d = new Date()) {
+  const f = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", hour12: false });
+  const p = Object.fromEntries(f.formatToParts(d).map((x) => [x.type, x.value]));
+  return { day: p.weekday as string, hour: Number(p.hour) % 24 };
 }
 export function isWeekday(d = new Date()) {
-  return !["Sat", "Sun"].includes(nyDay(d));
+  return !["Sat", "Sun"].includes(nyParts(d).day);
+}
+export function inSendWindow(d = new Date()) {
+  const { hour } = nyParts(d);
+  return isWeekday(d) && hour >= 9 && hour < 17;
 }
 
 export async function autopilotOn() {
@@ -34,98 +41,152 @@ export async function autoPick(): Promise<{ picked: string[] }> {
   if (n <= 0) return { picked: [] };
   const rows = await all<Business>(
     `SELECT * FROM businesses WHERE status='new' AND is_sample=0 AND email IS NOT NULL
-       ORDER BY coalesce(site_score,0) DESC,
-                coalesce(rating,0) * coalesce(review_count,0) DESC, id
+       ORDER BY coalesce(site_score,0) DESC, coalesce(rating,0) * coalesce(review_count,0) DESC, id
        LIMIT ?`,
     [n],
   );
   for (const b of rows) {
     await setStatus(b.id, "queued", "Autopilot picked this one; homepage queued to be built");
-    await logEvent(b.id, "autopilot_pick", `Picked by autopilot (will email ${b.email})`);
+    await logEvent(b.id, "autopilot_pick", `Picked by autopilot (will email ${b.email} once you approve)`);
   }
   return { picked: rows.map((b) => b.name) };
 }
 
-/** Ready to go out this morning: built before today, so you saw them in the summary first. */
-async function dueToSend() {
-  return all<Business>(
-    `SELECT * FROM businesses WHERE status='approved' AND is_sample=0
-       AND (custom_built_at IS NULL OR date(custom_built_at) < date('now')) ORDER BY id`,
-  );
-}
-
+/** Send the samples you approved. Weekdays 9 AM to 5 PM New York time only. */
 export async function autoSend(): Promise<(SendSummary & { more: boolean }) | { skipped: string; more: false }> {
   const s = await getSettings();
   if (s.autopilot !== "1") return { skipped: "autopilot off", more: false };
-  if (!isWeekday()) return { skipped: "weekend", more: false };
-  // Email only: leads without an address stay in Ready for you to handle by hand.
-  const due = (await dueToSend()).filter((b) => b.email);
-  if (!due.length) return { skipped: "nothing ready", more: false };
+  if (!inSendWindow()) return { skipped: "outside weekday 9-5", more: false };
+  const due = await all<Business>(
+    `SELECT * FROM businesses WHERE status='approved' AND ok_to_send=1 AND qa_status='passed'
+       AND email IS NOT NULL AND is_sample=0 ORDER BY id`,
+  );
+  if (!due.length) return { skipped: "nothing approved", more: false };
   const r = await sendApproved(due.slice(0, 8).map((b) => b.id));
   return { ...r, more: due.length > 8 && r.errors.length === 0 };
 }
 
-const line = (b: Business, url: string) =>
-  `- ${b.name} (${b.category ?? "business"}, ${b.city ?? ""})${b.phone ? `  ${b.phone}` : ""}\n  ${url}`;
+const btn = (href: string, label: string, dark: boolean) =>
+  `<a href="${href}" style="display:inline-block;padding:11px 20px;border-radius:8px;font-weight:600;font-size:15px;text-decoration:none;${
+    dark ? "background:#111;color:#fff" : "background:#fff;color:#111;border:1px solid #ccc"
+  }">${label}</a>`;
 
-/** The morning email. With autopilot on it always comes, so you know it ran. */
+/** The daily brief. With autopilot on it comes every morning, so you know it ran. */
 export async function dailySummary(picked: string[]) {
   const m = await summaryText(picked);
-  await notifySelf(m.subject, m.body);
+  await notifySelf(m.subject, m.text, m.html);
 }
 
 export async function summaryText(picked: string[]) {
   const s = await getSettings();
   const live = s.live_sending === "1";
   const app = appUrl();
+  const toApprove = await all<Business>(
+    `SELECT * FROM businesses WHERE status='approved' AND qa_status='passed' AND ok_to_send=0
+       AND email IS NOT NULL AND is_sample=0 ORDER BY custom_built_at, id LIMIT 15`,
+  );
+  const waitingToSend = (await one<{ n: number }>(
+    "SELECT count(*) AS n FROM businesses WHERE status='approved' AND ok_to_send=1 AND is_sample=0",
+  ))?.n ?? 0;
+  const held = await all<Business>(
+    "SELECT * FROM businesses WHERE status='approved' AND qa_status='failed' AND is_sample=0 AND qa_at > datetime('now','-2 days')",
+  );
   const replies = await all<Business>("SELECT * FROM businesses WHERE needs_response=1 ORDER BY last_reply_at DESC");
-  const due = isWeekday() ? (await dueToSend()).filter((b) => b.email) : [];
-  const sentYesterday = await all<Business & { kind: string }>(
-    `SELECT b.*, e.type AS kind FROM events e JOIN businesses b ON b.id=e.business_id
-       WHERE e.type IN ('email_sent','followup_sent','test_send') AND date(e.created_at)=date('now','-1 day')`,
-  );
-  const building = (await one<{ n: number }>("SELECT count(*) AS n FROM businesses WHERE status='queued'"))?.n ?? 0;
-  const pool = (await one<{ n: number }>("SELECT count(*) AS n FROM businesses WHERE status='new' AND is_sample=0 AND email IS NOT NULL"))?.n ?? 0;
+  const building = (await one<{ n: number }>(
+    "SELECT count(*) AS n FROM businesses WHERE is_sample=0 AND (status='queued' OR (status='approved' AND qa_status IS NULL))",
+  ))?.n ?? 0;
+  const pool = (await one<{ n: number }>(
+    "SELECT count(*) AS n FROM businesses WHERE status='new' AND is_sample=0 AND email IS NOT NULL",
+  ))?.n ?? 0;
+  const p = (await one<{ week: number; total: number; opened: number; replied: number; won: number }>(
+    `SELECT
+      (SELECT count(*) FROM events WHERE type='email_sent' AND created_at > datetime('now','-7 days')) AS week,
+      (SELECT count(*) FROM businesses WHERE is_sample=0 AND contacted_at IS NOT NULL) AS total,
+      (SELECT count(*) FROM businesses WHERE is_sample=0 AND contacted_at IS NOT NULL AND views > 0) AS opened,
+      (SELECT count(*) FROM businesses WHERE is_sample=0 AND last_reply_at IS NOT NULL) AS replied,
+      (SELECT count(*) FROM businesses WHERE is_sample=0 AND status='won') AS won`,
+  ))!;
+  const emailProblem = live ? setupProblems(s).email[0] : undefined;
 
-  const parts: string[] = [];
+  // What to do today: plain instructions, first thing in the email.
+  const todo: string[] = [];
+  if (toApprove.length)
+    todo.push(
+      `Look over the ${toApprove.length === 1 ? "new sample" : `${toApprove.length} new samples`} below and tap Approve or Skip on each. It takes about 2 minutes. Approved ones are emailed to the business within the hour${isWeekday() ? "" : " on Monday"} (weekdays, 9 AM to 5 PM).`,
+    );
   if (replies.length)
-    parts.push(
-      `REPLIES TO ANSWER (${replies.length})\n` +
-        replies.map((b) => `- ${b.name}: "${(b.last_reply_snippet ?? "").slice(0, 140)}"\n  ${app}/leads/${b.id}`).join("\n"),
+    todo.push(
+      `Answer ${replies.length === 1 ? "the reply" : `the ${replies.length} replies`} below in Gmail, like a normal email. The app notices when you've answered.`,
     );
-  if (due.length) {
-    const withEmail = due.filter((b) => b.email && s.outreach_mode !== "call_all");
-    const head = live
-      ? `GOING OUT AT ABOUT 9:15 AM (${due.length}). To hold one, open it and press Not a fit before then.`
-      : `READY (${due.length}). Practice mode is on, so at 9:15 AM you get a test copy of each email instead of the business.`;
-    parts.push(
-      `${head}\n` +
-        due.map((b) => line(b, previewUrl(b)) + (withEmail.includes(b) ? `\n  emails ${b.email}` : "")).join("\n"),
-    );
-  }
-  if (sentYesterday.length)
-    parts.push(
-      `SENT YESTERDAY (${sentYesterday.length})\n` +
-        sentYesterday.map((b) => `- ${b.name}${b.kind === "followup_sent" ? " (follow-up)" : b.kind === "test_send" ? " (test copy to you)" : ""}`).join("\n"),
-    );
-  parts.push(
-    [
-      picked.length ? `Building today: ${picked.join(", ")}.` : building ? `${building} homepages still building.` : "",
-      `${pool} new leads with an email address waiting.`,
-      live ? "" : "Practice mode: no business has been contacted.",
-      live && setupProblems(s).email.length ? `Email is paused: ${setupProblems(s).email[0]}.` : "",
-    ]
-      .filter(Boolean)
-      .join(" "),
-  );
+  if (emailProblem) todo.push(`Fix this so emails can go out: ${emailProblem}.`);
+  if (!live) todo.push("Practice mode is on, so approved samples come to you as test emails instead of the business. Turn on Live in Settings when you're ready.");
+  if (!todo.length) todo.push("Nothing today. Autopilot is building the next samples, and you'll get an email if anyone replies.");
 
-  const subjectBits = [
+  const progress = [
+    `${p.week} emailed this week, ${p.total} in total`,
+    `${p.opened} opened their sample`,
+    `${p.replied} replied`,
+    `${p.won} won`,
+  ];
+  const pipeline = [
+    picked.length ? `Building today: ${picked.join(", ")}.` : building ? `${building} samples being built and checked.` : "",
+    waitingToSend ? `${waitingToSend} approved and waiting for the next send window.` : "",
+    `${pool} new leads with an email address in the queue.`,
+  ].filter(Boolean);
+
+  // ----- plain text -----
+  const T: string[] = ["WHAT TO DO TODAY", ...todo.map((x, i) => `${i + 1}. ${x}`)];
+  if (toApprove.length) {
+    T.push("", `SAMPLES TO APPROVE (${toApprove.length})`);
+    for (const b of toApprove)
+      T.push(`- ${b.name}, ${b.city ?? ""} (to ${b.email})`, `  See it: ${previewUrl(b)}`, `  Approve: ${decisionLink(app, b.id, "approve")}`, `  Skip: ${decisionLink(app, b.id, "skip")}`);
+  }
+  if (replies.length) {
+    T.push("", `REPLIES (${replies.length})`);
+    for (const b of replies) T.push(`- ${b.name}: "${(b.last_reply_snippet ?? "").slice(0, 160)}"`);
+  }
+  T.push("", "PROGRESS", ...progress.map((x) => `- ${x}`), ...pipeline.map((x) => `- ${x}`));
+  if (held.length) T.push("", `HELD BACK (didn't pass the quality check, won't be sent): ${held.map((b) => b.name).join(", ")}`);
+  T.push("", `Open Website Sales: ${app}/`);
+
+  // ----- HTML -----
+  const h = escapeHtml;
+  const sec = (title: string, inner: string) =>
+    `<h2 style="font-size:13px;letter-spacing:.02em;color:#666;font-weight:600;margin:30px 0 10px">${title}</h2>${inner}`;
+  const cards = toApprove
+    .map((b) => {
+      const issues = parseJson<string[]>(b.site_issues, []).slice(0, 2);
+      return `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border:1px solid #e5e5e5;border-radius:12px;margin:0 0 14px"><tr>
+<td style="width:150px;padding:12px;vertical-align:top"><a href="${previewUrl(b)}"><img src="${app}/api/sample-shot?t=${b.token}&kind=mobile" width="140" alt="Phone preview of ${h(b.name)}" style="display:block;width:140px;border-radius:8px;border:1px solid #eee"></a></td>
+<td style="padding:14px 14px 14px 4px;vertical-align:top">
+<div style="font-size:17px;font-weight:700;color:#111;margin:0 0 3px">${h(b.name)}</div>
+<div style="font-size:14px;color:#555;margin:0 0 10px">${h(b.category ?? "Business")} in ${h(b.city ?? "")}</div>
+${issues.length ? `<div style="font-size:13px;color:#555;margin:0 0 10px">Their site now: ${h(issues.join(". "))}.</div>` : ""}
+<div style="font-size:13px;color:#555;margin:0 0 14px">Goes to ${h(b.email!)}. <a href="${previewUrl(b)}" style="color:#1a56db">Open the sample</a></div>
+${btn(decisionLink(app, b.id, "approve"), "Approve", true)}&nbsp;&nbsp;${btn(decisionLink(app, b.id, "skip"), "Skip", false)}
+</td></tr></table>`;
+    })
+    .join("");
+  const H = `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:600px;color:#111;font-size:15px;line-height:1.5">
+<div style="background:#f4f6f8;border-radius:12px;padding:18px 20px">
+<div style="font-size:18px;font-weight:700;margin:0 0 8px">What to do today</div>
+<ol style="margin:0;padding-left:20px">${todo.map((x) => `<li style="margin:0 0 6px">${h(x)}</li>`).join("")}</ol>
+</div>
+${toApprove.length ? sec(`Samples to approve (${toApprove.length})`, cards) : ""}
+${replies.length ? sec(`Replies (${replies.length})`, replies.map((b) => `<p style="margin:0 0 12px"><b>${h(b.name)}</b>${b.phone ? `, ${h(b.phone)}` : ""}<br><span style="color:#444">"${h((b.last_reply_snippet ?? "").slice(0, 220))}"</span><br><a href="${app}/leads/${b.id}" style="color:#1a56db">Open in the app</a></p>`).join("")) : ""}
+${sec("Progress", `<p style="margin:0 0 6px">${progress.map(h).join("<br>")}</p><p style="margin:10px 0 0;color:#555">${pipeline.map(h).join("<br>")}</p>`)}
+${held.length ? sec("Held back", `<p style="margin:0;color:#555">These didn't pass the quality check and won't be sent: ${held.map((b) => h(b.name)).join(", ")}.</p>`) : ""}
+<p style="margin:30px 0 0"><a href="${app}/" style="color:#1a56db">Open Website Sales</a></p>
+</div>`;
+
+  const bits = [
+    toApprove.length && `${toApprove.length} to approve`,
     replies.length && `${replies.length} ${replies.length === 1 ? "reply" : "replies"}`,
-    due.length && `${due.length} ready to send`,
   ].filter(Boolean);
   return {
-    subject: `Outreach today: ${subjectBits.length ? subjectBits.join(", ") : "nothing needs you"}`,
-    body: parts.join("\n\n") + `\n\nDashboard: ${app}/`,
+    subject: `Website Sales: ${bits.length ? bits.join(", ") : "nothing needed today"}`,
+    text: T.join("\n"),
+    html: H,
   };
 }
 
@@ -134,11 +195,11 @@ export async function pingReplies(ids: number[]) {
   if (!ids.length) return;
   const rows = await all<Business>(`SELECT * FROM businesses WHERE id IN (${ids.map(() => "?").join(",")})`, ids);
   const app = appUrl();
-  const first = rows[0];
   await notifySelf(
-    rows.length === 1 ? `${first.name} replied` : `${rows.length} businesses replied`,
-    rows
-      .map((b) => `${b.name}${b.phone ? ` (${b.phone})` : ""} wrote:\n"${b.last_reply_snippet ?? ""}"\n${app}/leads/${b.id}`)
-      .join("\n\n") + "\n\nAnswer them from Gmail and the app will mark it handled.",
+    rows.length === 1 ? `${rows[0].name} replied` : `${rows.length} businesses replied`,
+    "What to do: answer them in Gmail, like a normal email. The app notices when you've answered.\n\n" +
+      rows
+        .map((b) => `${b.name}${b.phone ? `, ${b.phone}` : ""} wrote:\n"${b.last_reply_snippet ?? ""}"\n${app}/leads/${b.id}`)
+        .join("\n\n"),
   );
 }

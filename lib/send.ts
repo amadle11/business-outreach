@@ -35,6 +35,11 @@ export async function sendApproved(ids?: number[]): Promise<SendSummary> {
       continue;
     }
     const ch = channelFor(b, s.outreach_mode);
+    // Nothing leaves unless the sample passed the quality check.
+    if (!b.is_sample && b.qa_status !== "passed") {
+      out.skipped.push({ name: b.name, reason: b.qa_status === "failed" ? "held back: failed the quality check" : "quality check not done yet" });
+      continue;
+    }
     if (ch === "none") {
       out.skipped.push({ name: b.name, reason: "no email, phone or mailing address" });
       continue;
@@ -185,8 +190,7 @@ export async function sendDueFollowups(limit = 5): Promise<{ sent: number; more:
 }
 
 /** Tell yourself new leads are ready (sent to your own Gmail). */
-export async function notifySelf(subject: string, text: string) {
+export async function notifySelf(subject: string, text: string, html?: string) {
   if (!gmailConfigured()) return;
-  const s = await getSettings();
-  await sendMail({ to: process.env.GMAIL_ADDRESS!, subject, text, fromName: `${s.my_name} (Outreach bot)` });
+  await sendMail({ to: process.env.GMAIL_ADDRESS!, subject, text, html, fromName: "Website Sales" });
 }

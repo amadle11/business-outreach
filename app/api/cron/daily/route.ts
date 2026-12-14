@@ -12,8 +12,8 @@ export const maxDuration = 26;
 /**
  * Daily jobs, split so each request stays short:
  *   ?part=inbox      check Gmail for replies, pick today's autopilot builds, email the morning summary
- *   ?part=replies    hourly: check Gmail and ping you right away about new replies
- *   ?part=send       weekday mornings: autopilot sends what was built before today (up to 10 per call)
+ *   ?part=replies    hourly: check Gmail, ping you right away about new replies, and send what you approved
+ *   ?part=send       send what you approved (weekdays 9 AM to 5 PM, up to 8 per call)
  *   ?part=followups  send up to 5 due follow-ups; call again while { more: true }
  */
 export async function GET(req: Request) {
@@ -36,7 +36,8 @@ export async function GET(req: Request) {
       if (!gmailConfigured()) return NextResponse.json({ skipped: "Gmail not configured" });
       const result = await checkInbox();
       await pingReplies(result.replyIds);
-      return NextResponse.json(result);
+      const sent = await autoSend().catch((e) => ({ error: String(e) }));
+      return NextResponse.json({ ...result, sent });
     }
     if (part === "send") return NextResponse.json(await autoSend());
     return NextResponse.json(await sendDueFollowups(5));

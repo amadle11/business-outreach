@@ -3,8 +3,8 @@ import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 
 export const metadata = {
-  title: "Anthony Builds",
-  appleWebApp: { capable: true, title: "Anthony Builds", statusBarStyle: "default" as const },
+  title: "Website Sales",
+  appleWebApp: { capable: true, title: "Website Sales", statusBarStyle: "default" as const },
 };
 export const viewport = { width: "device-width", initialScale: 1, themeColor: "#f6f6f9", viewportFit: "cover" as const };
 

@@ -22,8 +22,8 @@ export default function Nav({ counts, live }: { counts: Counts; live: boolean })
       <header className="topbar">
         <div className="topbar-in">
           <Link href="/" className="brand">
-            <span className="mark">A</span>
-            <span>Anthony Builds</span>
+            <span className="mark">W</span>
+            <span>Website Sales</span>
           </Link>
           <nav className="mainnav">
             {items.map((it) => (

@@ -57,6 +57,10 @@ export type Business = {
   site_checked_at: string | null;
   custom_html: string | null;
   custom_built_at: string | null;
+  qa_status: string | null;
+  qa_notes: string | null;
+  qa_at: string | null;
+  ok_to_send: number;
   build_error: string | null;
   build_attempts: number;
   build_notes: string | null;
