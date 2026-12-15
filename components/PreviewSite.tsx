@@ -299,10 +299,7 @@ export default function PreviewSite({ b, s, banner = true }: { b: Business; s: S
             {L.layout !== "dispatch" && (
               <ul className="svc">
                 {p.services.map((x) => (
-                  <li key={x}>
-                    <Ico d={P.check} size={17} />
-                    {x}
-                  </li>
+                  <li key={x}>{x}</li>
                 ))}
               </ul>
             )}
@@ -391,6 +388,23 @@ export default function PreviewSite({ b, s, banner = true }: { b: Business; s: S
         </div>
       </section>
 
+      <section className="cta" aria-label="Get in touch">
+        <div className="w cta-grid">
+          <h2>{L.layout === "poster" ? "Order ahead or stop by." : L.layout === "studio" ? "Ready when you are." : "Tell us what needs fixing."}</h2>
+          <div className="cta-acts">
+            {tel ? (
+              <a className="cta-phone" href={tel}>
+                {b.phone}
+              </a>
+            ) : null}
+            <a className="cta-dir" href={directions} target="_blank" rel="noreferrer">
+              <Ico d={P.pin} size={17} />
+              {street ? `${street}, ${town}` : `Directions to ${b.name}`}
+            </a>
+          </div>
+        </div>
+      </section>
+
       <footer className="ft">
         <div className="w">
           <div>
@@ -449,7 +463,7 @@ function css(L: Look) {
 .ps .b-btn,.ps .b-ghost{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:0 26px;border-radius:999px;font-weight:600;font-size:16px;
   transition:transform .18s ease,background-color .18s ease,box-shadow .18s ease}
 .ps .b-btn{background:var(--a);color:var(--on-a)}
-.ps .b-btn:hover{transform:translateY(-2px);box-shadow:0 10px 24px -10px color-mix(in srgb,var(--a) 70%,#000)}
+.ps .b-btn:hover{transform:translateY(-1px);background:color-mix(in srgb,var(--a) 88%,#000)}
 .ps .b-ghost{box-shadow:inset 0 0 0 2px var(--line)}
 .ps .b-ghost:hover{box-shadow:inset 0 0 0 2px var(--ink)}
 .ps .b-btn:active,.ps .b-ghost:active{transform:scale(.97)}
@@ -527,11 +541,12 @@ function css(L: Look) {
 .ps .ab{padding:120px 0}
 .ps .ab-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:80px;align-items:center}
 .ps .ab-copy>p{font-size:19px;color:var(--soft);max-width:44ch}
-.ps .svc{list-style:none;padding:0;margin:32px 0 0;display:grid;gap:12px}
-.ps .svc li{display:flex;gap:12px;align-items:center;font-weight:500}
-.ps .svc svg{color:var(--a);flex:none}
+.ps .svc{list-style:none;padding:0;margin:36px 0 0;max-width:520px;border-top:1px solid var(--line)}
+.ps .svc li{display:flex;align-items:center;gap:14px;padding:15px 0;border-bottom:1px solid var(--line);font-weight:500;font-size:18px;line-height:1.35}
+.ps .svc li::before{content:"";width:7px;height:7px;flex:none;background:var(--a)}
 .ps .ab-img{aspect-ratio:4/5;overflow:hidden;border-radius:${L.layout === "dispatch" ? "6px" : "0"}}
 .L-studio .ab-img{order:-1}
+.L-dispatch .ab-img{aspect-ratio:5/4}
 
 .ps .gal{display:grid;grid-template-columns:2fr 1fr 1fr;gap:6px;height:min(50vw,560px)}
 .ps .gal.g2{grid-template-columns:1.5fr 1fr}
@@ -559,6 +574,16 @@ function css(L: Look) {
 .ps .map iframe{width:100%;height:100%;border:0;filter:grayscale(.3)}
 .ps .muted{color:var(--soft)}
 
+.ps .cta{background:${L.layout === "dispatch" ? "var(--band)" : "var(--a)"};color:${L.layout === "dispatch" ? "var(--on-band)" : "var(--on-a)"};padding:96px 0}
+.ps .cta-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:48px;align-items:end}
+.ps .cta h2{margin:0;font-size:clamp(40px,5.6vw,80px);line-height:.98;max-width:14ch}
+.ps .cta-acts{display:grid;gap:14px;justify-items:start}
+.ps .cta-phone{${disp}font-size:clamp(36px,4.2vw,60px);line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;${L.layout === "dispatch" ? "color:var(--a);" : ""}
+  background:linear-gradient(currentColor,currentColor) 0 100%/0 3px no-repeat;padding-bottom:6px;transition:background-size .3s ease}
+.ps .cta-phone:hover{background-size:100% 3px}
+.ps .cta-phone:active{opacity:.75}
+.ps .cta-dir{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:17px;opacity:.88;transition:opacity .15s}
+.ps .cta-dir:hover{opacity:1;text-decoration:underline;text-underline-offset:4px}
 .ps .ft{border-top:1px solid var(--line);padding:48px 0 56px;color:var(--soft);font-size:15px}
 .ps .ft .w{display:flex;justify-content:space-between;gap:32px;flex-wrap:wrap;align-items:flex-end}
 .ps .ft-nm{${disp}font-size:28px;color:var(--ink);margin-bottom:8px;line-height:1}
@@ -603,6 +628,9 @@ function css(L: Look) {
   .ps .gal figure{aspect-ratio:1}
   .ps .gal figure:first-child{grid-column:span 2;aspect-ratio:16/10}
   .ps .rv{padding:72px 0}
+  .ps .cta{padding:64px 0 68px}
+  .ps .cta-grid{grid-template-columns:1fr;gap:28px}
+  .ps .svc li{font-size:17px;padding:13px 0}
   .ps .rv-q blockquote{font-size:18px}
   .ps .vs{padding:72px 0}
   .ps .vs-grid{grid-template-columns:1fr;gap:56px}
