@@ -283,9 +283,9 @@ async function research(browser: Browser, b: Business): Promise<Research> {
 
 // ---------- 3. build with Claude ----------
 
-const SYSTEM = `You are a senior web designer and front-end developer at a small studio. You design homepages for local small businesses that look like they cost several thousand dollars: confident typography, generous spacing, strong photography, a clear call to action, and flawless on phones.
+const SYSTEM = `You are a senior web designer and front-end developer at a small studio. You design websites for local small businesses that look like they cost several thousand dollars: confident typography, generous spacing, strong photography, a clear call to action, and flawless on phones.
 
-You are making a free sample homepage for a real business, to show the owner what their site could look like. The owner will judge it on two things: does it look professional, and is it accurate about THEIR business. A single made-up detail (a fake award, a wrong year, an invented menu item or price, a made-up staff name) ruins the pitch, so accuracy beats completeness.
+You are making a free sample website for a real business, to show the owner what their site could look like. The owner will judge it on two things: does it look professional, and is it accurate about THEIR business. A single made-up detail (a fake award, a wrong year, an invented menu item or price, a made-up staff name) ruins the pitch, so accuracy beats completeness.
 
 Accuracy rules:
 - Use only facts found in the research provided or in your web searches about this exact business (same name AND same town). If a search result might be a different business, don't use it.
@@ -304,16 +304,22 @@ Design rules:
   - Every page ends with a closing call-to-action band before the footer: a short line in the display face, the phone number large enough to tap with a thumb, and the address linking to directions.
 - Deliver one complete HTML file with no build step:
   - Plain CSS in a <style> tag (or Tailwind via <script src="https://cdn.tailwindcss.com"></script> if you prefer), Google Fonts via <link>. Inline SVG for the few icons you need (phone, map pin); no icon fonts.
-  - Motion with GSAP: <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>. One orchestrated page-load moment only: the hero photo settling in and the headline rising into place, then the supporting details. Nothing else animates on its own; motion elsewhere only answers a tap or hover.
+  - Motion with GSAP: <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>. One orchestrated page-load moment: the hero photo settling in and the headline rising into place, then the supporting details. Beyond that, only the page-change transition, and photos may ease in once as they scroll into view. Nothing loops; other motion only answers a tap or hover.
   - Smooth scrolling on computers with Lenis: <script src="https://unpkg.com/lenis@1/dist/lenis.min.js"></script>, only when (pointer: fine), driven by gsap.ticker (gsap.ticker.add(t => lenis.raf(t*1000))).
   - Robustness: every library is optional. Guard each use (if (window.gsap) …, if (window.Lenis) …). Content must be fully visible with no JS: only hide things for animation after JS adds a class to <html>, and remove that class on a 2.5s timeout if GSAP never loaded. If matchMedia('(prefers-reduced-motion: reduce)') matches, skip all animation and Lenis.
   - Phones should feel like a native app: 100dvh hero sizing, env(safe-area-inset-*) padding on the sticky call bar, -webkit-tap-highlight-color: transparent, no hover-only interactions, momentum-friendly layout, 16px+ body text.
 - If the business has an established brand (logo, colors) on their current site, respect it: reuse their logo image and build the palette around their colors, executed far better. Otherwise pick a palette and type pairing that fits the industry and neighborhood.
-- Structure, adapted to the business: a hero with the name, a one-line promise, and a "Call" button plus one secondary action (directions or menu); quick facts strip (hours today/rating/address); what they offer (menu highlights or services, only if sourced); about/story (only if sourced); real reviews; hours + location with a Google Maps embed (<iframe src="https://www.google.com/maps?q=URL-ENCODED-NAME-AND-ADDRESS&output=embed">); a closing call to action; a simple footer.
+- It's a full small website, not a one-page homepage. Four pages, each complete and worth opening on its own:
+  - Home: a hero with the name, a one-line promise, and a "Call" button plus one secondary action; a quick facts strip (hours today, rating, address); a preview of what they offer that links to the next page; a few real reviews; hours + location; a closing call to action.
+  - Menu (food) or Services (everyone else): what they offer, grouped and well laid out with photos. Only list items, prices or services you found in your research; if you couldn't confirm specifics, present the general kinds of things a business like this offers (true for any of them, no prices) and make "Call to order" or "Call to book" the main action.
+  - About: their story and what they're known for, only from sourced facts (a sourced founding year, owner name or specialty is great; never invent one). Add what makes visiting them good, a photo gallery, and more real reviews.
+  - Visit (or Contact): today's open/closed status, the full week of hours with today highlighted, address with a Google Maps embed (<iframe src="https://www.google.com/maps?q=URL-ENCODED-NAME-AND-ADDRESS&output=embed">), call and directions buttons, and a short FAQ answered only from the facts you have (hours, where, how to order or book, parking only if sourced).
+  - Every page shares one sticky top navigation (the business name, links to all four pages with the current one marked, and a Call button; on phones a menu button that opens a full-screen sheet with large links), the closing call-to-action band, and a real footer (name, address, phone, today's hours, page links).
+- How the pages work, in one HTML file: wrap each page in <main data-page="home"> (then "menu" or "services", "about", "visit"). Navigation links carry data-go="menu" etc. with href="#menu". A small script shows only the current page, marks the nav link with aria-current="page", scrolls to the top, and runs a short page-change transition (the new page's heading and first image easing in, about 0.5s, skipped when reduced motion is preferred). The page is shown inside an iframe built with srcdoc, where plain #hash links break, so the script must intercept every click on [data-go] and on a[href^="#"] with preventDefault and switch pages or scroll in JavaScript; don't rely on location.hash or history. Home is the page shown first. Without JavaScript all four pages simply show stacked, so nothing is ever hidden for good.
 - Mobile first: test your CSS mentally at 375px wide. Add a sticky bottom "Call" bar on phones. Tap targets at least 44px. No horizontal scrolling. Include <meta name="viewport" content="width=device-width, initial-scale=1">.
-- Every link that leaves the page (tel:, maps, social, ordering) must have target="_top" (the page is shown inside a frame). In-page anchor links stay normal.
+- Every link that leaves the site (tel:, maps, social, ordering) must have target="_top" (the site is shown inside a frame). Links between pages and within a page are handled by your script as described above.
 - No contact forms, no newsletter signups, no cookie banners, no "lorem ipsum", no placeholder text, no "[insert X]". No mention of the studio, of AI, or that this is a sample (that note is added separately).
-- Don't link to pages that don't exist. Linking to their real existing online ordering or booking page (if you found one) is good.
+- Don't link to pages outside the four you build. Linking to their real existing online ordering or booking page (if you found one) is good.
 - Accessibility: semantic landmarks, alt text, sufficient color contrast.
 
 Output format, exactly:
@@ -322,7 +328,7 @@ Output format, exactly:
 </notes>
 <homepage>
 <!DOCTYPE html>
-...the complete HTML document...
+...the complete HTML document with all four pages...
 </homepage>`;
 
 function businessFacts(b: Business, r: Research) {
@@ -381,7 +387,7 @@ async function buildWithClaude(client: Anthropic, b: Business, r: Research) {
   });
   content.push({
     type: "text",
-    text: `Research on the business:\n\n${businessFacts(b, r)}\n\nFirst, run a few web searches about "${b.name}" in ${b.city ?? "their town"}, NJ to learn what they're known for (their story, specialties, menu or services, ordering/booking links, press). Only use results that are clearly this business. Then design and write the homepage.`,
+    text: `Research on the business:\n\n${businessFacts(b, r)}\n\nFirst, run a few web searches about "${b.name}" in ${b.city ?? "their town"}, NJ to learn what they're known for (their story, specialties, menu or services, ordering/booking links, press). Only use results that are clearly this business. Then design and write the website.`,
   });
 
   const messages: Anthropic.MessageParam[] = [{ role: "user", content }];
@@ -423,6 +429,7 @@ function checkHtml(html: string, b: Business, stock: Stock[]): string | null {
   if (html.length < 6000) return "Page was too short";
   if (!/cdn\.tailwindcss\.com|<style/i.test(html)) return "Page has no styling";
   if (!/name=["']viewport["']/i.test(html)) return "Page is missing the mobile viewport tag";
+  if (!/data-page=["']home["']/i.test(html) || (html.match(/data-page=["'][a-z]+["']/gi) ?? []).length < 3) return "Site came back without its separate pages";
   const words = b.name.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 3);
   if (words.length && !words.some((w) => html.toLowerCase().includes(w))) return "Page doesn't mention the business name";
   if (/lorem ipsum|\[insert|placeholder\.com|pexels\.com|source\.unsplash\.com/i.test(html)) return "Page has placeholder content";
