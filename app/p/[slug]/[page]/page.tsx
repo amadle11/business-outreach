@@ -4,6 +4,7 @@ import { getBySlug } from "@/lib/businesses";
 import { getSettings } from "@/lib/settings";
 import { pageFromSegment } from "@/lib/sitekit";
 import { ensurePhotos } from "@/lib/places";
+import { STATIC_SITES } from "@/lib/staticSites";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ slug: 
   const found = await getBySlug(slug);
   if (!found || found.status === "opted_out" || !which) notFound();
   // A custom-built site is one file with its own pages, shown at the main address.
-  if (found.custom_html) redirect(`/p/${slug}`);
+  if (found.custom_html || STATIC_SITES[slug]) redirect(`/p/${slug}`);
   const b = await ensurePhotos(found);
   const s = await getSettings();
   return <PreviewSite b={b} s={s} page={which} />;
