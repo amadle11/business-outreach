@@ -5,7 +5,7 @@ import { notifySelf, sendDueFollowups } from "@/lib/send";
 import { one } from "@/lib/db";
 import { appUrl } from "@/lib/settings";
 import { gmailConfigured } from "@/lib/mail";
-import { autoPick, autoSend, autopilotOn, dailySummary, pingReplies } from "@/lib/autopilot";
+import { autoPick, autoSend, autopilotOn, briefSentToday, dailySummary, nyParts, pingReplies } from "@/lib/autopilot";
 
 export const maxDuration = 26;
 
@@ -15,23 +15,24 @@ export const maxDuration = 26;
  *   ?part=replies    hourly: check Gmail, ping you right away about new replies, and send what you approved
  *   ?part=send       send what you approved (weekdays 9 AM to 5 PM, up to 8 per call)
  *   ?part=followups  send up to 5 due follow-ups; call again while { more: true }
+ *   ?part=tick       hourly from Netlify: the morning brief once a day from 7 AM New York time (until 9 PM)
+ *                    (retried every hour until it goes out), otherwise replies + sends + follow-ups
  */
 export async function GET(req: Request) {
   if (!cronAuthorized(req)) return new NextResponse("Unauthorized", { status: 401 });
   const part = new URL(req.url).searchParams.get("part") || "inbox";
   try {
-    if (part === "inbox") {
+    if (part === "tick") {
+      const { hour } = nyParts();
+      if (hour >= 7 && hour < 21 && (await autopilotOn()) && !(await briefSentToday())) return morning();
       if (!gmailConfigured()) return NextResponse.json({ skipped: "Gmail not configured" });
       const result = await checkInbox();
-      await pingReplies(result.replyIds).catch(() => {});
-      if (await autopilotOn()) {
-        const { picked } = await autoPick();
-        await dailySummary(picked);
-        return NextResponse.json({ ...result, picked });
-      }
-      await dailyDigest().catch(() => {});
-      return NextResponse.json(result);
+      await pingReplies(result.replyIds);
+      const sent = await autoSend().catch((e) => ({ error: String(e) }));
+      const followups = await sendDueFollowups(2).catch((e) => ({ error: String(e) }));
+      return NextResponse.json({ ...result, sent, followups });
     }
+    if (part === "inbox") return morning();
     if (part === "replies") {
       if (!gmailConfigured()) return NextResponse.json({ skipped: "Gmail not configured" });
       const result = await checkInbox();
@@ -45,6 +46,21 @@ export async function GET(req: Request) {
     const x = e as { responseText?: string; response?: string };
     return NextResponse.json({ error: String(e), detail: x?.responseText || x?.response || "", more: false }, { status: 500 });
   }
+}
+
+/** Morning: check Gmail, pick today's builds, and send the brief (only once per day). */
+async function morning() {
+  if (!gmailConfigured()) return NextResponse.json({ skipped: "Gmail not configured" });
+  const result = await checkInbox();
+  await pingReplies(result.replyIds).catch(() => {});
+  if (await autopilotOn()) {
+    const { picked } = await autoPick();
+    if (await briefSentToday()) return NextResponse.json({ ...result, picked, brief: "already sent today" });
+    await dailySummary(picked);
+    return NextResponse.json({ ...result, picked, brief: "sent" });
+  }
+  await dailyDigest().catch(() => {});
+  return NextResponse.json(result);
 }
 
 /** One short email to you, only on days something needs you (when autopilot is off). */

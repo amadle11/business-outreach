@@ -1,7 +1,7 @@
 import { all, logEvent, one } from "./db";
 import { setStatus } from "./businesses";
 import { notifySelf, sendApproved, type SendSummary } from "./send";
-import { appUrl, getSettings, setupProblems } from "./settings";
+import { appUrl, getSettings, setSetting, setupProblems } from "./settings";
 import { previewUrl, escapeHtml } from "./template";
 import { decisionLink } from "./sign";
 import { parseJson, type Business } from "./types";
@@ -12,7 +12,7 @@ import { parseJson, type Business } from "./types";
 //   during the day   build each sample, then quality-check it on a computer and a phone (held back if it fails)
 //   hourly           check Gmail and ping you about replies; send the samples you approved (weekdays 9 AM to 5 PM)
 
-function nyParts(d = new Date()) {
+export function nyParts(d = new Date()) {
   const f = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", hour12: false });
   const p = Object.fromEntries(f.formatToParts(d).map((x) => [x.type, x.value]));
   return { day: p.weekday as string, hour: Number(p.hour) % 24 };
@@ -75,6 +75,17 @@ const btn = (href: string, label: string, dark: boolean) =>
 export async function dailySummary(picked: string[]) {
   const m = await summaryText(picked);
   await notifySelf(m.subject, m.text, m.html);
+  await setSetting("last_brief_date", nyDate());
+}
+
+/** Today's date in New York, as YYYY-MM-DD. */
+export function nyDate(d = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(d);
+}
+
+/** True once today's brief went out, so late or repeated runs never send a second one. */
+export async function briefSentToday() {
+  return (await getSettings()).last_brief_date === nyDate();
 }
 
 export async function summaryText(picked: string[]) {
