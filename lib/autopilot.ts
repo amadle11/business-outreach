@@ -74,8 +74,22 @@ const btn = (href: string, label: string, dark: boolean) =>
 /** The daily brief. With autopilot on it comes every morning, so you know it ran. */
 export async function dailySummary(picked: string[]) {
   const m = await summaryText(picked);
-  await notifySelf(m.subject, m.text, m.html);
-  await setSetting("last_brief_date", nyDate());
+  try {
+    const id = await notifySelf(m.subject, m.text, m.html);
+    await setSetting("last_brief_date", nyDate());
+    await setSetting("last_brief_msgid", id || "");
+    await setSetting("last_brief_error", "");
+  } catch (e) {
+    // Kept so the next hourly try and the morning check can see why it failed.
+    await setSetting("last_brief_error", `${new Date().toISOString()} ${String(e)}`.slice(0, 500));
+    throw e;
+  }
+}
+
+/** The brief only goes out between 7 AM and 9 PM New York time (a late GitHub run once sent it at 1 AM). */
+export function inBriefWindow(d = new Date()) {
+  const { hour } = nyParts(d);
+  return hour >= 7 && hour < 21;
 }
 
 /** Today's date in New York, as YYYY-MM-DD. */

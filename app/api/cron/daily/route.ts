@@ -3,9 +3,10 @@ import { cronAuthorized } from "@/lib/cron";
 import { checkInbox } from "@/lib/inbox";
 import { notifySelf, sendDueFollowups } from "@/lib/send";
 import { one } from "@/lib/db";
-import { appUrl } from "@/lib/settings";
+import { appUrl, getSettings } from "@/lib/settings";
 import { gmailConfigured } from "@/lib/mail";
-import { autoPick, autoSend, autopilotOn, briefSentToday, dailySummary, nyParts, pingReplies } from "@/lib/autopilot";
+import { autoPick, autoSend, autopilotOn, briefSentToday, dailySummary, inBriefWindow, pingReplies } from "@/lib/autopilot";
+import { guardBrief } from "@/lib/brief-guard";
 
 export const maxDuration = 26;
 
@@ -16,23 +17,32 @@ export const maxDuration = 26;
  *   ?part=send       send what you approved (weekdays 9 AM to 5 PM, up to 8 per call)
  *   ?part=followups  send up to 5 due follow-ups; call again while { more: true }
  *   ?part=tick       hourly from Netlify: the morning brief once a day from 7 AM New York time (until 9 PM)
- *                    (retried every hour until it goes out), otherwise replies + sends + follow-ups
+ *                    (retried every hour until it goes out), otherwise replies + sends + follow-ups,
+ *                    and a check that today's brief is still in the Inbox (moved back from Trash if needed)
+ *   ?part=brief      status for the morning check: was today's brief sent, any error, and is it in the Inbox
  */
 export async function GET(req: Request) {
   if (!cronAuthorized(req)) return new NextResponse("Unauthorized", { status: 401 });
   const part = new URL(req.url).searchParams.get("part") || "inbox";
   try {
     if (part === "tick") {
-      const { hour } = nyParts();
-      if (hour >= 7 && hour < 21 && (await autopilotOn()) && !(await briefSentToday())) return morning();
+      if (inBriefWindow() && (await autopilotOn()) && !(await briefSentToday())) return morning();
       if (!gmailConfigured()) return NextResponse.json({ skipped: "Gmail not configured" });
+      // Today's brief went out: make sure it is still in the Inbox (moved back and starred if it was trashed).
+      const brief = (await briefSentToday()) && inBriefWindow() ? await guardBrief().catch((e) => ({ error: String(e) })) : undefined;
       const result = await checkInbox();
       await pingReplies(result.replyIds);
       const sent = await autoSend().catch((e) => ({ error: String(e) }));
       const followups = await sendDueFollowups(2).catch((e) => ({ error: String(e) }));
-      return NextResponse.json({ ...result, sent, followups });
+      return NextResponse.json({ ...result, sent, followups, brief });
     }
     if (part === "inbox") return morning();
+    if (part === "brief") {
+      const s = await getSettings();
+      const sent = await briefSentToday();
+      const guard = sent ? await guardBrief().catch((e) => ({ error: String(e) })) : undefined;
+      return NextResponse.json({ sentToday: sent, lastBriefDate: s.last_brief_date || "", lastError: s.last_brief_error || "", guard });
+    }
     if (part === "replies") {
       if (!gmailConfigured()) return NextResponse.json({ skipped: "Gmail not configured" });
       const result = await checkInbox();
@@ -56,6 +66,8 @@ async function morning() {
   if (await autopilotOn()) {
     const { picked } = await autoPick();
     if (await briefSentToday()) return NextResponse.json({ ...result, picked, brief: "already sent today" });
+    // GitHub sometimes runs this hours late; never send the brief in the middle of the night.
+    if (!inBriefWindow()) return NextResponse.json({ ...result, picked, brief: "outside 7 AM-9 PM, waiting" });
     await dailySummary(picked);
     return NextResponse.json({ ...result, picked, brief: "sent" });
   }
