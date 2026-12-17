@@ -190,7 +190,7 @@ export async function sendDueFollowups(limit = 5): Promise<{ sent: number; more:
 }
 
 /** Tell yourself new leads are ready (sent to your own Gmail). */
-export async function notifySelf(subject: string, text: string, html?: string) {
+export async function notifySelf(subject: string, text: string, html?: string): Promise<string | undefined> {
   if (!gmailConfigured()) return;
-  await sendMail({ to: process.env.GMAIL_ADDRESS!, subject, text, html, fromName: "Website Sales" });
+  return (await sendMail({ to: process.env.GMAIL_ADDRESS!, subject, text, html, fromName: "Website Sales" })).messageId;
 }
