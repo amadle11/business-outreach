@@ -3,6 +3,7 @@ import { insertBusiness } from "./businesses";
 import { profileFor } from "./profiles";
 import { getSettings, lines, setSetting } from "./settings";
 import type { Review } from "./types";
+import { addressPart, type AddressComponent } from "./address";
 
 const FIELD_MASK = [
   "places.id",
@@ -32,7 +33,7 @@ type PlaceApi = {
   id: string;
   displayName?: { text: string };
   formattedAddress?: string;
-  addressComponents?: { longText: string; shortText: string; types: string[] }[];
+  addressComponents?: AddressComponent[];
   nationalPhoneNumber?: string;
   websiteUri?: string;
   regularOpeningHours?: { weekdayDescriptions?: string[] };
@@ -70,8 +71,7 @@ async function searchText(query: string, key: string): Promise<PlaceApi[]> {
 }
 
 function comp(p: PlaceApi, type: string, short = false) {
-  const c = p.addressComponents?.find((a) => a.types.includes(type));
-  return c ? (short ? c.shortText : c.longText) : null;
+  return addressPart(p.addressComponents, type, short);
 }
 
 export type FindResult = {
