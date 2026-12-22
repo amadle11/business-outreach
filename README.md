@@ -22,6 +22,10 @@ A small, mostly hands-off tool for finding local NJ businesses with no website, 
 | Settings | Your info, the email/follow-up/postcard wording (with live preview), towns and categories, test vs live mode |
 | `/p/<slug>` | The public sample site for a business |
 
+## When a sample is stuck
+
+Actions → **Scheduled jobs → Run workflow**: `report` prints where every lead stands and why samples were held back, `rebuild-held` builds the held-back ones again, `resend-brief` sends today's brief again. A stuck sample always shows in the morning brief with the reason. Tests: `npm test`.
+
 ## Safety rails
 
 - **Test mode is on by default.** Nothing reaches a real business until you turn on *Live sending* in Settings. In test mode, each email is sent to *you* instead so you can see exactly what they'd get.

@@ -16,7 +16,7 @@ on:
       job:
         description: "Which job to run"
         type: choice
-        options: [weekly, daily, send, replies, recheck, worker]
+        options: [weekly, daily, send, replies, recheck, worker, report, rebuild-held, resend-brief]
         default: daily
 
 jobs:
@@ -93,12 +93,38 @@ jobs:
         run: |
           curl -sS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/daily?part=replies"; echo
 
+  resend-brief:
+    # Sends today's brief to you again with the numbers as they are now.
+    if: inputs.job == 'resend-brief'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send the brief again
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -sS --fail-with-body --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/daily?part=resend"
+
+  report:
+    # Prints where every lead and sample stands, with the quality check's reasons. No contact details.
+    if: inputs.job == 'report'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Print the numbers
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -sS --fail-with-body --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/worker?report=1" | python3 -m json.tool
+
   worker:
     # Also runs right after the Monday search so new recommendations get screenshots.
     needs: [weekly]
-    if: always() && (github.event.schedule == '29 11-23,0-3 * * *' || github.event.schedule == '17 10-20 * * 1-5' || inputs.job == 'worker' || inputs.job == 'recheck')
+    if: always() && (github.event.schedule == '29 11-23,0-3 * * *' || github.event.schedule == '17 10-20 * * 1-5' || inputs.job == 'worker' || inputs.job == 'recheck' || inputs.job == 'rebuild-held')
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 180
     concurrency: { group: worker, cancel-in-progress: false }
     steps:
       - name: Anything to do?
@@ -109,7 +135,7 @@ jobs:
         run: |
           out=$(curl -sS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/pending")
           echo "$out"
-          echo "$out" | grep -q '"work":0' && echo "go=no" >> "$GITHUB_OUTPUT" || echo "go=yes" >> "$GITHUB_OUTPUT"
+          echo "$out" | grep -q '"work":0' && [ "${{ inputs.job }}" != "rebuild-held" ] && echo "go=no" >> "$GITHUB_OUTPUT" || echo "go=yes" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         if: steps.check.outputs.go == 'yes'
       - uses: actions/setup-node@v4
@@ -125,4 +151,10 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
           CHROME_PATH: /usr/bin/google-chrome
+          REBUILD_HELD: ${{ inputs.job == 'rebuild-held' && '1' || '' }}
+          OUT_DIR: /tmp/samples
         run: npx tsx scripts/worker.ts
+      - uses: actions/upload-artifact@v4
+        # What the quality check saw, so a failed sample can be looked at.
+        if: always() && steps.check.outputs.go == 'yes'
+        with: { name: samples, path: /tmp/samples, if-no-files-found: ignore, retention-days: 14 }

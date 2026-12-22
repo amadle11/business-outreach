@@ -235,6 +235,28 @@ export const KITS: Record<string, Kit> = {
     ],
     "Let's make the yard yours again.",
   ),
+  electrical: trade(
+    "Electrical work, done safely",
+    "Repairs, upgrades and new wiring for homes and businesses.",
+    [
+      { title: "Repairs", blurb: "Dead outlets, tripping breakers, lights that flicker." },
+      { title: "Panels and wiring", blurb: "Room for everything you plug in." },
+      { title: "Lighting", blurb: "Inside and out, put where you need it." },
+      { title: "Bigger projects", blurb: "Renovating or adding on? Let's plan the electrical early." },
+    ],
+    "Got an electrical problem? Call.",
+  ),
+  trade: trade(
+    "Good work, start to finish",
+    "Tell us what you need done and we'll talk through how to do it right.",
+    [
+      { title: "Repairs", blurb: "Small fixes before they turn into big ones." },
+      { title: "New work", blurb: "Planned with you, then done properly." },
+      { title: "Homes", blurb: "Careful in the places you live." },
+      { title: "Businesses", blurb: "Work scheduled around your day." },
+    ],
+    "Have a job in mind? Call.",
+  ),
   cleaning: trade(
     "Clean, top to bottom",
     "Reliable cleaning for homes and businesses, done the same careful way every time.",

@@ -28,26 +28,42 @@ const MATCH: [RegExp, string][] = [
   [/bak|pastr|donut|bagel|dessert|cake/, "bakery"],
   [/deli|sandwich|sub|hoagie|butcher/, "deli"],
   [/diner|breakfast|brunch|pancake/, "diner"],
-  [/coffee|cafe|café|espresso|tea/, "cafe"],
+  [/coffee|cafe|café|espresso|\btea\b/, "cafe"],
   [/produce|market|grocer|farm/, "market"],
   [/restaurant|grill|bistro|kitchen|food|seafood|bar\b|tavern|pub/, "restaurant"],
   [/barber/, "barber"],
   [/salon|hair|beauty|nail|spa|lash|brow/, "salon"],
   [/boat|marine|marina/, "marine"],
   [/auto|car|tire|mechanic|body shop|collision|motorcycle/, "auto"],
-  [/plumb|heating|hvac|air cond|electric|water heater|drain/, "plumbing"],
+  [/electric/, "electrical"],
+  [/plumb|heating|hvac|air cond|water heater|drain/, "plumbing"],
   [/landscap|lawn|garden|tree|nursery/, "landscaping"],
   [/clean|maid|janitor|laundr/, "cleaning"],
   [/pet|dog|groom|vet|kennel/, "pet"],
   [/shop|store|boutique|tailor|cloth|gift|florist|jewel/, "retail"],
 ];
 
-/** Which photo set (and look) fits the business, from its Google category and profile. */
-export function kindOf(category: string | null, profile: string | null): string {
+// Google often gives a vague category ("Service", "Contractor"), so the trade in the business's own name decides next.
+const NAME_MATCH: [RegExp, string][] = [
+  [/\bclean(ing|ers?)\b|\bmaids?\b|\bjanitorial\b/, "cleaning"],
+  [/\belectric(al|ians?)?\b/, "electrical"],
+  [/\bplumb(ing|ers?)\b|\bheating\b|\bhvac\b/, "plumbing"],
+  [/\blandscap(ing|ers?|es?)\b|\blawn\b/, "landscaping"],
+  [/\b(marine|boats?|outboard)\b/, "marine"],
+];
+
+/** True when there are stock photos of this exact trade. Without them, no photo beats a photo of another trade. */
+export function hasStock(kind: string) {
+  return kind in SETS;
+}
+
+/** Which photo set (and look) fits the business, from its Google category, its name, then its profile. */
+export function kindOf(category: string | null, profile: string | null, name: string | null = null): string {
   const hay = `${category || ""} ${profile || ""}`.toLowerCase();
   return (
     MATCH.find(([re]) => re.test(hay))?.[1] ??
-    (profile === "food" ? "restaurant" : profile === "home" ? "plumbing" : profile === "beauty" ? "salon" : profile === "auto" ? "auto" : profile === "pet" ? "pet" : profile === "retail" ? "retail" : "town")
+    NAME_MATCH.find(([re]) => re.test((name || "").toLowerCase()))?.[1] ??
+    (profile === "food" ? "restaurant" : profile === "home" ? "trade" : profile === "beauty" ? "salon" : profile === "auto" ? "auto" : profile === "pet" ? "pet" : profile === "retail" ? "retail" : "town")
   );
 }
 

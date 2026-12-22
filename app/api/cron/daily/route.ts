@@ -19,6 +19,7 @@ export const maxDuration = 26;
  *   ?part=tick       hourly from Netlify: the morning brief once a day from 7 AM New York time (until 9 PM)
  *                    (retried every hour until it goes out), otherwise replies + sends + follow-ups,
  *                    and a check that today's brief is still in the Inbox (moved back from Trash if needed)
+ *   ?part=resend     send today's brief again with the numbers as they are now (7 AM to 9 PM)
  *   ?part=brief      status for the morning check: was today's brief sent, any error, and is it in the Inbox
  */
 export async function GET(req: Request) {
@@ -37,6 +38,11 @@ export async function GET(req: Request) {
       return NextResponse.json({ ...result, sent, followups, brief });
     }
     if (part === "inbox") return morning();
+    if (part === "resend") {
+      if (!gmailConfigured() || !inBriefWindow()) return NextResponse.json({ skipped: "Gmail not configured or outside 7 AM-9 PM" });
+      await dailySummary([]);
+      return NextResponse.json({ brief: "sent again" });
+    }
     if (part === "brief") {
       const s = await getSettings();
       const sent = await briefSentToday();

@@ -1,5 +1,5 @@
 import { getProfile } from "@/lib/profiles";
-import { kindOf, stockPhotos } from "@/lib/stock";
+import { hasStock, kindOf, stockPhotos } from "@/lib/stock";
 import { parseJson, type Business, type Review } from "@/lib/types";
 import type { Settings } from "@/lib/settings";
 import { kitFor, type SitePage } from "@/lib/sitekit";
@@ -53,6 +53,8 @@ const LOOKS: Record<string, Look> = {
   retail: { layout: "studio", display: "Syne", body: "Inter Tight", fonts: "family=Syne:wght@600;700;800&family=Inter+Tight:wght@400;500;600;700", dw: 700, track: "-0.03em", paper: "#ffffff", ink: "#1e1e24", soft: "#5c5c66", accent: "#2546f0", onAccent: "#ffffff", band: "#eef0f7", onBand: "#1e1e24", headline: "Worth the trip." },
   town: { layout: "studio", display: "Bricolage Grotesque", body: "Figtree", fonts: `${BRICO}&${FIG}`, dw: 700, track: "-0.03em", paper: "#ffffff", ink: "#1c2733", soft: "#56616d", accent: "#0f766e", onAccent: "#ffffff", band: "#e6f0ee", onBand: "#1c2733", headline: "Here when you need us." },
   plumbing: { layout: "dispatch", display: "Barlow Condensed", body: "Barlow", fonts: BARLOW, dw: 800, upper: true, track: "0", paper: "#ffffff", ink: "#0b2545", soft: "#4d5d72", accent: "#ff6b1a", onAccent: "#0b2545", band: "#0b2545", onBand: "#ffffff", headline: "Fixed right the first time." },
+  electrical: { layout: "dispatch", display: "Barlow Condensed", body: "Barlow", fonts: BARLOW, dw: 800, upper: true, track: "0", paper: "#ffffff", ink: "#0b2545", soft: "#4d5d72", accent: "#ffc21a", onAccent: "#0b2545", band: "#0b2545", onBand: "#ffffff", headline: "Safe, clean electrical work." },
+  trade: { layout: "dispatch", display: "Barlow Condensed", body: "Barlow", fonts: BARLOW, dw: 800, upper: true, track: "0", paper: "#ffffff", ink: "#0b2545", soft: "#4d5d72", accent: "#ff6b1a", onAccent: "#0b2545", band: "#0b2545", onBand: "#ffffff", headline: "Done right, start to finish." },
   auto: { layout: "dispatch", display: "Barlow Condensed", body: "Barlow", fonts: BARLOW, dw: 800, upper: true, track: "0", paper: "#ffffff", ink: "#1f232b", soft: "#585e69", accent: "#ffc700", onAccent: "#1f232b", band: "#1f232b", onBand: "#ffffff", headline: "Straight answers. Solid work." },
   marine: { layout: "dispatch", display: "Barlow Condensed", body: "Barlow", fonts: BARLOW, dw: 800, upper: true, track: "0", paper: "#ffffff", ink: "#0a3150", soft: "#4b6075", accent: "#5fd0df", onAccent: "#0a3150", band: "#0a3150", onBand: "#ffffff", headline: "Back on the water, fast." },
   landscaping: { layout: "dispatch", display: "Barlow Condensed", body: "Barlow", fonts: BARLOW, dw: 800, upper: true, track: "0", paper: "#ffffff", ink: "#183a24", soft: "#4f6555", accent: "#a4de02", onAccent: "#183a24", band: "#1e5631", onBand: "#ffffff", headline: "A yard you'll want to sit in." },
@@ -111,13 +113,14 @@ function Ico({ d, size = 18 }: { d: string; size?: number }) {
 
 export default function PreviewSite({ b, s, banner = true, page = "home" }: { b: Business; s: Settings; banner?: boolean; page?: SitePage }) {
   const p = getProfile(b.profile);
-  const kind = kindOf(b.category, b.profile);
+  const kind = kindOf(b.category, b.profile, b.name);
   const L = LOOKS[kind] ?? LOOKS.town;
   const kit = kitFor(kind);
   const town = b.city || "your area";
   const state = b.state || "NJ";
   const google = parseJson<{ name: string }[]>(b.photos, []).filter((x) => x?.name);
-  const usingStock = google.length < 3;
+  // Even one real photo of theirs beats stock when there is no stock of their exact trade.
+  const usingStock = google.length < (hasStock(kind) ? 3 : 1);
   const pics: ((w: number) => string)[] = usingStock
     ? stockPhotos(kind)
     : google.map((g) => (w: number) => `/api/photo?name=${encodeURIComponent(g.name)}&w=${w}`);

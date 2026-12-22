@@ -114,7 +114,12 @@ export async function summaryText(picked: string[]) {
     "SELECT count(*) AS n FROM businesses WHERE status='approved' AND ok_to_send=1 AND is_sample=0",
   ))?.n ?? 0;
   const held = await all<Business>(
-    "SELECT * FROM businesses WHERE status='approved' AND qa_status='failed' AND is_sample=0 AND qa_at > datetime('now','-2 days')",
+    "SELECT * FROM businesses WHERE status='approved' AND qa_status='failed' AND is_sample=0 ORDER BY qa_at DESC",
+  );
+  // Picked more than a day ago and still not built or checked: something is broken, so say so.
+  const late = await all<Business>(
+    `SELECT * FROM businesses WHERE is_sample=0 AND updated_at < datetime('now','-24 hours')
+       AND (status='queued' OR (status='approved' AND qa_status IS NULL)) ORDER BY updated_at`,
   );
   const replies = await all<Business>("SELECT * FROM businesses WHERE needs_response=1 ORDER BY last_reply_at DESC");
   const building = (await one<{ n: number }>(
@@ -145,6 +150,15 @@ export async function summaryText(picked: string[]) {
     );
   if (emailProblem) todo.push(`Fix this so emails can go out: ${emailProblem}.`);
   if (!live) todo.push("Practice mode is on, so approved samples come to you as test emails instead of the business. Turn on Live in Settings when you're ready.");
+  // Stuck samples are never reported as "nothing today".
+  const stuck = held.length + late.length;
+  const why = (b: Business) => (b.qa_status === "failed" ? b.qa_notes || "failed the quality check" : b.build_error || "still not built after a day").slice(0, 300);
+  if (stuck)
+    todo.push(
+      `${stuck === 1 ? "1 sample is" : `${stuck} samples are`} stuck and can't be sent (reasons below). Nothing for you to fix: Claude's morning check looks at these.`,
+    );
+  if (!todo.length && !building && !pool && !waitingToSend)
+    todo.push("No samples are being built: there are no leads with an email address left. The next weekday search looks for more.");
   if (!todo.length) todo.push("Nothing today. Autopilot is building the next samples, and you'll get an email if anyone replies.");
 
   const progress = [
@@ -171,7 +185,7 @@ export async function summaryText(picked: string[]) {
     for (const b of replies) T.push(`- ${b.name}: "${(b.last_reply_snippet ?? "").slice(0, 160)}"`);
   }
   T.push("", "PROGRESS", ...progress.map((x) => `- ${x}`), ...pipeline.map((x) => `- ${x}`));
-  if (held.length) T.push("", `HELD BACK (didn't pass the quality check, won't be sent): ${held.map((b) => b.name).join(", ")}`);
+  if (stuck) T.push("", `STUCK (${stuck}, won't be sent)`, ...[...held, ...late].map((b) => `- ${b.name}: ${why(b)}`));
   T.push("", `Open Website Sales: ${app}/`);
 
   // ----- HTML -----
@@ -200,13 +214,14 @@ ${btn(decisionLink(app, b.id, "approve"), "Approve", true)}&nbsp;&nbsp;${btn(dec
 ${toApprove.length ? sec(`Samples to approve (${toApprove.length})`, cards) : ""}
 ${replies.length ? sec(`Replies (${replies.length})`, replies.map((b) => `<p style="margin:0 0 12px"><b>${h(b.name)}</b>${b.phone ? `, ${h(b.phone)}` : ""}<br><span style="color:#444">"${h((b.last_reply_snippet ?? "").slice(0, 220))}"</span><br><a href="${app}/leads/${b.id}" style="color:#1a56db">Open in the app</a></p>`).join("")) : ""}
 ${sec("Progress", `<p style="margin:0 0 6px">${progress.map(h).join("<br>")}</p><p style="margin:10px 0 0;color:#555">${pipeline.map(h).join("<br>")}</p>`)}
-${held.length ? sec("Held back", `<p style="margin:0;color:#555">These didn't pass the quality check and won't be sent: ${held.map((b) => h(b.name)).join(", ")}.</p>`) : ""}
+${stuck ? sec(`Stuck (${stuck}, won't be sent)`, [...held, ...late].map((b) => `<p style="margin:0 0 10px;color:#555"><b style="color:#111">${h(b.name)}</b><br>${h(why(b))}</p>`).join("")) : ""}
 <p style="margin:30px 0 0"><a href="${app}/" style="color:#1a56db">Open Website Sales</a></p>
 </div>`;
 
   const bits = [
     toApprove.length && `${toApprove.length} to approve`,
     replies.length && `${replies.length} ${replies.length === 1 ? "reply" : "replies"}`,
+    stuck && `${stuck} stuck`,
   ].filter(Boolean);
   return {
     subject: `Website Sales: ${bits.length ? bits.join(", ") : "nothing needed today"}`,
