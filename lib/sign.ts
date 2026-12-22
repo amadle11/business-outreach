@@ -11,14 +11,30 @@ export function sign(payload: string) {
   return crypto.createHmac("sha256", secret()).update(payload).digest("base64url").slice(0, 32);
 }
 
+const week = () => Math.floor(Date.now() / 1000) + 7 * 86400;
+const same = (want: string, sig: string) => want.length === sig.length && crypto.timingSafeEqual(Buffer.from(want), Buffer.from(sig));
+
+/** A link only works for the exact sample it was made for: a rebuilt sample (or the Dec 22 reset) ends the old one. */
+type Built = { id: number; custom_built_at: string | null };
+const payload = (b: Built, act: string, exp: number) => `v2:${b.id}:${act}:${exp}:${b.custom_built_at ?? ""}`;
+
 /** Link that approves or skips one sample. Valid for 7 days. */
-export function decisionLink(base: string, id: number, act: "approve" | "skip") {
-  const exp = Math.floor(Date.now() / 1000) + 7 * 86400;
-  return `${base}/r?id=${id}&do=${act}&exp=${exp}&sig=${sign(`${id}:${act}:${exp}`)}`;
+export function decisionLink(base: string, b: Built, act: "approve" | "skip") {
+  const exp = week();
+  return `${base}/r?id=${b.id}&do=${act}&exp=${exp}&sig=${sign(payload(b, act, exp))}`;
 }
 
-export function checkDecision(id: number, act: string, exp: number, sig: string) {
-  if (!id || !["approve", "skip"].includes(act) || !exp || exp < Date.now() / 1000) return false;
-  const want = sign(`${id}:${act}:${exp}`);
-  return want.length === sig.length && crypto.timingSafeEqual(Buffer.from(want), Buffer.from(sig));
+export function checkDecision(b: Built | null, act: string, exp: number, sig: string) {
+  if (!b?.id || !["approve", "skip"].includes(act) || !exp || exp < Date.now() / 1000) return false;
+  return same(sign(payload(b, act, exp)), sig);
+}
+
+/** The brief's Approve all link. It opens a page with the list and one button, because mail apps open links by themselves. */
+export function approveAllLink(base: string) {
+  const exp = week();
+  return `${base}/r/all?exp=${exp}&sig=${sign(`v2:all:${exp}`)}`;
+}
+export function checkApproveAll(exp: number, sig: string) {
+  if (!exp || exp < Date.now() / 1000) return false;
+  return same(sign(`v2:all:${exp}`), sig);
 }

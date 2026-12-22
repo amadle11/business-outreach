@@ -1,13 +1,10 @@
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
-import PreviewSite from "@/components/PreviewSite";
 import { getBySlug } from "@/lib/businesses";
 import { getSettings, type Settings } from "@/lib/settings";
 import type { Business } from "@/lib/types";
 import { logEvent, run } from "@/lib/db";
 import { COOKIE, sessionValue } from "@/lib/auth";
-import { ensurePhotos } from "@/lib/places";
-import { STATIC_SITES } from "@/lib/staticSites";
 
 export const dynamic = "force-dynamic";
 
@@ -26,9 +23,9 @@ export default async function Preview({
   const { slug } = await params;
   const { src } = await searchParams;
   const found = await getBySlug(slug);
-  if (!found || found.status === "opted_out") notFound();
-  const staticSrc = STATIC_SITES[slug];
-  const b = found.custom_html || staticSrc ? found : await ensurePhotos(found);
+  // No sample, no page: there are no stand-in designs.
+  if (!found?.custom_html || found.status === "opted_out") notFound();
+  const b = found;
   const s = await getSettings();
 
   // Count a view only when it's the business (not you, logged in) and not already counted as a QR scan.
@@ -37,13 +34,11 @@ export default async function Preview({
     await run("UPDATE businesses SET views = views + 1 WHERE id = ?", [b.id]);
     await logEvent(b.id, "view", `Sample site opened${src ? ` (from ${src})` : ""}`);
   }
-  if (staticSrc) return <CustomSite b={b} s={s} src={staticSrc} />;
-  if (b.custom_html) return <CustomSite b={b} s={s} />;
-  return <PreviewSite b={b} s={s} />;
+  return <CustomSite b={b} s={s} />;
 }
 
 /** A homepage built for this business: shown full screen under a one-line note saying it's a sample. */
-function CustomSite({ b, s, src }: { b: Business; s: Settings; src?: string }) {
+function CustomSite({ b, s }: { b: Business; s: Settings }) {
   const tel = s.my_phone ? s.my_phone.replace(/[^\d+]/g, "") : "";
   return (
     <div style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", background: "#fff" }}>
@@ -71,7 +66,7 @@ function CustomSite({ b, s, src }: { b: Business; s: Settings; src?: string }) {
       </div>
       <iframe
         data-custom-site="" // how the quality check finds this frame (lib/capture.ts)
-        {...(src ? { src } : { srcDoc: b.custom_html! })}
+        srcDoc={b.custom_html!}
         title={b.name}
         style={{ flex: 1, width: "100%", border: 0, display: "block" }}
       />

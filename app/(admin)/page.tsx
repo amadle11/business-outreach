@@ -4,6 +4,8 @@ import { getSettings, setupProblems } from "@/lib/settings";
 import { fmtDate } from "@/lib/format";
 import ActionButton from "@/components/ActionButton";
 import FindLeadsButton from "@/components/FindLeadsButton";
+import ApproveAll from "@/components/ApproveAll";
+import { approveAllProps } from "@/lib/ready";
 import { PageHead } from "@/components/Nav";
 import { EventIcon, Icon, ICONS } from "@/components/icons";
 import { STAGES } from "@/lib/stages";
@@ -50,9 +52,11 @@ export default async function Today() {
   );
   const setup = [...probs.leads, ...probs.email];
 
+  const ready = await approveAllProps(s.live_sending === "1");
+
   const todos = [
     { n: inStage("recommended"), title: "Recommendations to review", sub: "Approve the ones worth pitching", href: "/pipeline?stage=recommended", ic: "violet", icon: ICONS.spark },
-    { n: inStage("ready"), title: "Homepages ready to send", sub: "Look them over, then send", href: "/pipeline?stage=ready", ic: "green", icon: ICONS.send },
+    { n: ready.go.length, title: "Samples ready to send", sub: "Look them over, then approve all", href: "/pipeline?stage=ready", ic: "green", icon: ICONS.send },
     { n: callsToday, title: "Calls for today", sub: "Script and text link included", href: "/calls", ic: "blue", icon: ICONS.calls },
     { n: due.length, title: "Follow-ups due", sub: "People to nudge again", href: "#followups", ic: "", icon: ICONS.refresh },
   ];
@@ -108,6 +112,8 @@ export default async function Today() {
               ))}
             </div>
           )}
+
+          <ApproveAll {...ready} />
 
           {active.map((t) => (
             <Link key={t.title} href={t.href} className="todo">

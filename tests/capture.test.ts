@@ -7,10 +7,11 @@ import { capture } from "../lib/capture";
 
 const CHROME = process.env.CHROME_PATH || "/usr/bin/google-chrome";
 const skip = fs.existsSync(CHROME) ? false : "no Chrome here (set CHROME_PATH)";
+const head = `<meta name="viewport" content="width=device-width">`;
 const copy = "<p>Real words about a real local business. </p>".repeat(20);
 
 // A script that is only right when it runs once: it adds one badge, and fades a section in to its CSS opacity.
-const custom = `<!DOCTYPE html><html><body><h1>Bud's Outboard</h1><div id="t"></div><section id="s">${copy}</section><script>
+const custom = `<!DOCTYPE html><html><head>${head}</head><body><h1>Bud's Outboard</h1><div id="t"></div><a href="tel:6095550000">Call</a><section id="s">${copy}</section><script>
 document.getElementById('t').insertAdjacentHTML('beforeend','<b class="badge">Today</b>');
 if(document.querySelectorAll('.badge').length>1) throw new Error('scripts ran twice');
 </script></body></html>`;
@@ -21,8 +22,8 @@ const BADGE = `<iframe id="nl-badge-frame" title="Powered by Netlify" srcdoc="<p
 
 const pages: Record<string, string> = {
   "/custom": `<!DOCTYPE html>${BADGE}<iframe data-custom-site="" srcdoc="${esc(custom)}" style="width:100%;height:600px"></iframe>`,
-  "/standard": `<!DOCTYPE html><h1>NJ Cleaning</h1>${copy}${BADGE}`,
-  "/empty": `<!DOCTYPE html><p>Hi</p>`,
+  "/none": `<!DOCTYPE html><h1>NJ Cleaning</h1>${copy}${BADGE}`,
+  "/empty": `<!DOCTYPE html><iframe data-custom-site="" srcdoc="&lt;!DOCTYPE html&gt;&lt;p&gt;Hi&lt;/p&gt;"></iframe>`,
 };
 
 test("quality check looks at the right page, once", { skip }, async (t) => {
@@ -41,13 +42,11 @@ test("quality check looks at the right page, once", { skip }, async (t) => {
         assert.deepEqual(c.checks, []);
         assert.equal(c.html, custom);
       }),
-      t.test("a standard design is judged on its own content", async () => {
-        const c = await see("/standard");
-        assert.deepEqual(c.checks, []);
-        assert.equal(c.html, null);
+      t.test("a page without a design made for them is never judged as one", async () => {
+        await assert.rejects(see("/none"), /no sample at that address/);
       }),
       t.test("a really empty page still fails", async () => {
-        assert.deepEqual((await see("/empty")).checks, ["page has almost no text", "page has no main heading"]);
+        assert.match((await see("/empty")).checks.join("; "), /no main heading.*almost no text/);
       }),
       t.test("a server error is retried, not counted against the design", async () => {
         await assert.rejects(see("/down"), /HTTP 500/);

@@ -1,4 +1,5 @@
 import { all, logEvent, one, run } from "./db";
+import { cleanEmail } from "./email-gate";
 import { randomToken, slugify } from "./ids";
 import type { Business, Review } from "./types";
 
@@ -57,7 +58,7 @@ export async function insertBusiness(b: NewBusiness): Promise<number> {
       b.state ?? null,
       b.zip ?? null,
       b.phone ?? null,
-      b.email ?? null,
+      cleanEmail(b.email),
       JSON.stringify(b.socials ?? []),
       b.listed_website ?? null,
       JSON.stringify(b.hours ?? []),

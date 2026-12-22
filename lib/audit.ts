@@ -157,21 +157,6 @@ export function emailOwner(email: string, b: { name: string; listed_website?: st
 }
 
 /**
- * Why this saved address must not be emailed, or null when it's fine. An address Anthony typed in himself is
- * always trusted (email_note "entered by you").
- */
-export function emailProblem(b: { name: string; email?: string | null; listed_website?: string | null; email_note?: string | null }): string | null {
-  if (!b.email) return null;
-  if (b.email_note === "entered by you") return null;
-  const clean = cleanEmail(b.email);
-  if (!clean) return `the saved address "${b.email}" isn't a working email address`;
-  if (clean !== b.email) return `the saved address "${b.email}" has extra characters (should be ${clean})`;
-  // Only judged when we know their own site; without one there's nothing to compare the domain with.
-  if (b.listed_website && emailOwner(clean, b) === "other") return `${clean.split("@")[1]} looks like another business's domain, not ${b.name}'s`;
-  return null;
-}
-
-/**
  * Picks the address most likely to reach the owner: their own domain first, then a personal mailbox, never the web designer's.
  * On a hacked site a mailbox could be the spammer's, so there it must have a word from the business's name in it.
  */

@@ -1,11 +1,11 @@
 import { all, logEvent, run } from "./db";
 import { channelFor, isSuppressed, setStatus } from "./businesses";
+import { checkEmail } from "./email-gate";
 import { composeEmail, unsubscribeUrl } from "./outreach";
 import { gmailConfigured, sendMail } from "./mail";
 import { lobMode, sendPostcard } from "./postcard";
 import { appUrl, getSettings, setupProblems, type Settings } from "./settings";
 import type { Business } from "./types";
-import { emailProblem } from "./audit";
 
 export type SendSummary = {
   emailed: number;
@@ -37,15 +37,14 @@ export async function sendApproved(ids?: number[]): Promise<SendSummary> {
     }
     const ch = channelFor(b, s.outreach_mode);
     // Nothing leaves unless the sample passed the quality check.
-    if (!b.is_sample && b.qa_status !== "passed") {
+    if (!b.is_sample && (b.qa_status !== "passed" || !b.custom_html || (b.qa_score ?? 0) < 8)) {
       out.skipped.push({ name: b.name, reason: b.qa_status === "failed" ? "held back: failed the quality check" : "quality check not done yet" });
       continue;
     }
-    // Never email an address that isn't the business's own or isn't a working address (Dec 22: a diner's sample
-    // was headed for a wine store). Anthony fixes it on the lead's page; an address he types in is trusted.
-    const bad = ch === "email" ? emailProblem(b) : null;
-    if (bad) {
-      out.skipped.push({ name: b.name, reason: `check the email address first: ${bad}` });
+    // ...and never to an address that isn't clearly theirs.
+    const issue = ch === "email" && !b.is_sample ? await checkEmail(b) : null;
+    if (issue) {
+      out.skipped.push({ name: b.name, reason: issue.reason });
       continue;
     }
     if (ch === "none") {

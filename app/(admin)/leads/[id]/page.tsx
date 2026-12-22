@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getBusiness, channelFor } from "@/lib/businesses";
 import { all, one } from "@/lib/db";
+import { checkEmail } from "@/lib/email-gate";
 import { fmtDate } from "@/lib/format";
 import { PROFILES } from "@/lib/profiles";
 import { getSettings } from "@/lib/settings";
@@ -11,6 +12,7 @@ import { STAGES, stageIndex, stageOf } from "@/lib/stages";
 import { parseJson, STATUSES, STATUS_LABEL, type EventRow, type Review } from "@/lib/types";
 import {
   approveLeads,
+  confirmEmail,
   logCall,
   markHandled,
   markStatus,
@@ -19,7 +21,6 @@ import {
   saveLead,
   sendOne,
   unreviewLeads,
-  useTemplateSite,
 } from "../../actions";
 import ActionButton from "@/components/ActionButton";
 import { EventIcon, Icon, ICONS } from "@/components/icons";
@@ -28,6 +29,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const b = await getBusiness(Number((await params).id));
   if (!b) notFound();
   const s = await getSettings();
+  const issue = await checkEmail(b);
   const events = await all<EventRow>("SELECT * FROM events WHERE business_id=? ORDER BY id DESC", [b.id]);
   const hasShots = !!(await one("SELECT 1 FROM shots WHERE business_id=? AND kind='desktop'", [b.id]));
   const reviews = parseJson<Review[]>(b.reviews, []);
@@ -66,7 +68,6 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           a: (
             <>
               <ActionButton className="btn" action={unreviewLeads.bind(null, [b.id])} label="Cancel" />
-              <ActionButton className="btn" action={useTemplateSite.bind(null, [b.id])} label="Use basic site instead" />
             </>
           ),
         };
@@ -194,11 +195,13 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         </div>
         <div>
           <div className="ba-label after">
-            {b.custom_html ? "The homepage we built" : b.status === "new" ? "Rough draft (real one built after approval)" : "Our sample"}
-            {b.status !== "queued" && <a href={previewUrl(b)} target="_blank" rel="noreferrer">open full page ↗</a>}
+            The sample we built{b.qa_score ? ` (scored ${b.qa_score}/10)` : ""}
+            {b.custom_html && <a href={previewUrl(b)} target="_blank" rel="noreferrer">open full page ↗</a>}
           </div>
           {b.status === "queued" ? (
             <div className="frame building"><div><b>Building…</b>Researching and designing</div></div>
+          ) : !b.custom_html ? (
+            <div className="frame none"><div><b>Not built yet</b>{b.qa_status === "failed" ? b.qa_notes?.slice(0, 160) : "Approve the lead and its own design gets made."}</div></div>
           ) : (
             <a className="frame" href={`/p/${b.slug}`} target="_blank" rel="noreferrer">
               <iframe src={`/p/${b.slug}`} title="Our homepage" tabIndex={-1} />
@@ -280,7 +283,11 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             <h3>Details</h3>
             <dl className="kv">
               <dt>Phone</dt><dd>{tel ? <a href={tel}>{b.phone}</a> : <span className="muted">none</span>}</dd>
-              <dt>Email</dt><dd>{b.email || <span className="muted">none found</span>}</dd>
+              <dt>Email</dt><dd>
+                {b.email || <span className="muted">none found</span>}
+                {b.email && issue && <div className="small err">Can&apos;t be used yet: {issue.reason}.</div>}
+                {issue?.canConfirm && <ActionButton className="btn small" action={confirmEmail.bind(null, b.id)} label="The address is right" />}
+              </dd>
               <dt>Address</dt><dd>{b.address || <span className="muted">none</span>}</dd>
               <dt>Reach by</dt><dd>{ch === "none" ? <span className="err">no email or phone</span> : ch}</dd>
               {socials.length > 0 && <><dt>Social</dt><dd>{socials.map((x) => <div key={x}><a href={x} target="_blank" rel="noreferrer">{x.replace(/^https?:\/\/(www\.)?/, "")}</a></div>)}</dd></>}
@@ -307,7 +314,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                 <label style={{ flex: 1 }}>Follow up on <input type="date" name="follow_up_at" defaultValue={b.follow_up_at ?? ""} /></label>
                 <label style={{ flex: 1 }}>Deal ($) <input type="number" name="deal_value" defaultValue={b.deal_value ?? ""} /></label>
               </div>
-              <label>Basic site style
+              <label>Postcard style
                 <select name="profile" defaultValue={b.profile ?? "default"}>
                   {PROFILES.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
                 </select>
@@ -321,6 +328,13 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               <button className="btn primary">Save</button>
             </form>
           </details>
+
+          {b.design_brief && (
+            <div className="card">
+              <h3>Design brief</h3>
+              <p className="small" style={{ margin: 0 }}>{b.design_brief}</p>
+            </div>
+          )}
 
           {b.build_notes && (
             <details className="card collapse">

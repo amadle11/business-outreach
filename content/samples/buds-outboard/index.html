@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bud’s Outboard Marine, Evinrude and Johnson service in Ocean City, NJ</title>
+<meta name="description" content="Evinrude, Johnson and E-TEC outboard repair, winterizing, storage and repowers at 97 W 9th St, Ocean City. Call (609) 398-1312.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--fog:#c9d6db;--deep:#0d2f3f;--red:#d2281c;--hull:#f8faf9;--s:1.08px}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--fog);color:var(--deep);font:400 18px/1.55 Saira,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.st{font-family:"Saira Stencil One",Impact,sans-serif;font-weight:400;line-height:.95;margin:0;text-wrap:balance}
+p{margin:0}ul,ol{list-style:none;margin:0;padding:0}img{display:block;width:100%;height:100%;object-fit:cover}a{color:inherit}button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #ffd54a;outline-offset:3px}
+.pad{padding-inline:max(20px,calc(50vw - 660px))}
+.call{display:inline-flex;align-items:center;min-height:58px;padding:0 26px;background:var(--red);color:#fff;font-weight:700;font-size:20px;text-decoration:none;border-radius:4px 18px 4px 18px;transition:background-color .15s,border-radius .2s}
+.call:hover{background:#b01d13;border-radius:18px 4px}.call:active{background:#8e150d}
+
+.boat{position:relative;overflow:hidden}
+.say{padding-top:clamp(40px,7vh,84px);position:relative;z-index:5;max-width:none}
+.say h1{font-size:clamp(60px,8.4vw,132px);max-width:12ch}
+.say p{font-size:21px;max-width:39ch;margin:22px 0 28px;font-weight:500}
+.scene{position:relative;height:calc(672*var(--s));margin-top:calc(-128*var(--s));--r:max(20px,calc(50vw - 690px))}
+.scene::before{content:"";position:absolute;inset:calc(345*var(--s)) 0 0;background:linear-gradient(#17627a,#0d3d52 45%,var(--deep))}
+.wave{position:absolute;left:-10%;width:120%;top:calc(332*var(--s));height:calc(26*var(--s));z-index:4;pointer-events:none}
+.hull{position:absolute;left:0;right:calc(var(--r) + 338*var(--s));top:calc(185*var(--s));height:calc(240*var(--s));background:linear-gradient(var(--hull) 0 66.6%,var(--red) 66.6%);border-top:calc(9*var(--s)) solid var(--deep);clip-path:polygon(0 0,100% 0,calc(100% - 30*var(--s)) 100%,0 100%)}
+.hull span{position:absolute;right:calc(74*var(--s));top:calc(38*var(--s));font-size:calc(74*var(--s));color:var(--deep);white-space:nowrap}
+.hull b{font-weight:400}
+.motor{position:absolute;right:var(--r);top:0;width:calc(400*var(--s));height:calc(640*var(--s));z-index:2}
+.motor #mot>path,.motor #prop>*{stroke:var(--deep);stroke-width:3.5;stroke-linejoin:round}
+.motor .hit{transition:opacity .2s}
+.scene::after{content:"";position:absolute;inset:calc(345*var(--s)) 0 0;background:#0d4a60;opacity:.2;z-index:3;pointer-events:none}
+.tap{position:absolute;z-index:6;font-weight:700;font-size:18px;line-height:1.2;right:calc(var(--r) + 312*var(--s));top:calc(-24*var(--s))}
+.pin{position:absolute;z-index:6;min-height:44px;padding:0 16px;border:2px solid var(--deep);background:var(--fog);border-radius:22px;font-weight:700;font-size:16px;line-height:1.1;cursor:pointer;right:calc(var(--r) + var(--x)*var(--s));top:calc(var(--y)*var(--s));transition:background-color .15s}
+.pin::after{content:"";position:absolute;top:50%;margin-top:-1px;height:2px;background:var(--deep);width:var(--ll,0);left:100%}.pin.l::after{left:auto;right:100%}
+.pin:hover{background:#fff}.pin:active{background:#e6eef0}.pin[aria-pressed=true]{background:#ffd54a;border-color:var(--deep)}
+.tell{position:absolute;z-index:6;color:#fff;left:max(20px,calc(50vw - 660px));top:calc(462*var(--s));width:min(560px,46vw)}
+.tell h2{font-size:clamp(32px,4vw,60px)}.tell p{font-size:20px;margin-top:12px}
+
+.names{background:#fff;display:grid;grid-template-columns:minmax(0,7fr) minmax(0,6fr)}
+.names .ph{position:relative}.names .ph img{position:absolute;inset:0;object-position:42% 50%}
+.names .tx{padding:clamp(48px,6vw,92px) clamp(24px,5vw,80px)}
+.names ul{margin-bottom:30px}
+.names li{font-size:clamp(44px,6vw,92px);line-height:1.02}
+.names li.sm{font-size:clamp(28px,2.9vw,44px);color:var(--red)}
+.names p{max-width:46ch}.names p+p{margin-top:14px}
+
+.year{position:relative;color:#fff;background:var(--deep);padding-block:clamp(60px,8vw,112px) clamp(48px,6vw,84px)}
+.year h2{font-size:clamp(40px,5.4vw,82px);max-width:14ch}
+.year{min-height:0}.tide{position:relative;margin-top:-40px}
+.tide svg{position:absolute;inset:0 0 auto;width:100%;height:260px;overflow:visible}
+.tide ol{align-items:start;display:grid;grid-template-columns:repeat(4,1fr);gap:30px}
+.tide h3{font-size:34px;margin-bottom:10px;color:#ffd54a}
+.tide li{position:relative;padding-top:calc(var(--y) + 26px)}.tide li::before{content:"";position:absolute;left:0;top:calc(var(--y) - 10px);width:20px;height:20px;border-radius:50%;background:#ffd54a}.tide li p{max-width:24ch}
+
+.past{padding-block:clamp(56px,7vw,100px)}
+.past h2{font-size:clamp(38px,5vw,76px);max-width:19ch}
+.past dl{margin:48px 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:30px;border-top:12px solid var(--deep)}
+.past dt{font-size:clamp(36px,4.1vw,60px);line-height:.9;color:var(--red);padding:22px 0 12px}
+.past dd{margin:0;font-size:18px}
+
+.dock{position:relative;color:#fff;isolation:isolate}
+.dock>img{position:absolute;inset:0;z-index:-2}.dock::before{content:"";position:absolute;inset:0;z-index:-1;background:#0b2836;opacity:.66}
+.dock .in{padding-block:clamp(70px,9vw,140px);display:grid;grid-template-columns:7fr 5fr;gap:40px;align-items:end}
+.dock h2{font-size:clamp(44px,6vw,92px);margin-bottom:28px}
+.dock table{border-collapse:collapse;font-size:20px;width:100%}.dock td{padding:7px 0}.dock td+td{text-align:right;font-weight:700}
+.dock .ad{margin-bottom:18px;font-size:20px}
+footer{display:flex;flex-wrap:wrap;gap:8px 40px;justify-content:space-between;background:var(--deep);color:#fff;font-size:15px;padding-block:20px}
+.bar{display:none}
+@media (max-width:1100px){:root{--s:.92px}.scene{--r:-20px}.names .tx{padding-inline:28px}}
+@media (max-width:760px){
+ :root{--s:.74px}
+ .say{padding-top:26px}.say h1{font-size:clamp(58px,17.6vw,76px)}.say p{font-size:18px;margin:14px 0 20px}
+ .scene{--r:-14px;height:auto;margin-top:2px;padding-top:calc(640*var(--s))}
+ .hull b{display:block;font-size:14px;line-height:1;margin-top:3px}.hull span{font-size:41px;line-height:.9;right:auto;left:14px;top:calc(34*var(--s))}
+ .pin{width:46px;min-height:46px;height:46px;padding:0;border-width:3px;right:calc(var(--r) + (400 - var(--X))*var(--s) - 23px);top:calc(var(--Y)*var(--s) - 23px)}.pin::after{display:none}
+ .pin span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.pin::before{content:"+";font-size:30px;font-weight:500;line-height:1}.pin[aria-pressed=true]{width:auto;padding:0 16px;margin-right:calc(-1*var(--pr,30px))}.pin[aria-pressed=true]::before{display:none}.pin[aria-pressed=true] span{position:static;width:auto;height:auto;clip-path:none}
+ .tell{position:relative;left:0;top:0;width:auto;padding:0 20px 40px;min-height:190px}
+ .tap{right:auto;left:20px;top:24px;width:130px;font-size:17px}
+ .names{grid-template-columns:minmax(0,1fr)}.names .ph{min-height:0;height:88vw}.names .tx{padding:44px 20px}
+ .tide{margin-top:30px}.tide svg{display:none}.tide ol{grid-template-columns:minmax(0,1fr);gap:0}
+ .tide li{display:grid;grid-template-columns:112px 1fr;gap:14px;padding:14px 0}.tide li::before{display:none}.tide h3{font-size:27px;margin:2px 0 0}
+ .past dl{display:block;margin-top:28px;padding-top:24px}
+ .past dl div{display:grid;grid-template-columns:104px 1fr;gap:14px;padding-bottom:22px}.past dt{font-size:34px;padding:0}
+ .dock .in{grid-template-columns:minmax(0,1fr)}
+ footer{flex-direction:column;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+ .bar{display:block;position:fixed;z-index:20;inset:auto 0 0;background:var(--deep);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}.bar .call{width:100%;justify-content:center;min-height:54px}
+}
+footer a[href^="tel"]{display:inline-block;font-weight:700;font-size:18px;min-width:130px}@media (max-width:760px){footer a[href^="tel"]{padding:10px 0;font-size:21px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<section class="boat" id="top">
+ <div class="say pad"><h1>Still the Evinrude shop.</h1><p>Bud’s has kept Evinrude and Johnson outboards running in Ocean City since 1977, down to the fuel-injected two-strokes.</p><a class="call" href="tel:+16093981312" target="_top">Call (609) 398-1312</a></div>
+ <div class="scene" id="scene">
+  <div class="hull"><span class="st">Bud’s<b> Outboard Marine</b></span></div>
+  <svg class="motor" viewBox="0 0 400 640" role="img" aria-label="Drawing of an outboard motor on a boat's transom, half above the water">
+   <g id="mot">
+   <path d="M150 218h118l-14 226H150z" fill="#e4eaeb"/><path d="M150 218h40l-6 226h-34z" fill="#c3cfd3"/>
+   <path d="M44 176h84v26H92v92h52v28H60v-58H44z" fill="#243b46"/><circle cx="110" cy="190" r="9" fill="#8aa0aa"/><path d="M92 226h56v18H92z" fill="#3b5662"/>
+   <path d="M2 122l92 34 16 24-14 6L-4 142z" fill="#243b46"/>
+   <path d="M118 176h178c12 0 18 8 16 20l-6 30c-2 9-8 14-18 14H138c-12 0-20-8-21-20z" fill="#243b46"/>
+   <path d="M116 182C106 120 112 60 134 28 146 10 166 4 196 4c52 0 92 18 110 52 14 27 16 70 6 126z" fill="#fbfdfd"/>
+   <path d="M116 182c-4-24-5-46-4-68l207-22c2 28 0 58-7 90z" fill="#1d4f8f"/>
+   <path d="M112 114l207-22-1-14-205 22z" fill="#d2281c"/>
+   <path d="M196 4c52 0 92 18 110 52l-22 2C262 30 236 20 196 4z" fill="#d5dfe2"/>
+   <text x="132" y="156" font-family="Saira Stencil One,Impact,sans-serif" font-size="41" fill="#fff" transform="rotate(-5 132 156)">SINCE 77</text>
+   <path d="M126 436h204c10 0 10 14 0 15l-60 7H132c-10 0-14-22-6-22z" fill="#cfd9dc"/>
+   <path d="M154 456h98l-4 34h-90z" fill="#e4eaeb"/>
+   <path d="M108 508c8-20 40-26 76-26h84c14 0 20 12 20 27s-6 27-20 27H180c-36 0-64-10-72-28z" fill="#f3f6f6"/>
+   <path d="M166 534h78c2 34-2 62-10 86-3 9-14 9-20 0-18-28-36-52-48-86z" fill="#dbe4e6"/>
+   </g>
+   <g stroke="#0d2f3f" stroke-width="5" stroke-linecap="round" fill="none"><path d="M150 46l-8 32M165 36l-9 38M180 30l-9 40"/><path d="M184 556h44M190 574h32"/><path d="M130 196h26M174 196h26M218 196h26" stroke="#5d7682"/></g>
+   <g id="prop"><rect x="286" y="492" width="44" height="34" rx="9" fill="#9a7a35"/><path d="M296 494c-8-30-2-56 20-62 16 14 16 40 6 62z" fill="#c9a24b"/><path d="M296 524c-8 30-2 56 20 62 16-14 16-40 6-62z" fill="#c9a24b"/><path d="M330 500c16 0 26 4 26 9s-10 9-26 9z" fill="#7c612a"/></g>
+  </svg>
+  <svg class="wave" viewBox="0 0 1200 26" preserveAspectRatio="none" aria-hidden="true"><path id="wv" d="M0 13q25-12 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0V20H0z" fill="#17627a"/></svg>
+  <p class="tap">Tap the part that’s acting up</p>
+  <button class="pin" type="button" data-p="inj" aria-pressed="false" style="--x:312;--y:22;--ll:34px;--X:215;--Y:62"><span>Fuel injection</span></button>
+  <button class="pin" type="button" data-p="ele" aria-pressed="false" style="--x:418;--y:120;--ll:30px;--pr:20px;--X:20;--Y:136"><span>Electronics</span></button>
+  <button class="pin l" type="button" data-p="win" aria-pressed="false" style="--x:16;--y:268;--ll:20px;--X:206;--Y:290"><span>Winterizing</span></button>
+  <button class="pin" type="button" data-p="bot" aria-pressed="false" style="--x:450;--y:372;--pr:52px;--X:-70;--Y:385"><span>Bottom paint</span></button>
+  <button class="pin l" type="button" data-p="low" aria-pressed="false" style="--x:-8;--y:572;--X:215;--Y:508"><span>Gearcase and prop</span></button>
+  <div class="tell" aria-live="polite"><h2 id="tt">Ficht, FFI, DI, E-TEC</h2><p id="tp">Fuel-injected two-strokes scare off plenty of shops. Bud’s services all four kinds, and Jason is a BRP certified technician.</p></div>
+ </div>
+</section>
+
+<section class="names"><div class="ph"><img src="/samples/buds-outboard/etec.jpg" alt="Two white Evinrude E-TEC outboards tilted up on a transom, dock lines hanging beside them"></div>
+ <div class="tx"><ul class="st"><li>Evinrude</li><li>Johnson</li><li>E-TEC</li><li>E-TEC G2</li><li class="sm">or time for a repower</li></ul><p>Yes, people still run them, and yes, somebody still knows how to fix them. Bring in the old Johnson from the garage or the G2 off the center console.</p><p>If the motor is past saving, Bud’s will hang a different one on your transom.</p></div></section>
+
+<section class="year pad"><h2>Your boat’s year, handled on 9th Street.</h2>
+ <div class="tide"><svg viewBox="0 0 1320 260" preserveAspectRatio="none" aria-hidden="true"><path d="M0 110H230C300 110 270 200 345 200H590C670 200 610 110 690 110H925C1005 110 950 22 1030 22H1320" fill="none" stroke="#5fa9c0" stroke-width="5" vector-effect="non-scaling-stroke" id="tl"/></svg>
+ <ol><li style="--y:110px"><h3>Fall</h3><p>Out of the water, winterized before the first hard freeze.</p></li><li style="--y:200px"><h3>Winter</h3><p>Storage. The slow months are a good time for a repower or new electronics.</p></li><li style="--y:110px"><h3>Spring</h3><p>Engine service, fresh bottom paint, then the launch.</p></li><li style="--y:22px"><h3>Summer</h3><p>Repairs, because it always quits in July.</p></li></ol></div></section>
+
+<section class="past pad"><h2>Bud ran the service desk before he owned the shop.</h2>
+ <dl><div><dt class="st">1960</dt><dd>Carl “Bud” Stiles is Service Manager at Boyer’s Marina.</dd></div><div><dt class="st">1977</dt><dd>He opens Bud’s Outboard.</dd></div><div><dt class="st">1980</dt><dd>The shop moves to 97 West 9th Street. It hasn’t moved since.</dd></div><div><dt class="st">2000</dt><dd>Outboard Marine Corporation, the company behind Evinrude and Johnson, goes bankrupt. Bud’s stays with the motors anyway.</dd></div><div><dt class="st">Today</dt><dd>5.0 stars from 21 Google reviews, and over 100 years of experience between the people in the shop.</dd></div></dl></section>
+
+<section class="dock" id="find"><img src="/samples/buds-outboard/marsh.jpg" alt="Back bay marsh and channels at sunset, seen from the air" loading="lazy"><div class="in pad"><div><h2>97 West 9th, on the bay side.</h2><p class="ad">Trailering it in? Call first and they’ll tell you when to come.</p><a class="call" href="tel:+16093981312" target="_top">Call (609) 398-1312</a></div>
+ <table><tbody><tr><td>Tuesday to Saturday</td><td>9 to 5</td></tr><tr><td>Sunday and Monday</td><td>Closed</td></tr></tbody></table></div></section>
+</main>
+<footer class="pad"><span>Bud’s Outboard Marine, since 1977</span><a href="tel:+16093981312" target="_top">(609) 398-1312</a><a href="https://www.google.com/maps/dir/?api=1&destination=97+W+9th+St,+Ocean+City,+NJ+08226" target="_top">Directions to Bud’s Outboard Marine, 97 W 9th St, Ocean City, NJ 08226</a></footer>
+<div class="bar" data-callbar><a class="call" href="tel:+16093981312" target="_top">Call the shop</a></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://unpkg.com/lenis@1/dist/lenis.min.js"></script>
+<script>
+(function(){var b=document.querySelector('[data-callbar]'),c=document.querySelector('.say .call');if(!window.IntersectionObserver)return;b.style.transition='transform .25s';new IntersectionObserver(function(e){b.style.transform=e[0].isIntersecting?'translateY(110%)':''}).observe(c)})();
+if(matchMedia('(max-width:760px)').matches)document.querySelector('.pin[data-p=inj]').setAttribute('aria-pressed','false');
+(function(){
+ var calm=matchMedia('(prefers-reduced-motion: reduce)').matches,g=calm?null:window.gsap;
+ var T={inj:['Ficht, FFI, DI, E-TEC','Fuel-injected two-strokes scare off plenty of shops. Bud’s services all four kinds, and Jason is a BRP certified technician.'],
+ ele:['Fishfinders and the rest','New electronics picked out? The shop installs them, wires and all.'],
+ win:['Ready for a hard freeze','Water left in a motor over the winter can crack it. Get it winterized in the fall, and store the boat here too if you like.'],
+ bot:['Scraped, painted, launched','Bay water grows things. Bottom paint goes on in the spring, before Bud’s puts you back in the water.'],
+ low:['The part that finds the sandbar','Bent prop, milky gear oil, a clunk going into reverse: bring it over and let the shop look.']};
+ var h=document.getElementById('tt'),p=document.getElementById('tp'),sc=document.getElementById('scene');
+ sc.addEventListener('click',function(e){var b=e.target.closest('[data-p]');if(!b)return;
+  sc.querySelectorAll('[data-p]').forEach(function(x){x.setAttribute('aria-pressed',x===b)});
+  h.textContent=T[b.dataset.p][0];p.textContent=T[b.dataset.p][1];
+  if(!g)return;g.fromTo([h,p],{opacity:0},{opacity:1,duration:.3});
+  if(b.dataset.p==='low')g.fromTo('#prop',{scaleY:1},{scaleY:-1,transformOrigin:'50% 50%',duration:.16,repeat:7,yoyo:true,ease:'sine.inOut'});
+  else g.fromTo('#mot',{x:0},{x:2.5,duration:.05,repeat:5,yoyo:true});
+ });
+ if(!g)return;
+ g.to('#wv',{x:-100,duration:5,repeat:-1,ease:'none'});
+ g.from('.motor',{rotation:32,transformOrigin:'18% 32%',duration:1.5,ease:'power3.inOut'});
+ g.to('.hull,.motor',{y:4,duration:2.6,repeat:-1,yoyo:true,ease:'sine.inOut',delay:1.6});
+ if(window.ScrollTrigger){g.registerPlugin(ScrollTrigger);var l=document.getElementById('tl'),n=l.getTotalLength();
+  g.fromTo(l,{strokeDasharray:n*2,strokeDashoffset:n*2},{strokeDashoffset:0,duration:2.4,ease:'power2.inOut',scrollTrigger:{trigger:'.tide',start:'top 82%'}})}
+ if(window.Lenis&&matchMedia('(pointer: fine)').matches){var L=new Lenis();if(window.ScrollTrigger)L.on('scroll',ScrollTrigger.update);g.ticker.add(function(t){L.raf(t*1000)});g.ticker.lagSmoothing(0)}
+})();
+</script>
+</body>
+</html>
