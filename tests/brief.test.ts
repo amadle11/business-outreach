@@ -37,3 +37,37 @@ test("the brief never says nothing today while samples are stuck", async () => {
   assert.match(m.text, /do=approve[\s\S]*do=skip/);
   assert.doesNotMatch(m.text, /STUCK/);
 });
+
+test("the brief matches the dashboard: ready samples without an email and new leads are never 'nothing today' (Muse, Dec 22)", async () => {
+  const { run, all } = await import("../lib/db");
+  const { insertBusiness } = await import("../lib/businesses");
+  const { summaryText } = await import("../lib/autopilot");
+  const { saveEmail, report } = await import("../lib/worker-jobs");
+  await run("DELETE FROM businesses");
+  for (const name of ["NJ Cleaning", "Bud's Outboard Marine", "NJ Auto Body"]) {
+    const id = await insertBusiness({ name, profile: "home", status: "approved" });
+    await run("UPDATE businesses SET qa_status='passed', listed_website='https://www.njcleaning.example' WHERE id=?", [id]);
+  }
+  for (let i = 0; i < 4; i++) await insertBusiness({ name: `New lead ${i}`, profile: "home", status: "new" });
+  const [nj] = await all<{ id: number }>("SELECT id FROM businesses WHERE name='NJ Cleaning'");
+  await saveEmail(nj.id, null, "their site has a contact form but no email address (checked 3 pages)");
+
+  let m = await summaryText([]);
+  assert.doesNotMatch(m.text, /Nothing today/);
+  assert.match(m.text, /3 ready samples have no email address/);
+  assert.match(m.text, /NJ Cleaning \(their site has a contact form but no email address/);
+  assert.match(m.text, /4 new leads are in Recommended \(0 with an email address\)/);
+  assert.match(m.text, /In the app now: 4 recommended, 0 building, 3 ready \(0 to approve, 0 approved, 0 in the quality check, 0 held back, 3 without an email\)/);
+  assert.match(m.subject, /3 ready without an email, 4 new leads/);
+
+  // Found later: the sample becomes an Approve/Skip item, and the report shows only the domain.
+  await saveEmail(nj.id, "Info@NJCleaning.example", "on their website, at their own domain");
+  await saveEmail(nj.id, "other@else.example", "on their website"); // never replaces an address
+  m = await summaryText([]);
+  assert.match(m.subject, /1 to approve/);
+  assert.match(m.text, /NJ Cleaning, .*\(to info@njcleaning\.example\)/);
+  const r = JSON.stringify(await report(["nj cleaning"]));
+  assert.doesNotMatch(r, /info@/);
+  assert.match(r, /"emailDomain":"njcleaning\.example","emailMatchesSite":true/);
+  assert.match(r, /"lookup":\[\{[^\]]*"name":"NJ Cleaning"/);
+});

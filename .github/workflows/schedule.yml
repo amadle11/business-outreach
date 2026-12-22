@@ -16,8 +16,12 @@ on:
       job:
         description: "Which job to run"
         type: choice
-        options: [weekly, daily, send, replies, recheck, worker, report, rebuild-held, resend-brief]
+        options: [weekly, daily, send, replies, recheck, worker, report, rebuild-held, resend-brief, trade-check]
         default: daily
+      names:
+        description: "report only: business names to look up, separated by |"
+        type: string
+        default: ""
 
 jobs:
   weekly:
@@ -116,13 +120,15 @@ jobs:
         env:
           APP_URL: ${{ secrets.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          NAMES: ${{ inputs.names }}
         run: |
-          curl -sS --fail-with-body --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/worker?report=1" | python3 -m json.tool
+          q=$(python3 -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ.get("NAMES","")))')
+          curl -sS --fail-with-body --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/worker?report=1&names=$q" | python3 -m json.tool
 
   worker:
     # Also runs right after the Monday search so new recommendations get screenshots.
     needs: [weekly]
-    if: always() && (github.event.schedule == '29 11-23,0-3 * * *' || github.event.schedule == '17 10-20 * * 1-5' || inputs.job == 'worker' || inputs.job == 'recheck' || inputs.job == 'rebuild-held')
+    if: always() && (github.event.schedule == '29 11-23,0-3 * * *' || github.event.schedule == '17 10-20 * * 1-5' || inputs.job == 'worker' || inputs.job == 'recheck' || inputs.job == 'rebuild-held' || inputs.job == 'trade-check')
     runs-on: ubuntu-latest
     timeout-minutes: 180
     concurrency: { group: worker, cancel-in-progress: false }
@@ -135,7 +141,7 @@ jobs:
         run: |
           out=$(curl -sS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/pending")
           echo "$out"
-          echo "$out" | grep -q '"work":0' && [ "${{ inputs.job }}" != "rebuild-held" ] && echo "go=no" >> "$GITHUB_OUTPUT" || echo "go=yes" >> "$GITHUB_OUTPUT"
+          echo "$out" | grep -q '"work":0' && [ "${{ inputs.job }}" != "rebuild-held" ] && [ "${{ inputs.job }}" != "trade-check" ] && echo "go=no" >> "$GITHUB_OUTPUT" || echo "go=yes" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         if: steps.check.outputs.go == 'yes'
       - uses: actions/setup-node@v4
@@ -152,6 +158,7 @@ jobs:
           UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
           CHROME_PATH: /usr/bin/google-chrome
           REBUILD_HELD: ${{ inputs.job == 'rebuild-held' && '1' || '' }}
+          TRADE_AUDIT: ${{ inputs.job == 'trade-check' && '1' || '' }}
           OUT_DIR: /tmp/samples
         run: npx tsx scripts/worker.ts
       - uses: actions/upload-artifact@v4

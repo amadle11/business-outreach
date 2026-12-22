@@ -36,7 +36,8 @@ const MATCH: [RegExp, string][] = [
   [/boat|marine|marina/, "marine"],
   [/auto|car|tire|mechanic|body shop|collision|motorcycle/, "auto"],
   [/electric/, "electrical"],
-  [/plumb|heating|hvac|air cond|water heater|drain/, "plumbing"],
+  [/plumb|water heater|drain/, "plumbing"],
+  [/heating|hvac|air cond|furnace|cooling|heat pump/, "hvac"],
   [/landscap|lawn|garden|tree|nursery/, "landscaping"],
   [/clean|maid|janitor|laundr/, "cleaning"],
   [/pet|dog|groom|vet|kennel/, "pet"],
@@ -47,7 +48,8 @@ const MATCH: [RegExp, string][] = [
 const NAME_MATCH: [RegExp, string][] = [
   [/\bclean(ing|ers?)\b|\bmaids?\b|\bjanitorial\b/, "cleaning"],
   [/\belectric(al|ians?)?\b/, "electrical"],
-  [/\bplumb(ing|ers?)\b|\bheating\b|\bhvac\b/, "plumbing"],
+  [/\bplumb(ing|ers?)\b/, "plumbing"],
+  [/\bheating\b|\bhvac\b|\bair conditioning\b|\bcooling\b/, "hvac"],
   [/\blandscap(ing|ers?|es?)\b|\blawn\b/, "landscaping"],
   [/\b(marine|boats?|outboard)\b/, "marine"],
 ];
