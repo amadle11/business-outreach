@@ -5,6 +5,7 @@ import { gmailConfigured, sendMail } from "./mail";
 import { lobMode, sendPostcard } from "./postcard";
 import { appUrl, getSettings, setupProblems, type Settings } from "./settings";
 import type { Business } from "./types";
+import { emailProblem } from "./audit";
 
 export type SendSummary = {
   emailed: number;
@@ -38,6 +39,13 @@ export async function sendApproved(ids?: number[]): Promise<SendSummary> {
     // Nothing leaves unless the sample passed the quality check.
     if (!b.is_sample && b.qa_status !== "passed") {
       out.skipped.push({ name: b.name, reason: b.qa_status === "failed" ? "held back: failed the quality check" : "quality check not done yet" });
+      continue;
+    }
+    // Never email an address that isn't the business's own or isn't a working address (Dec 22: a diner's sample
+    // was headed for a wine store). Anthony fixes it on the lead's page; an address he types in is trusted.
+    const bad = ch === "email" ? emailProblem(b) : null;
+    if (bad) {
+      out.skipped.push({ name: b.name, reason: `check the email address first: ${bad}` });
       continue;
     }
     if (ch === "none") {

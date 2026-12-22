@@ -121,6 +121,8 @@ export async function saveLead(formData: FormData) {
     const v = String(formData.get(f) ?? "").trim();
     sets.push(`${f}=?`);
     args.push(f === "deal_value" ? (v ? Number(v) : null) : v || null);
+    // An address typed in here is Anthony's own call, so the send step trusts it.
+    if (f === "email") sets.push(`email_note=${v ? "'entered by you'" : "NULL"}`);
   }
   if (sets.length) {
     await run(`UPDATE businesses SET ${sets.join(",")}, updated_at=datetime('now') WHERE id=?`, [...args, id]);

@@ -1,4 +1,4 @@
-import { emailOwner } from "./audit";
+import { emailProblem as addressProblem } from "./audit";
 import { all, logEvent, one } from "./db";
 import { setStatus } from "./businesses";
 import { notifySelf, sendApproved, type SendSummary } from "./send";
@@ -107,10 +107,13 @@ export async function summaryText(picked: string[]) {
   const s = await getSettings();
   const live = s.live_sending === "1";
   const app = appUrl();
-  const toApprove = await all<Business>(
+  const passedWithEmail = await all<Business>(
     `SELECT * FROM businesses WHERE status='approved' AND qa_status='passed' AND ok_to_send=0
        AND email IS NOT NULL AND is_sample=0 ORDER BY custom_built_at, id LIMIT 15`,
   );
+  // A wrong or broken address gets no Approve button: it's listed to fix first (Muse, Dec 22).
+  const badAddress = passedWithEmail.filter((b) => addressProblem(b));
+  const toApprove = passedWithEmail.filter((b) => !addressProblem(b));
   const waitingToSend = (await one<{ n: number }>(
     "SELECT count(*) AS n FROM businesses WHERE status='approved' AND ok_to_send=1 AND is_sample=0",
   ))?.n ?? 0;
@@ -166,12 +169,6 @@ export async function summaryText(picked: string[]) {
   ))?.n ?? 0;
   const newWithEmail = pool;
 
-  // An address at another business's domain (an ad or partner link on their site) is flagged before you approve.
-  const suspect = (b: Business) =>
-    b.email && emailOwner(b.email, b) === "other"
-      ? `Check this address before approving: ${b.email.split("@")[1]} doesn't look like ${b.name}'s own. Fix it on the lead's page if it's wrong.`
-      : null;
-
   // What to do today: plain instructions, first thing in the email.
   const todo: string[] = [];
   if (toApprove.length)
@@ -181,6 +178,10 @@ export async function summaryText(picked: string[]) {
   if (replies.length)
     todo.push(
       `Answer ${replies.length === 1 ? "the reply" : `the ${replies.length} replies`} below in Gmail, like a normal email. The app notices when you've answered.`,
+    );
+  if (badAddress.length)
+    todo.push(
+      `Fix ${badAddress.length === 1 ? "1 email address" : `${badAddress.length} email addresses`} before ${badAddress.length === 1 ? "that sample" : "those samples"} can be approved: ${badAddress.map((b) => `${b.name} (${addressProblem(b)})`).join("; ")}. Type the right address on the lead's page in the app and it shows up here to approve.`,
     );
   if (noEmail.length)
     todo.push(
@@ -214,7 +215,7 @@ export async function summaryText(picked: string[]) {
     `${p.replied} replied`,
     `${p.won} won`,
   ];
-  const inApp = `In the app now: ${dash.recommended} recommended, ${dash.building} building, ${dash.ready} ready${dash.ready ? ` (${toApprove.length} to approve, ${waitingToSend} approved, ${checking} in the quality check, ${held.length} held back, ${noEmail.length} without an email)` : ""}, ${dash.calls} calls today, ${dash.followUps} follow-ups due.`;
+  const inApp = `In the app now: ${dash.recommended} recommended, ${dash.building} building, ${dash.ready} ready${dash.ready ? ` (${toApprove.length} to approve, ${waitingToSend} approved, ${checking} in the quality check, ${held.length} held back, ${noEmail.length} without an email${badAddress.length ? `, ${badAddress.length} with an address to fix` : ""})` : ""}, ${dash.calls} calls today, ${dash.followUps} follow-ups due.`;
   const pipeline = [
     inApp,
     picked.length ? `Building today: ${picked.join(", ")}.` : building ? `${building} samples being built and checked.` : "",
@@ -227,7 +228,7 @@ export async function summaryText(picked: string[]) {
   if (toApprove.length) {
     T.push("", `SAMPLES TO APPROVE (${toApprove.length})`);
     for (const b of toApprove)
-      T.push(`- ${b.name}, ${b.city ?? ""} (to ${b.email})`, ...(suspect(b) ? [`  ${suspect(b)}`] : []), `  See it: ${previewUrl(b)}`, `  Approve: ${decisionLink(app, b.id, "approve")}`, `  Skip: ${decisionLink(app, b.id, "skip")}`);
+      T.push(`- ${b.name}, ${b.city ?? ""} (to ${b.email})`, `  See it: ${previewUrl(b)}`, `  Approve: ${decisionLink(app, b.id, "approve")}`, `  Skip: ${decisionLink(app, b.id, "skip")}`);
   }
   if (replies.length) {
     T.push("", `REPLIES (${replies.length})`);
@@ -251,7 +252,6 @@ export async function summaryText(picked: string[]) {
 <div style="font-size:14px;color:#555;margin:0 0 10px">${h(b.category ?? "Business")} in ${h(b.city ?? "")}</div>
 ${issues.length ? `<div style="font-size:13px;color:#555;margin:0 0 10px">Their site now: ${h(issues.join(". "))}.</div>` : ""}
 <div style="font-size:13px;color:#555;margin:0 0 14px">Goes to ${h(b.email!)}. <a href="${previewUrl(b)}" style="color:#1a56db">Open the sample</a></div>
-${suspect(b) ? `<div style="font-size:13px;color:#9a3412;background:#fff7ed;border-radius:8px;padding:8px 10px;margin:0 0 14px">${h(suspect(b)!)}</div>` : ""}
 ${btn(decisionLink(app, b.id, "approve"), "Approve", true)}&nbsp;&nbsp;${btn(decisionLink(app, b.id, "skip"), "Skip", false)}
 </td></tr></table>`;
     })
@@ -272,6 +272,7 @@ ${stuck ? sec(`Stuck (${stuck}, won't be sent)`, [...held, ...late].map((b) => `
     toApprove.length && `${toApprove.length} to approve`,
     replies.length && `${replies.length} ${replies.length === 1 ? "reply" : "replies"}`,
     stuck && `${stuck} stuck`,
+    badAddress.length && `${badAddress.length} ${badAddress.length === 1 ? "address" : "addresses"} to fix`,
     noEmail.length && `${noEmail.length} ready without an email`,
     dash.recommended && `${dash.recommended} new ${dash.recommended === 1 ? "lead" : "leads"}`,
   ].filter(Boolean);

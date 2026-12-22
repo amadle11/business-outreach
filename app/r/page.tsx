@@ -1,3 +1,4 @@
+import { emailProblem } from "@/lib/audit";
 import { checkDecision } from "@/lib/sign";
 import { logEvent, one, run } from "@/lib/db";
 import { setStatus } from "@/lib/businesses";
@@ -24,6 +25,9 @@ export default async function Decide({ searchParams }: { searchParams: Promise<R
       if (b.qa_status !== "passed") {
         title = `${b.name} can't be sent`;
         body = "It didn't pass the quality check, so it stays held back.";
+      } else if (emailProblem(b)) {
+        title = `Check ${b.name}'s email address first`;
+        body = `Nothing was sent: ${emailProblem(b)}. Fix it on the lead's page in the app, then approve it there.`;
       } else if (!b.email) {
         title = `${b.name} has no email address`;
         body = "Add one on its page in the app first.";

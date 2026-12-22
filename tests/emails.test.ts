@@ -50,3 +50,14 @@ test("an address at another business's domain is not theirs (a diner's site link
   assert.match(r.why, /another business's address .*centennialwineandspirits\.com/);
   assert.equal(bestEmail(["orders@centennialwineandspirits.com", "surfsidewest@gmail.com"], "https://surfsidewest.com", "Surfside West Diner").email, "surfsidewest@gmail.com");
 });
+
+test("the send step refuses a broken or someone else's address, and trusts one Anthony typed (Muse, Dec 22)", async () => {
+  const { emailProblem } = await import("../lib/audit");
+  const diner = { name: "Surfside West Diner", listed_website: "https://surfsidewest.com" };
+  assert.match(emailProblem({ ...diner, email: "sommeliers@centennialwineandspirits.com" })!, /another business's domain/);
+  assert.equal(emailProblem({ ...diner, email: "sommeliers@centennialwineandspirits.com", email_note: "entered by you" }), null);
+  assert.match(emailProblem({ name: "NJ Cleaning LLC", listed_website: "mynjcleaningservices.com", email: "mailto.info@mynjcleaningservices.com" })!, /extra characters/);
+  assert.equal(emailProblem({ name: "NJ Cleaning LLC", listed_website: "mynjcleaningservices.com", email: "info@mynjcleaningservices.com" }), null);
+  assert.equal(emailProblem({ name: "Elite Complete Auto Care", listed_website: "eliteautobodyinc.com", email: "eliteauto@aol.com" }), null);
+  assert.equal(emailProblem({ name: "Wire Wiz Electrician Services", listed_website: "wirewizelectricianservices.com", email: "office@awirewiz.com" }), null);
+});

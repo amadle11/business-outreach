@@ -1,4 +1,4 @@
-import { emailOwner } from "./audit";
+import { cleanEmail, emailOwner, emailProblem } from "./audit";
 import { ensurePhotos } from "./places";
 import { all, logEvent, one, run } from "./db";
 import type { Business } from "./types";
@@ -46,7 +46,7 @@ export async function readySamples() {
 
 /** The email finder's result. A found address never replaces one that's already there. */
 export async function saveEmail(id: number, email: string | null, note: string) {
-  const clean = email && /^[^@\s]+@[^@\s]+\.[a-z]{2,10}$/i.test(email) ? email.toLowerCase() : null;
+  const clean = cleanEmail(email);
   const res = await run(
     `UPDATE businesses SET email=COALESCE(email, ?), email_note=?, email_checked_at=datetime('now'), updated_at=datetime('now')
        WHERE id=?`,
@@ -124,7 +124,7 @@ export async function report(names: string[] = []) {
   const emailInfo = (b: Business) => {
     const d = b.email ? b.email.split("@")[1] : null;
     const h = host(b.listed_website);
-    return { emailDomain: d, emailOwner: b.email ? emailOwner(b.email, b) : null, emailMatchesSite: !!(d && h && (h === d || h.endsWith("." + d) || d.endsWith("." + h))), website: h, emailNote: b.email_note, emailCheckedAt: b.email_checked_at };
+    return { emailDomain: d, emailOwner: b.email ? emailOwner(b.email, b) : null, emailProblem: emailProblem(b)?.replace(/"[^"]*@[^"]*"/g, '"(address)"').replace(/\(should be [^)]*\)/, "") ?? null, emailMatchesSite: !!(d && h && (h === d || h.endsWith("." + d) || d.endsWith("." + h))), website: h, emailNote: b.email_note, emailCheckedAt: b.email_checked_at };
   };
   const counts = Object.fromEntries(
     (await all<{ status: string; n: number }>("SELECT status, count(*) AS n FROM businesses GROUP BY status")).map((r) => [r.status, Number(r.n)]),
