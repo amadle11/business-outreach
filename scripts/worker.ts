@@ -8,19 +8,20 @@
  *    and the lead moves to "Ready to send".
  *
  * 3. Quality check: every built sample is opened on a computer and a phone, checked for broken layout and
- *    images, and reviewed by Claude against the reference sample (Walt's). A custom design that fails falls
- *    back to the standard design; if that fails too, the sample is held back and never sent.
+ *    images, and reviewed by Claude against the reference sample (Walt's). A custom design that fails gets up to two
+ *    fixes from the checker's notes, then falls back to the standard design; if that fails too, it's held back.
  *
  * Env: APP_URL, CRON_SECRET, ANTHROPIC_API_KEY, CHROME_PATH (path to Chrome). It reaches the database only through the app.
  * Optional UNSPLASH_ACCESS_KEY: adds on-theme stock photos for atmosphere; without it only the business's own photos are used.
- * Optional: ONLY_ID (one lead), BUILD_LIMIT (default 6), SKIP_SHOTS=1, SKIP_BUILDS=1, OUT_DIR (also writes the HTML there).
+ * Optional: REBUILD_HELD=1 (try held-back samples again), ONLY_ID (one lead), BUILD_LIMIT (default 6), SKIP_SHOTS=1, SKIP_BUILDS=1, OUT_DIR (also writes the HTML there).
  */
 import fs from "node:fs";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import puppeteer, { type Browser, type Page } from "puppeteer-core";
 import { parseJson, type Business, type Review } from "../lib/types";
-import { kindOf, stockPhotos as curatedStock } from "../lib/stock";
+import { hasStock, kindOf, stockPhotos as curatedStock } from "../lib/stock";
+import { capture, type Capture } from "../lib/capture";
 
 const APP_URL = (process.env.APP_URL || "https://anthony-builds.netlify.app").replace(/\/$/, "");
 const CHROME = process.env.CHROME_PATH || "/usr/bin/google-chrome";
@@ -131,15 +132,18 @@ type Stock = { url: string; alt: string; by: string; profile: string; download: 
 /** Fetches a few on-theme Unsplash photos. Returns [] without a key or on any error. */
 async function stockPhotos(b: Business): Promise<Stock[]> {
   const key = process.env.UNSPLASH_ACCESS_KEY;
-  if (!key)
-    // No API key: fall back to the hand-picked Unsplash set for this kind of business.
-    return curatedStock(kindOf(b.category, b.profile)).map((u) => ({
+  if (!key) {
+    // No API key: fall back to the hand-picked Unsplash set for this kind of business, if there is one that really fits.
+    const trade = kindOf(b.category, b.profile, b.name);
+    if (!hasStock(trade)) return [];
+    return curatedStock(trade).map((u) => ({
       url: u(1600),
       alt: `${(b.category || "local business").toLowerCase()} stock photo`,
       by: "Unsplash",
       profile: "https://unsplash.com/?utm_source=anthony_builds&utm_medium=referral",
       download: "",
     }));
+  }
   const kind = (b.category || b.primary_type || "local business").replace(/_/g, " ");
   const out: Stock[] = [];
   for (const q of [kind, `${kind} interior`]) {
@@ -292,6 +296,7 @@ Accuracy rules:
 - Never invent prices, menu items, services, years in business, awards, staff names, certifications, or statistics. Leave a section out rather than fill it with guesses. Generic, true-for-any-business copy ("Fresh, made to order" for a pizzeria) is fine in small doses; specific claims must be sourced.
 - Reviews: quote only real reviews provided below, word for word (you may trim with an ellipsis), with the reviewer's first name and last initial.
 - Phone, address and hours must match the Google listing exactly.
+- Photos must show this trade. Stock photos of a different trade (plumbing pictures on an electrician's or a cleaner's site) are noticed at once. If nothing supplied fits, leave stock out and let type, color and their own photos carry the page.
 
 Before you build:
 1. Use your web searches to look at what the best websites in this business's niche do well (the leading brands in the trade, not local competitors), and what this business is actually known for.
@@ -500,75 +505,6 @@ async function buildOne(browser: Browser, client: Anthropic, b: Business) {
 
 const REFERENCE_SLUG = process.env.REFERENCE_SLUG || "walts-original-primo-pizza-ar9xi";
 
-type Capture = { view: string; full: string; checks: string[] };
-
-/** Opens a sample like a visitor would, lets the animations finish, and captures it. */
-async function capture(browser: Browser, url: string, phone: boolean): Promise<Capture> {
-  const newPage = async () => {
-    const pg = await browser.newPage();
-    await pg.setUserAgent({ userAgent: phone ? UA_PHONE : UA });
-    await pg.setViewport(
-      phone
-        ? { width: 390, height: 844, deviceScaleFactor: 1, isMobile: true, hasTouch: true }
-        : { width: 1366, height: 850, deviceScaleFactor: 1 },
-    );
-    return pg;
-  };
-  const page = await newPage();
-  let inner: Page | null = null;
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(String((e as Error).message ?? e).slice(0, 120)));
-  try {
-    await page.goto(url, { waitUntil: "networkidle2", timeout: 40000 }).catch(() => null);
-    await new Promise((r) => setTimeout(r, 3000));
-    const view = Buffer.from(await page.screenshot({ type: "jpeg", quality: 70 })).toString("base64");
-    // A custom design sits in a full-screen frame: open its HTML on its own page to check and capture all of it.
-    const custom = page.frames().find((f) => f.url() === "about:srcdoc");
-    let target = page;
-    if (custom) {
-      const html = await custom.content();
-      inner = await newPage();
-      inner.on("pageerror", (e) => errors.push(String((e as Error).message ?? e).slice(0, 120)));
-      await inner.setContent(html, { waitUntil: "load", timeout: 40000 }).catch(() => null);
-      await new Promise((r) => setTimeout(r, 3000));
-      target = inner;
-    }
-    // Scroll through so scroll-triggered reveals finish.
-    await target.evaluate(async () => {
-      for (let y = 0; y < document.documentElement.scrollHeight; y += 400) {
-        window.scrollTo(0, y);
-        await new Promise((r) => setTimeout(r, 120));
-      }
-      window.scrollTo(0, 0);
-    }).catch(() => {});
-    await new Promise((r) => setTimeout(r, 1500));
-    const checks = await target.evaluate((isPhone: boolean) => {
-      const out: string[] = [];
-      const de = document.documentElement;
-      if (isPhone && de.scrollWidth > window.innerWidth + 2) out.push(`page is wider than the phone screen (${de.scrollWidth}px)`);
-      const broken = [...document.images].filter((i) => i.complete && i.naturalWidth === 0 && i.getBoundingClientRect().width > 40);
-      if (broken.length) out.push(`${broken.length} image(s) failed to load`);
-      if ((document.body?.innerText || "").trim().length < 400) out.push("page has almost no text");
-      if (!document.querySelector("h1")) out.push("page has no main heading");
-      return out;
-    }, phone).catch(() => ["couldn't inspect the page"]);
-    if (errors.length) checks.push(`script errors: ${errors.slice(0, 2).join("; ")}`);
-    const h = await target.evaluate(() => document.documentElement.scrollHeight);
-    const full = Buffer.from(
-      await target.screenshot({
-        type: "jpeg",
-        quality: 55,
-        clip: { x: 0, y: 0, width: phone ? 390 : 1366, height: Math.min(h, phone ? 7000 : 5500) },
-        captureBeyondViewport: true,
-      }),
-    ).toString("base64");
-    return { view, full, checks };
-  } finally {
-    await page.close();
-    if (inner) await inner.close();
-  }
-}
-
 const QA_PROMPT = `You are the final quality check before a sample homepage is emailed to a real local business as a sales pitch.
 The first two images are the REFERENCE sample (the quality bar the owner approved): desktop, then phone.
 The next two images are the CANDIDATE sample for a different business: full desktop page, then full phone page.
@@ -610,6 +546,42 @@ async function reviewWithClaude(client: Anthropic, ref: { d: Capture; m: Capture
   return { pass: !!r.pass && Number(r.score) >= 8, score: Number(r.score) || 0, problems: r.problems ?? [], summary: r.summary ?? "" };
 }
 
+const MAX_FIXES = 2;
+
+/** Sends a design that failed the check back to the designer with the exact problems and what the checker saw. */
+async function fixWithClaude(client: Anthropic, b: Business, html: string, notes: string, d: Capture, m: Capture) {
+  const img = (data: string): Anthropic.ImageBlockParam => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } });
+  const stream = client.messages.stream({
+    model: MODEL,
+    max_tokens: 64000,
+    thinking: { type: "adaptive" },
+    output_config: { effort: "high" },
+    system: SYSTEM,
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Your sample, desktop (home page, full length):" }, img(d.full),
+          { type: "text", text: "Your sample, phone (home page, full length):" }, img(m.full),
+          {
+            type: "text",
+            text: `This sample for ${b.name} (${b.category ?? "local business"}, ${b.city ?? ""} NJ) did not pass the final quality check:\n\n${notes}\n\nFix every problem at its cause and look for others like it on all four pages. Keep the design direction, the four pages and everything that already works. Add no new facts, prices, claims or image addresses: use only what is already in the page. Answer in the required output format with the complete corrected HTML document.\n\nThe current HTML:\n\n${html}`,
+          },
+        ],
+      },
+    ],
+  });
+  const msg = await stream.finalMessage();
+  if (msg.stop_reason === "refusal" || msg.stop_reason === "max_tokens") throw new Error(`fix stopped early (${msg.stop_reason})`);
+  const text = msg.content.filter((c): c is Anthropic.TextBlock => c.type === "text").map((c) => c.text).join("");
+  const fixed = text.match(/<homepage>\s*([\s\S]*?)\s*<\/homepage>/)?.[1]?.trim() ?? "";
+  // Stock photos already in the page were checked when it was built; nothing new may appear.
+  const had = [...html.matchAll(/https:\/\/images\.unsplash\.com\/[^"'\s)?]+/g)].map((x) => ({ url: x[0] }) as Stock);
+  const problem = checkHtml(fixed, b, had);
+  if (problem) throw new Error(problem);
+  return fixed;
+}
+
 async function qualityCheck(browser: Browser, rows: Business[]) {
   if (!rows.length) return;
   if (!process.env.ANTHROPIC_API_KEY) {
@@ -623,23 +595,39 @@ async function qualityCheck(browser: Browser, rows: Business[]) {
   for (const b of rows) {
     try {
       const url = `${APP_URL}/p/${b.slug}?src=qa`;
-      const d = await capture(browser, url, false);
-      const m = await capture(browser, url, true);
-      // Previews for your daily email.
-      await saveShot(b.id, "sample_desktop", d.view);
-      await saveShot(b.id, "sample_mobile", m.view);
-      const hard = [...d.checks.map((c) => `computer: ${c}`), ...m.checks.map((c) => `phone: ${c}`)];
-      let pass = false;
-      let notes = "";
-      if (hard.length) {
-        notes = hard.join("; ");
-      } else {
-        const r = await reviewWithClaude(client, ref, d, m);
-        pass = r.pass;
-        notes = `Score ${r.score}/10. ${r.summary}${r.problems.length ? ` Problems: ${r.problems.join("; ")}` : ""}`;
+      for (let fixes = 0; ; fixes++) {
+        const [d, m] = [await capture(browser, url, false), await capture(browser, url, true)];
+        // Previews for your daily email.
+        await saveShot(b.id, "sample_desktop", d.view);
+        await saveShot(b.id, "sample_mobile", m.view);
+        const hard = [...d.checks.map((c) => `computer: ${c}`), ...m.checks.map((c) => `phone: ${c}`)];
+        let pass = false;
+        let notes = hard.join("; ");
+        if (!hard.length) {
+          const r = await reviewWithClaude(client, ref, d, m);
+          pass = r.pass;
+          notes = `Score ${r.score}/10. ${r.summary}${r.problems.length ? ` Problems: ${r.problems.join("; ")}` : ""}`;
+        }
+        log(`  ${pass ? "✓ PASSED" : "✕"} ${b.name}: ${notes}`);
+        if (process.env.OUT_DIR) {
+          fs.mkdirSync(process.env.OUT_DIR, { recursive: true });
+          for (const [k, c] of [["desktop", d], ["phone", m]] as const)
+            fs.writeFileSync(path.join(process.env.OUT_DIR, `${b.slug}.check${fixes + 1}.${k}.jpg`), Buffer.from(c.full, "base64"));
+        }
+        if (!pass && d.html && fixes < MAX_FIXES) {
+          const fixed = await fixWithClaude(client, b, d.html, notes, d, m).catch((e) => {
+            log(`  (couldn't fix it: ${(e as Error).message})`);
+            return null;
+          });
+          if (fixed) {
+            await api("POST", "", { type: "revised", id: b.id, html: fixed, notes });
+            log(`  ↻ ${b.name}: fixed what the check found, checking again`);
+            continue;
+          }
+        }
+        await api("POST", "", { type: "qa", id: b.id, pass, notes });
+        break;
       }
-      await api("POST", "", { type: "qa", id: b.id, pass, notes });
-      log(`  ${pass ? "✓" : "✕"} ${b.name}: ${notes.slice(0, 160)}`);
     } catch (e) {
       log(`  ? ${b.name}: quality check didn't finish (${(e as Error).message}); will retry next run`);
     }
@@ -655,6 +643,7 @@ async function main() {
     args: ["--no-sandbox", "--disable-dev-shm-usage"],
   });
   if (!CRON_SECRET) throw new Error("CRON_SECRET isn't set");
+  if (process.env.REBUILD_HELD) log(`Held-back samples queued again: ${JSON.stringify(await api("POST", "", { type: "requeue_held" }))}`);
   const jobs = await api<Jobs>("GET", `?limit=${BUILD_LIMIT}${ONLY_ID ? `&only=${ONLY_ID}` : ""}`);
   try {
     if (!process.env.SKIP_SHOTS) await takeScreenshots(browser, jobs.shots);
