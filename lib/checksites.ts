@@ -1,5 +1,6 @@
 import { all, logEvent, one, run } from "./db";
 import { auditSite, domainExists } from "./audit";
+import { emailTakenBy } from "./businesses";
 import { getSettings } from "./settings";
 import type { Business } from "./types";
 
@@ -57,24 +58,26 @@ export async function checkPendingSites(limit = 4): Promise<{ checked: number; o
     }
   }
   const siteRows = rows.filter((r) => r.lead_type !== "no_site");
-  const audits = await Promise.all(siteRows.map((b) => auditSite(b.listed_website!).catch(() => null)));
+  const audits = await Promise.all(siteRows.map((b) => auditSite(b.listed_website!, b.name).catch(() => null)));
   let outdated = 0;
   for (const [i, b] of siteRows.entries()) {
     const a = audits[i];
     const score = a ? a.score : 0;
     // Must have a clear, major problem (not just small stuff adding up) and clear the score bar.
+    // The same address on two businesses belongs to neither for sure: leave it for a person to confirm.
+    const email = a?.emails[0] && !(await emailTakenBy(a.emails[0], b.id)) ? a.emails[0] : null;
     const keep = !!a && !a.skipped && a.major && score >= min;
     await run(
       `UPDATE businesses SET status=?, site_score=?, site_issues=?, site_checked_at=datetime('now'),
          email=coalesce(email, ?), updated_at=datetime('now') WHERE id=?`,
-      [keep ? "new" : "modern_site", score, JSON.stringify(a?.issues ?? []), a?.emails[0] ?? null, b.id],
+      [keep ? "new" : "modern_site", score, JSON.stringify(a?.issues ?? []), email, b.id],
     );
     if (keep) {
       outdated++;
       await logEvent(
         b.id,
         "found",
-        `Outdated website (score ${score}/100) found via "${b.search_query}"${a!.emails.length ? `. Email found: ${a!.emails[0]}` : ""}`,
+        `Outdated website (score ${score}/100) found via "${b.search_query}"${email ? `. Email found: ${email}` : ""}`,
         a,
       );
     }

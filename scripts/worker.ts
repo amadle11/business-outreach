@@ -23,7 +23,7 @@ import puppeteer, { type Browser, type Page } from "puppeteer-core";
 import { parseJson, type Business, type Review } from "../lib/types";
 import { hasStock, kindOf, stockPhotos as curatedStock } from "../lib/stock";
 import { capture, type Capture } from "../lib/capture";
-import { bestEmail, contactLinks, extractEmails } from "../lib/audit";
+import { bestEmail, contactLinks, extractEmails, looksHacked, onSharedSite } from "../lib/audit";
 import { textOf, wrongTrade } from "../lib/trade";
 
 const APP_URL = (process.env.APP_URL || "https://anthony-builds.netlify.app").replace(/\/$/, "");
@@ -135,6 +135,8 @@ async function findEmails(browser: Browser, rows: Business[]) {
     let form = false;
     let pages = 0;
     let note = "";
+    let hacked = false;
+    const theirs = () => bestEmail(found, site, b.name, hacked).email;
     try {
       const home = await open(browser, site);
       const html = await home.content();
@@ -146,7 +148,9 @@ async function findEmails(browser: Browser, rows: Business[]) {
       found = extractEmails(html);
       form = /<form[\s\S]{0,4000}?(<textarea|type=["']email)/i.test(html);
       const fb = /facebook\.com\/(?!sharer|plugins|tr\b|dialog)[\w.-]+/i.test(html);
-      if (!found.length && !note) {
+      hacked = looksHacked(html.replace(/<[^>]+>/g, " "));
+      // Never on Facebook and the like: "/contact" there is somebody else's page.
+      if (!theirs() && !note && !onSharedSite(url) && !onSharedSite(site)) {
         const h = siteHost(url);
         const tries = [...contactLinks(html, url), ...["/contact", "/contact-us", "/about", "/about-us"].map((p) => new URL(p, url).toString())]
           .filter((u) => {
@@ -157,13 +161,13 @@ async function findEmails(browser: Browser, rows: Business[]) {
             }
           });
         for (const u of [...new Set(tries)].slice(0, 6)) {
-          if (found.length) break;
+          if (theirs()) break;
           try {
             const p = await open(browser, u);
             const ph = await p.content();
             await p.close();
             pages++;
-            found = extractEmails(ph);
+            found = [...new Set([...found, ...extractEmails(ph)])];
             form ||= /<form[\s\S]{0,4000}?(<textarea|type=["']email)/i.test(ph);
           } catch {
             /* a contact link that doesn't load: try the next */
@@ -177,7 +181,7 @@ async function findEmails(browser: Browser, rows: Business[]) {
     } catch (e) {
       note = `their website didn't load (${(e as Error).message.slice(0, 80)})`;
     }
-    const pick = bestEmail(found, site, b.name);
+    const pick = bestEmail(found, site, b.name, hacked);
     if (pick.email) note = pick.why;
     else if (pick.why) note = pick.why;
     await api("POST", "", { type: "email", id: b.id, email: pick.email, note });

@@ -100,6 +100,15 @@ export async function setStatus(id: number, status: string, detail?: string) {
   await logEvent(id, "status", detail ?? `${prev.status} → ${status}`);
 }
 
+/** Name of another lead that already has this address, if any. */
+export async function emailTakenBy(email: string, id: number): Promise<string | null> {
+  const r = await one<{ name: string }>(
+    "SELECT name FROM businesses WHERE lower(email)=? AND id!=? AND is_sample=0 ORDER BY id LIMIT 1",
+    [email.toLowerCase(), id],
+  );
+  return r?.name ?? null;
+}
+
 export async function isSuppressed(b: Pick<Business, "email" | "place_id">) {
   const vals = [b.email?.toLowerCase(), b.place_id].filter(Boolean) as string[];
   if (!vals.length) return false;
