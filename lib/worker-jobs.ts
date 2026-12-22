@@ -1,4 +1,5 @@
 import { emailOwner } from "./audit";
+import { emailTakenBy } from "./businesses";
 import { ensurePhotos } from "./places";
 import { all, logEvent, one, run } from "./db";
 import type { Business } from "./types";
@@ -46,7 +47,12 @@ export async function readySamples() {
 
 /** The email finder's result. A found address never replaces one that's already there. */
 export async function saveEmail(id: number, email: string | null, note: string) {
-  const clean = email && /^[^@\s]+@[^@\s]+\.[a-z]{2,10}$/i.test(email) ? email.toLowerCase() : null;
+  let clean = email && /^[^@\s]+@[^@\s]+\.[a-z]{2,10}$/i.test(email) ? email.toLowerCase() : null;
+  const other = clean ? await emailTakenBy(clean, id) : null;
+  if (other) {
+    clean = null;
+    note = `the only address found is already on another lead (${other}), so it may not be theirs`;
+  }
   const res = await run(
     `UPDATE businesses SET email=COALESCE(email, ?), email_note=?, email_checked_at=datetime('now'), updated_at=datetime('now')
        WHERE id=?`,

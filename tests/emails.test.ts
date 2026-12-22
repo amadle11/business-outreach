@@ -50,3 +50,50 @@ test("an address at another business's domain is not theirs (a diner's site link
   assert.match(r.why, /another business's address .*centennialwineandspirits\.com/);
   assert.equal(bestEmail(["orders@centennialwineandspirits.com", "surfsidewest@gmail.com"], "https://surfsidewest.com", "Surfside West Diner").email, "surfsidewest@gmail.com");
 });
+
+test("a mistyped mailto link never becomes part of the address (Dec 22)", () => {
+  // The footer link has a dot where the colon belongs, so "mailto.info@" was saved.
+  const footer = '<a href="http://mailto.info@bobscleaning.test">info@bobscleaning.test</a>';
+  assert.deepEqual(extractEmails(footer), ["info@bobscleaning.test"]);
+  assert.deepEqual(extractEmails('<a href="http://mailto.info@bobscleaning.test">Email us</a>'), ["info@bobscleaning.test"]);
+  assert.deepEqual(extractEmails('<a href="http://mailto:info@bobscleaning.test">Email us</a>'), ["info@bobscleaning.test"]);
+});
+
+test("on a hacked site a mailbox must match the business's name", async () => {
+  const { bestEmail, looksHacked } = await import("../lib/audit");
+  assert.equal(looksHacked("Slot Gacor and judi online"), true);
+  assert.equal(looksHacked("Two minutes from the casino. Online ordering."), false);
+  const site = "https://shorelinediner.test";
+  assert.equal(bestEmail(["winbig77@gmail.com"], site, "Shoreline Diner", true).email, null);
+  assert.equal(bestEmail(["shorelinediner@gmail.com"], site, "Shoreline Diner", true).email, "shorelinediner@gmail.com");
+  assert.equal(bestEmail(["info@shorelinediner.test"], site, "Shoreline Diner", true).email, "info@shorelinediner.test");
+  assert.equal(bestEmail(["owner77@gmail.com"], site, "Shoreline Diner").email, "owner77@gmail.com");
+});
+
+test("never looks for contact pages on Facebook, where /contact-us is somebody else (Dec 22)", async () => {
+  const { onSharedSite } = await import("../lib/audit");
+  for (const u of ["https://www.facebook.com/somediner/", "https://m.facebook.com/x", "instagram.com/shop", "https://linktr.ee/shop"]) assert.equal(onSharedSite(u), true, u);
+  for (const u of ["https://surfsidewest.com", "https://notfacebook.com", "https://xbox.com", "https://maxx.com"]) assert.equal(onSharedSite(u), false, u);
+});
+
+test("the lead search judges every address on the site and keeps looking past someone else's", async () => {
+  const { auditSite } = await import("../lib/audit");
+  const real = globalThis.fetch;
+  const pages: Record<string, string> = {
+    "/": '<p>Wine by <a href="mailto:orders@bigwinestore.test">Big Wine</a></p><a href="/contact">Contact</a>',
+    "/contact": '<a href="mailto:hello@shorelinediner.test">Write to us</a>',
+  };
+  globalThis.fetch = (async (u: string | URL) => {
+    const url = new URL(String(u));
+    const res = new Response(pages[url.pathname] ?? "", { status: pages[url.pathname] ? 200 : 404, headers: { "content-type": "text/html" } });
+    Object.defineProperty(res, "url", { value: url.toString() });
+    return res;
+  }) as typeof fetch;
+  try {
+    assert.deepEqual((await auditSite("https://shorelinediner.test", "Shoreline Diner")).emails, ["hello@shorelinediner.test"]);
+    pages["/contact"] = "<p>Call us</p>";
+    assert.deepEqual((await auditSite("https://shorelinediner.test", "Shoreline Diner")).emails, []);
+  } finally {
+    globalThis.fetch = real;
+  }
+});

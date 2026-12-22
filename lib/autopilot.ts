@@ -1,6 +1,6 @@
 import { emailOwner } from "./audit";
 import { all, logEvent, one } from "./db";
-import { setStatus } from "./businesses";
+import { emailTakenBy, setStatus } from "./businesses";
 import { notifySelf, sendApproved, type SendSummary } from "./send";
 import { appUrl, getSettings, setSetting, setupProblems } from "./settings";
 import { previewUrl, escapeHtml } from "./template";
@@ -167,8 +167,16 @@ export async function summaryText(picked: string[]) {
   const newWithEmail = pool;
 
   // An address at another business's domain (an ad or partner link on their site) is flagged before you approve.
+  // So is one that another lead has too.
+  const shared = new Map<number, string>();
+  for (const b of toApprove) {
+    const other = await emailTakenBy(b.email!, b.id);
+    if (other) shared.set(b.id, other);
+  }
   const suspect = (b: Business) =>
-    b.email && emailOwner(b.email, b) === "other"
+    shared.has(b.id)
+      ? `Check this address before approving: ${shared.get(b.id)} has the same one, so it may not be ${b.name}'s. Fix it on the lead's page if it's wrong.`
+      : b.email && emailOwner(b.email, b) === "other"
       ? `Check this address before approving: ${b.email.split("@")[1]} doesn't look like ${b.name}'s own. Fix it on the lead's page if it's wrong.`
       : null;
 
