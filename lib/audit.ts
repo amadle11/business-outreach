@@ -123,8 +123,29 @@ const emailHost = (u: string) => new URL(/^https?:/i.test(u) ? u : `http://${u}`
 /** Addresses that belong to whoever built or hosts the site, not the business. */
 const NOT_THEIRS = /(web|design|media|digital|seo|marketing|studio|hosting|agency|creative|wix|godaddy|squarespace|wordpress|weebly|yelp|facebook|google)/i;
 
+const MAILBOX = /^(gmail|googlemail|yahoo|ymail|aol|outlook|hotmail|live|msn|icloud|me|mac|comcast|verizon|att|sbcglobal|optonline|optimum|earthlink|protonmail|proton|zoho|cox|charter|spectrum|rcn|netzero|juno)\./i;
+
+/**
+ * Whose address is it? "own" (their website's domain), "mailbox" (Gmail, AOL, Verizon...), "named" (a domain with a
+ * word from their name in it, like awirewiz.com for Wire Wiz), or "other": another business's domain, picked up from
+ * an ad, a partner or a footer link (Dec 22: a diner's sample was headed for a wine store's address).
+ */
+export function emailOwner(email: string, b: { name: string; listed_website?: string | null }): "own" | "mailbox" | "named" | "other" {
+  const dom = (email.split("@")[1] || "").toLowerCase();
+  if (b.listed_website) {
+    try {
+      const host = emailHost(b.listed_website);
+      if (host === dom || host.endsWith("." + dom) || dom.endsWith("." + host)) return "own";
+    } catch {}
+  }
+  if (MAILBOX.test(dom)) return "mailbox";
+  const flat = dom.replace(/[^a-z]/g, "");
+  const words = b.name.toLowerCase().replace(/[^a-z ]/g, " ").split(/\s+/).filter((w) => w.length >= 4 && !/^(services?|llc|inc|company|shop|repair|contracting|contractors?)$/.test(w));
+  return words.some((w) => flat.includes(w)) ? "named" : "other";
+}
+
 /** Picks the address most likely to reach the owner: their own domain first, then a personal mailbox, never the web designer's. */
-export function bestEmail(found: string[], site: string): { email: string | null; why: string } {
+export function bestEmail(found: string[], site: string, name?: string): { email: string | null; why: string } {
   const host = emailHost(site);
   const dom = (e: string) => e.split("@")[1];
   const own = found.filter((e) => host === dom(e) || host.endsWith("." + dom(e)) || dom(e).endsWith("." + host));
@@ -135,7 +156,9 @@ export function bestEmail(found: string[], site: string): { email: string | null
   };
   if (own.length) return { email: [...own].sort((a, b) => rank(a) - rank(b))[0], why: "on their website, at their own domain" };
   const others = found.filter((e) => !NOT_THEIRS.test(dom(e)));
-  if (others.length) return { email: others[0], why: "on their website" };
+  const theirs = others.filter((e) => emailOwner(e, { name: name ?? "", listed_website: site }) !== "other" || !name);
+  if (theirs.length) return { email: theirs[0], why: "on their website" };
+  if (others.length) return { email: null, why: `only another business's address is on their site (${[...new Set(others.map(dom))].join(", ")})` };
   if (found.length) return { email: null, why: `only the web designer's or a platform's address is on the site (${[...new Set(found.map(dom))].join(", ")})` };
   return { email: null, why: "" };
 }
