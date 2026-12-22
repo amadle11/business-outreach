@@ -40,7 +40,7 @@ p{margin:0}ul,ol{list-style:none;margin:0;padding:0}img{display:block;width:100%
 /* the paper placemat */
 .mat{padding:clamp(56px,7vw,104px) 0}
 .sheet{background:var(--paper);padding:clamp(28px,4.6vw,70px);position:relative;border-radius:10px;outline:4px dashed var(--teal);outline-offset:-20px}
-.sheet .t{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,360px);gap:20px 50px;align-items:center;margin-bottom:42px}
+.sheet .t{display:grid;grid-template-columns:auto 360px;justify-content:start;gap:20px clamp(20px,5vw,80px);align-items:center;margin-bottom:42px}
 .sheet h2{font-size:clamp(46px,6.4vw,96px);color:var(--teal)}
 .sheet .t>div:first-child p{max-width:44ch;font-weight:500;margin-top:20px}
 .cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,3.6vw,56px)}
@@ -48,11 +48,11 @@ p{margin:0}ul,ol{list-style:none;margin:0;padding:0}img{display:block;width:100%
 .dish{position:relative;display:block;width:100%;min-height:50px;padding:9px 0;border:0;background:none;text-align:left;cursor:pointer;font-size:20px;line-height:1.3;font-weight:500}
 .dish:hover{color:#007480}.dish:active{opacity:.7}
 .dish span{position:relative;display:inline-block}
-.dish svg{position:absolute;left:-15px;top:-9px;width:calc(100% + 32px);height:calc(100% + 18px);overflow:visible;pointer-events:none;clip-path:inset(-10px 110% -10px -10px);transition:clip-path .45s ease-out}
+.dish svg{position:absolute;left:-24px;top:-11px;width:calc(100% + 48px);height:calc(100% + 22px);overflow:visible;pointer-events:none;clip-path:inset(-10px 110% -10px -10px);transition:clip-path .45s ease-out}
 .dish path{fill:none;stroke:#e23d14;stroke-width:6;opacity:.9;filter:url(#wax);stroke-linecap:round;vector-effect:non-scaling-stroke}
 .dish[aria-pressed=true] svg{clip-path:inset(-10px -10px -10px -10px)}
-.cols .pic{flex:1 0 230px;height:230px;margin:18px 0 0;overflow:hidden;border-radius:90px 14px 90px 14px}
-.cols>div{display:flex;flex-direction:column}.juice{background:var(--oj);border-radius:50% 46% 52% 48%/54% 50% 50% 46%;padding:46px 34px 42px;text-align:center}
+.cols .pic{flex:none;height:240px;margin:auto 0 0;overflow:hidden;border-radius:90px 14px 90px 14px}
+.cols ul{padding-bottom:22px}.cols>div{display:flex;flex-direction:column}.juice{transform:rotate(-5deg);background:var(--oj);border-radius:50% 46% 52% 48%/54% 50% 50% 46%;padding:46px 34px 42px;text-align:center}
 .juice h3{margin-bottom:6px;font-size:40px}
 
 .line{background:var(--mint)}
@@ -73,12 +73,12 @@ footer{background:var(--ink);color:#fff;font-size:16px}footer .w{display:flex;ju
 @media (max-width:1020px){.cols{grid-template-columns:1fr 1fr}.cols>:last-child{grid-column:1/-1}.lo{grid-template-columns:minmax(0,1fr)}.lo .ph{height:440px}}
 @media (max-width:760px){
  .hi .w{display:flex;flex-direction:column;align-items:stretch;gap:0;width:auto;padding:0}
- .plate{height:68vw;width:auto;aspect-ratio:auto;justify-self:auto}.plate .m{border-radius:0 0 50% 50%/0 0 16% 16%;outline:0}.plate img{object-position:50% 38%}.plate .star{width:104px;right:14px;bottom:-26px}
+ .plate{height:78vw;width:auto;aspect-ratio:auto;justify-self:auto}.plate .m{border-radius:0 0 50% 50%/0 0 16% 16%;outline:0}.plate img{object-position:50% 50%}.plate .star{width:104px;right:14px;bottom:-26px}
  .hi .c{padding:24px 20px 26px}.nm{font-size:22px;margin-bottom:12px}.hi h1{font-size:clamp(54px,16vw,68px)}.hi .l{font-size:18px;margin:14px 0 20px}.act .btn{width:100%}
  .days .w{width:auto}.days ol{grid-template-columns:repeat(3,1fr)}.days li:not(.on){display:none}.days li.on{padding:16px 0 18px 14px;font-size:15px;line-height:1.3}.days .sk{font-size:30px}
  .days::after{content:"Closed Monday to Thursday";display:block;text-align:center;padding:12px;font-weight:500}
  .mat{padding:32px 0}.mat .w{width:calc(100% - 20px)}.sheet{padding:44px 32px 40px;outline-offset:-13px;outline-width:3px}.sheet .t{margin-bottom:26px}
- .cols{grid-template-columns:minmax(0,1fr);gap:30px}.sheet .t{grid-template-columns:minmax(0,1fr)}.dish{font-size:19px}.dish svg{left:-11px;width:calc(100% + 22px)}
+ .cols{grid-template-columns:minmax(0,1fr);gap:30px}.sheet .t{grid-template-columns:minmax(0,1fr)}.juice{transform:none}.dish{font-size:19px}.dish svg{left:-17px;width:calc(100% + 38px)}
  .line .w,.say .w{grid-template-columns:minmax(0,1fr)}.sign{width:270px;margin-left:0}
  .lo .ph{height:78vw}.lo .cap{font-size:21px;padding:11px 20px}.lo .tx{padding:36px 20px 52px}
  footer .w{flex-direction:column;padding-bottom:calc(84px + env(safe-area-inset-bottom))}

@@ -121,9 +121,12 @@ export async function judge(
 ): Promise<Verdict> {
   const h = await hardCheck(browser, html, b, others, origin);
   if (h.hard.length) return { ...h, pass: false, score: null, notes: h.hard.join("; ") };
-  const r = await review(client, model, b, brief, ref, h.desktop, h.phone);
+  // One reading can swing a point either way on the same page, so three are taken and the middle one stands.
+  const reads = await Promise.all([1, 2, 3].map(() => review(client, model, b, brief, ref, h.desktop, h.phone)));
+  const rank = (x: (typeof reads)[number]) => x.score - x.fails.length / 10;
+  const r = [...reads].sort((x, y) => rank(x) - rank(y))[1];
   const pass = r.score >= PASS_SCORE && !r.fails.length;
   const list = [...r.fails.map((f) => `Fail: ${f}`), ...r.problems];
-  const notes = `Score ${r.score}/10 against ${new URL(ref.url).host.replace(/^www\./, "")}. ${r.summary}${list.length ? ` Problems: ${list.join("; ")}` : ""} (${h.closest})`;
+  const notes = `Score ${r.score}/10 (readings ${reads.map((x) => x.score).join(", ")}) against ${new URL(ref.url).host.replace(/^www\./, "")}. ${r.summary}${list.length ? ` Problems: ${list.join("; ")}` : ""} (${h.closest})`;
   return { ...h, pass, score: r.score, notes };
 }

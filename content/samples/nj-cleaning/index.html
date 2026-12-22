@@ -21,16 +21,17 @@ p{margin:0}ul,ol{list-style:none;margin:0;padding:0}img{display:block;width:100%
 
 /* the top of the page is the top of a room */
 .top{position:relative;background:var(--sky)}
-.shot{height:clamp(420px,33vw,500px);width:calc(50vw + 116px);overflow:hidden;border-radius:0 0 72px 0}
+.shot{height:clamp(420px,33vw,500px);width:calc(50vw + 116px);overflow:hidden;}
 .shot img{object-position:50% 34%}
 .mark{position:absolute;top:22px;left:max(20px,calc(50vw - 620px));display:flex;align-items:center;gap:12px;background:#fff;border-radius:44px;padding:7px 24px 7px 8px;font:800 21px/1 Gabarito,sans-serif;text-decoration:none}
 .mark img{width:62px;height:59px;object-fit:contain}
+.rate{position:absolute;top:36px;left:calc(50vw + 150px);font-size:19px;line-height:1.4}.rate b{display:block;font:800 60px/1 Gabarito,sans-serif;letter-spacing:-.03em;margin-bottom:8px}
 .ask{background:var(--sky)}
 .ask .c{display:grid;grid-template-columns:minmax(0,1fr) 470px;gap:clamp(30px,6vw,96px);align-items:start}
 .ask .big{padding:clamp(36px,4.6vw,66px) 0 clamp(48px,6vw,84px)}
 .ask h1{font-size:clamp(52px,6.7vw,102px)}
 .ask .big p{font-size:21px;margin-top:22px;max-width:36ch}
-form{background:#fff;border-radius:22px;padding:24px 26px;margin-top:calc(40px - clamp(420px,33vw,500px));position:relative;margin-bottom:56px;box-shadow:0 18px 0 -8px var(--blue)}
+form{background:#fff;border-radius:22px;padding:24px 26px;margin-top:-400px;align-self:end;position:relative;margin-bottom:72px;box-shadow:12px 12px 0 var(--blue)}
 form h2{font-size:28px}
 .f{padding-top:14px}
 .f>span,.f>label,.pair>div>span{display:block;font-weight:700;margin-bottom:8px}
@@ -72,7 +73,7 @@ form small{display:block;font-size:15px;line-height:1.4;margin-top:12px}
 .words .c{display:grid;gap:clamp(34px,4vw,60px)}
 blockquote{margin:0}cite{display:block;font-style:normal;font-weight:700;font-size:18px;margin-top:16px}
 .words .lead blockquote p{font:600 clamp(30px,4.6vw,68px)/1.08 Gabarito,sans-serif;letter-spacing:-.02em}
-.words .more{display:grid;grid-template-columns:5fr 3fr 4fr;gap:34px clamp(30px,4vw,60px);border-top:4px solid var(--blue);padding-top:30px}
+.words .more{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px clamp(30px,4vw,60px);border-top:4px solid var(--blue);padding-top:30px}
 .words .more p{font-size:20px}
 .words h2{font-size:22px;letter-spacing:0;margin-bottom:24px}
 
@@ -89,14 +90,14 @@ blockquote{margin:0}cite{display:block;font-style:normal;font-weight:700;font-si
 .where h2{font-size:clamp(38px,4.4vw,64px)}
 .where dl{margin:26px 0 32px;display:grid;gap:16px}.where dt{font-weight:700;color:var(--sky)}.where dd{margin:0}
 .where .tel{display:block;font:800 clamp(38px,4.3vw,62px)/1 Gabarito,sans-serif;letter-spacing:-.02em;text-decoration:none;margin:0 0 14px;white-space:nowrap}.where .tel:hover{color:var(--sky)}.where .tel:active{opacity:.7}
-footer .c{padding:24px 0;display:flex;flex-wrap:wrap;gap:8px 32px;justify-content:space-between;font-size:16px}
+footer{background:var(--navy);color:#fff;border-top:4px solid var(--blue)}footer .c{padding:34px 0;align-items:center;display:flex;flex-wrap:wrap;gap:8px 32px;justify-content:space-between;font-size:16px}
 .dock{display:none}
-@media (max-width:960px){.shot{width:100%;border-radius:0}.ask .c{grid-template-columns:minmax(0,1fr);gap:0}.words .more{grid-template-columns:minmax(0,1fr)}.ask .big{padding-bottom:26px}form{margin-top:0}.where{grid-template-columns:minmax(0,1fr)}.where .ph{min-height:0;height:88vw}.where .tx{padding:44px 20px 52px}.also .c>div:nth-of-type(n){grid-column:1/-1}}
+@media (max-width:960px){.rate{display:none}.shot{width:100%}.ask .c{grid-template-columns:minmax(0,1fr);gap:0}.words .more{grid-template-columns:minmax(0,1fr)}.ask .big{padding-bottom:26px}form{margin-top:0;align-self:auto}.where{grid-template-columns:minmax(0,1fr)}.where .ph{min-height:0;height:88vw}.where .tx{padding:44px 20px 52px}.also .c>div:nth-of-type(n){grid-column:1/-1}}
 @media (max-width:760px){
  .shot{height:74vw;min-height:0}.shot img{object-position:42% 50%}
  .mark{top:12px;left:12px;font-size:18px;padding:5px 18px 5px 6px}.mark img{width:46px;height:44px}
  .ask h1{font-size:clamp(46px,13.6vw,58px)}.ask .big{padding-top:24px}.ask .big p{font-size:19px;margin-top:14px}
- form{padding:22px 18px;margin-inline:-6px;margin-bottom:40px}
+ form{padding:22px 18px;box-shadow:0 8px 0 var(--blue);margin-bottom:40px}
  .down .head{padding-bottom:22px}.sw{width:100%}.sw button{flex:1;padding:0}
  .lvl{grid-template-columns:minmax(0,1fr);gap:0;padding-bottom:36px}
  .lvl .ht{border:0;font-size:19px;color:#0672a8;padding:14px 0 6px}.lvl .ht::after{left:0;right:auto;width:100%}
@@ -114,13 +115,14 @@ footer a[href^="tel"]{display:inline-block;font-weight:700;font-size:18px;min-wi
 <section class="top" id="top">
  <div class="shot"><img src="/samples/nj-cleaning/long-pole.jpg" alt="An NJ Cleaning team member on a landing, reaching a long duster across to a high ceiling fan"></div>
  <a class="mark" href="#top"><img src="/samples/nj-cleaning/logo.png" alt="">NJ Cleaning</a>
+ <p class="rate"><b>4.9 stars</b>from 38 Google reviews.<br>Licensed, bonded and insured.</p>
  <div class="ask"><div class="c">
   <div class="big"><h1>Yes, we get the fan up there.</h1><p>Natalia’s crew cleans shore houses and offices around Egg Harbor Township, starting at the ceiling and finishing at the baseboards.</p></div>
   <form id="q" action="#" novalidate>
    <h2>Get a free estimate</h2>
    <div class="f pair"><div><span id="lb">Bedrooms</span><div class="step" role="group" aria-labelledby="lb"><button type="button" data-n="bed" data-d="-1" aria-label="One bedroom fewer">−</button><output id="bed">3</output><button type="button" data-n="bed" data-d="1" aria-label="One bedroom more">+</button></div></div>
    <div><span id="lt">Bathrooms</span><div class="step" role="group" aria-labelledby="lt"><button type="button" data-n="bath" data-d="-1" aria-label="One bathroom fewer">−</button><output id="bath">2</output><button type="button" data-n="bath" data-d="1" aria-label="One bathroom more">+</button></div></div></div>
-   <div class="f"><span id="lk">What kind of clean?</span><div class="kinds" role="group" aria-labelledby="lk"><button type="button" aria-pressed="true" data-k="a regular clean">Regular</button><button type="button" aria-pressed="false" data-k="a deep clean">Deep</button><button type="button" aria-pressed="false" data-k="a move-out clean">Moving in or out</button><button type="button" aria-pressed="false" data-k="an office clean">Office</button></div></div>
+   <div class="f"><span id="lk">What kind of clean?</span><div class="kinds" role="group" aria-labelledby="lk"><button type="button" aria-pressed="false" data-k="a regular clean">Regular</button><button type="button" aria-pressed="true" data-k="a deep clean">Deep</button><button type="button" aria-pressed="false" data-k="a move-out clean">Moving in or out</button><button type="button" aria-pressed="false" data-k="an office clean">Office</button></div></div>
    <div class="f"><label for="town">Which town?</label><select id="town"><option>Egg Harbor Township</option><option>Absecon</option><option>Atlantic City</option><option>Avalon</option><option>Cape May Court House</option><option>Galloway</option><option>Linwood</option><option>Longport</option><option>Margate</option><option>Marmora</option><option>Mays Landing</option><option>Northfield</option><option>Ocean View</option><option>Sea Isle City</option><option>Smithville</option><option>Somers Point</option><option>Stone Harbor</option><option>Strathmere</option><option>Ventnor</option></select></div>
    <button class="go" type="submit">Text it to NJ Cleaning</button>
    <small>Opens a text on your phone with these details filled in. Nothing is sent until you press send.</small>
@@ -154,7 +156,7 @@ footer a[href^="tel"]{display:inline-block;font-weight:700;font-size:18px;min-wi
  <dl><div><dt>North</dt><dd>Galloway, Smithville, Absecon, Egg Harbor City</dd></div><div><dt>East</dt><dd>Northfield, Linwood, Somers Point, Ventnor, Margate, Longport, Atlantic City</dd></div><div><dt>West</dt><dd>Mays Landing, Hamilton</dd></div><div><dt>South</dt><dd>Upper Township, Marmora, Strathmere, Ocean View, Sea Isle City, Avalon, Stone Harbor, Cape May Court House</dd></div></dl>
  <a class="tel" href="tel:+16095419234" target="_top">(609) 541-9234</a><p>Monday to Saturday, 8:30 to 6. Licensed, bonded and insured.</p></div></section>
 </main>
-<footer><div class="c"><span>NJ Cleaning LLC</span><span>Monday to Saturday, 8:30 to 6</span><a href="tel:+16095419234" target="_top">(609) 541-9234</a><a href="https://www.google.com/maps/dir/?api=1&destination=6656+Black+Horse+Pike,+Egg+Harbor+Township,+NJ+08234" target="_top">6656 Black Horse Pike, Egg Harbor Township, NJ 08234</a></div></footer>
+<footer><div class="c"><span style="font:800 26px/1 Gabarito,sans-serif">NJ Cleaning</span><span>Monday to Saturday, 8:30 to 6</span><a href="tel:+16095419234" target="_top">(609) 541-9234</a><a href="https://www.google.com/maps/dir/?api=1&destination=6656+Black+Horse+Pike,+Egg+Harbor+Township,+NJ+08234" target="_top">6656 Black Horse Pike, Egg Harbor Township, NJ 08234</a></div></footer>
 <div class="dock" data-callbar><a class="go" href="#q">Get a free estimate</a></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>

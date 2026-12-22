@@ -51,13 +51,10 @@ header nav a{text-decoration:none;padding:12px 0;border-bottom:3px solid transpa
 .hint{font-size:17px;padding-top:12px;max-width:none}
 
 .under{background:var(--ink);color:#fff;transition:background-color .7s;padding:clamp(64px,8vw,116px) 0}
-.wall91{display:grid;grid-template-columns:91fr 9fr;height:clamp(210px,28vw,400px)}
-.wall91 .raw{position:relative;overflow:hidden}
-.wall91 .raw{display:grid;grid-template-columns:7fr 5fr;gap:8px}.wall91 .raw img{min-height:0;height:100%}
-.wall91 .wet{display:grid;place-items:center;font:400 clamp(24px,3.6vw,54px)/1 "Rozha One",serif;color:var(--on-shutter)}
-.wall91 .wet{background:var(--shutter);transition:background-color .7s;transform-origin:left}
-.scale{display:grid;grid-template-columns:91fr 9fr;font-weight:700;padding-top:10px}
-.scale span:last-child{text-align:right;white-space:nowrap;direction:rtl}
+.wall91 .raw{height:clamp(210px,28vw,400px);display:grid;grid-template-columns:7fr 5fr;gap:8px}.wall91 .raw img{min-height:0;height:100%}
+.scale{display:grid;grid-template-columns:91fr 9fr;margin-top:8px;font:400 clamp(20px,2.4vw,34px)/1.1 "Rozha One",serif}
+.scale span{background:#e9e2d6;color:var(--ink);padding:20px 22px}
+.scale .wet{background:var(--shutter);color:var(--on-shutter);transition:background-color .7s;padding-inline:0;text-align:center;transform-origin:left;display:grid;place-items:center}
 .under h2{font-size:clamp(40px,5.4vw,80px);max-width:17ch;margin-bottom:36px}
 .under .two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(28px,5vw,80px);padding-top:40px}
 .under p{font-size:21px}
@@ -66,8 +63,8 @@ header nav a{text-decoration:none;padding:12px 0;border-bottom:3px solid transpa
 .did{padding:clamp(64px,9vw,130px) 0 clamp(56px,8vw,110px)}
 .did h2{font-size:clamp(38px,4.6vw,68px);max-width:20ch}
 .did .lead{margin:18px 0 38px;font-size:21px}
-.places{display:flex;flex-wrap:wrap;gap:12px}
-.places li{background:var(--trim);transition:background-color .7s;padding:13px 20px 12px;font:400 clamp(21px,2.25vw,31px)/1.1 "Rozha One",serif}
+.places{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.places li:first-child{grid-column:span 2}
+.places li{background:var(--trim);transition:background-color .7s;padding:13px 20px 12px;font:400 clamp(20px,2.1vw,30px)/1.1 "Rozha One",serif}
 .places li small{display:block;font:500 16px/1.3 "Alegreya Sans",sans-serif;margin-top:4px}
 
 .jobs{background:var(--trim);transition:background-color .7s;padding:clamp(60px,8vw,110px) 0}
@@ -106,7 +103,7 @@ footer .w{display:flex;flex-wrap:wrap;gap:8px 40px;justify-content:space-between
  .hero h1{font-size:clamp(42px,12vw,56px)}
  .hero .say{font-size:20px;margin:16px 0 22px;max-width:none}
  .hero .btn{width:100%}
- .hero .w>div:first-child{display:contents}.hero .w{gap:18px}.hero h1{order:0}.frame{order:1}.hero .say{order:2;margin:4px 0 0}.hero .btn{order:3}
+ .hero .w>div:first-child{display:contents}.hero .w{gap:18px}.hero h1{order:0}.frame{order:1}.hero h1 span{display:block}.hero .say{order:0;margin:0}.hero .btn{order:0;margin-bottom:6px}
  .frame{margin-inline:-20px;padding:10px 10px 16px}
  .frame .pic{aspect-ratio:1/.72}
  .pick{gap:8px}.pick span{font-size:15px}.chips{height:30px}
@@ -118,7 +115,7 @@ footer .w{display:flex;flex-wrap:wrap;gap:8px 40px;justify-content:space-between
  .r1,.r2{aspect-ratio:4/5}
  .row figcaption{font-size:16px}
  .last .w{grid-template-columns:minmax(0,1fr)}.last .tel{font-size:12vw}
- .places{gap:8px}.places li{padding:11px 14px;font-size:21px}
+ .places{gap:8px;grid-template-columns:1fr 1fr}.places li{padding:13px 14px}.scale span{padding:14px}.scale .wet{font-size:18px}.places li{padding:11px 14px;font-size:21px}
  .bar{display:block;position:fixed;inset:auto 0 0;z-index:9;background:var(--trim);padding:10px 14px calc(12px + env(safe-area-inset-bottom));transition:background-color .7s}
  .bar .btn{width:100%;min-height:54px}
  footer .w{flex-direction:column;padding-bottom:calc(88px + env(safe-area-inset-bottom))}
@@ -136,7 +133,7 @@ footer .w{display:flex;flex-wrap:wrap;gap:8px 40px;justify-content:space-between
 <main id="top">
 <section class="hero"><div class="w">
  <div>
-  <h1>Cape May’s painted ladies need a patient painter.</h1>
+  <h1><span>Cape May’s</span> <span>painted ladies</span> <span>need a patient</span> <span>painter.</span></h1>
   <p class="say">Andrzej Odrzywolski’s crew scrapes, repairs and paints old houses, and new ones, from Cape May Court House.</p>
   <a class="btn" href="tel:+16098848270" target="_top">Call for a free estimate</a>
  </div>
@@ -153,9 +150,9 @@ footer .w{display:flex;flex-wrap:wrap;gap:8px 40px;justify-content:space-between
 </div></section>
 
 <section class="under" id="prep"><div class="w">
- <h2>91% of a good paint job is the part you never see.</h2>
- <div class="wall91"><div class="raw"><img src="/samples/action-painting/plaster.jpg" alt="One of the crew opening up a cracked plaster ceiling before repairing it" loading="lazy"><img src="/samples/action-painting/prep.jpg" alt="Prep work under way on one of the crew’s jobs" loading="lazy"></div><div class="wet">9%</div></div>
- <div class="scale"><span>Scraping, patching, sanding, priming</span><span>Paint</span></div>
+ <h2>Andrzej’s rule: a good paint job is 91% preparation.</h2>
+ <div class="wall91"><div class="raw"><img src="/samples/action-painting/plaster.jpg" alt="One of the crew opening up a cracked plaster ceiling before repairing it" loading="lazy"><img src="/samples/action-painting/prep.jpg" alt="Prep work under way on one of the crew’s jobs" loading="lazy"></div></div>
+ <div class="scale"><span>91% scraping, patching, sanding, priming</span><span class="wet">9%</span></div>
  <div class="two"><p>Salt air and a hundred years of old coats don’t hold new paint. So most of our time goes into the surface: cracked plaster, water and smoke stains, tired shutters, wood that has let go.</p><p>It is slow work, and it takes people who pay attention. We are also an EPA certified renovation firm, which matters when the layers underneath are older than you are.</p></div>
 </div></section>
 
