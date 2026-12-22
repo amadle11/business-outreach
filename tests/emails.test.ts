@@ -24,3 +24,16 @@ test("looks at contact pages first, never at files", () => {
   const html = '<a href="/about-us.html">About</a><a href="/files/contact.pdf">x</a><a href="contact.php">Contact</a><a href="mailto:contact@x.test">m</a>';
   assert.deepEqual(contactLinks(html, "https://x.test/home"), ["https://x.test/contact.php", "https://x.test/about-us.html"]);
 });
+
+test("picks the owner's address, never the web designer's", async () => {
+  const { bestEmail } = await import("../lib/audit");
+  assert.deepEqual(bestEmail(["design@shorewebstudio.com", "office@budsmarine.com", "info@budsmarine.com"], "https://www.budsmarine.com/"), {
+    email: "info@budsmarine.com",
+    why: "on their website, at their own domain",
+  });
+  assert.equal(bestEmail(["njcleaning609@gmail.com"], "njcleaning.com").email, "njcleaning609@gmail.com");
+  const only = bestEmail(["hello@coastaldigitalmedia.com"], "https://ghauto.com");
+  assert.equal(only.email, null);
+  assert.match(only.why, /web designer/);
+  assert.deepEqual(bestEmail([], "https://x.com"), { email: null, why: "" });
+});

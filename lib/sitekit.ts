@@ -203,6 +203,17 @@ export const KITS: Record<string, Kit> = {
     ],
     "Tell us what needs fixing.",
   ),
+  hvac: trade(
+    "Heating and cooling",
+    "Heat when it's cold, cool air when it's hot, and someone to call when either one quits.",
+    [
+      { title: "Repairs", blurb: "No heat or no cooling? Tell us what it's doing." },
+      { title: "Seasonal tune-ups", blurb: "A check before the weather turns, so it runs when you need it." },
+      { title: "New systems", blurb: "Replacements sized for your space and put in properly." },
+      { title: "Homes and businesses", blurb: "Residential and commercial work around town." },
+    ],
+    "Comfortable again, soon.",
+  ),
   auto: trade(
     "Under the hood",
     "Straight answers about your car, and work done right the first time.",

@@ -138,6 +138,33 @@ export async function summaryText(picked: string[]) {
   ))!;
   const emailProblem = live ? setupProblems(s).email[0] : undefined;
 
+  // The dashboard's own numbers (same queries as app/(admin)/page.tsx), so the brief never disagrees with the app.
+  const today = new Date().toISOString().slice(0, 10);
+  const byStatus = new Map(
+    (await all<{ status: string; n: number }>("SELECT status, count(*) AS n FROM businesses GROUP BY status")).map((r) => [r.status, Number(r.n)]),
+  );
+  const dash = {
+    recommended: byStatus.get("new") ?? 0,
+    building: byStatus.get("queued") ?? 0,
+    ready: byStatus.get("approved") ?? 0,
+    calls: Number((await one<{ n: number }>("SELECT count(*) AS n FROM businesses WHERE status='to_call' AND (follow_up_at IS NULL OR follow_up_at <= ?)", [today]))?.n ?? 0),
+    followUps: Number(
+      (await one<{ n: number }>(
+        `SELECT count(*) AS n FROM businesses WHERE follow_up_at IS NOT NULL AND follow_up_at <= ? AND status IN ('contacted','replied','talking')
+           AND NOT (channel='email' AND followups_sent=0 AND ?='1' AND status='contacted')`,
+        [today, s.followup_enabled],
+      ))?.n ?? 0,
+    ),
+  };
+  // Ready samples that passed but have no email: they can't be emailed, so say so by name.
+  const noEmail = await all<Business>(
+    "SELECT * FROM businesses WHERE status='approved' AND qa_status='passed' AND email IS NULL AND is_sample=0 ORDER BY id",
+  );
+  const checking = (await one<{ n: number }>(
+    "SELECT count(*) AS n FROM businesses WHERE status='approved' AND qa_status IS NULL AND is_sample=0",
+  ))?.n ?? 0;
+  const newWithEmail = pool;
+
   // What to do today: plain instructions, first thing in the email.
   const todo: string[] = [];
   if (toApprove.length)
@@ -148,6 +175,16 @@ export async function summaryText(picked: string[]) {
     todo.push(
       `Answer ${replies.length === 1 ? "the reply" : `the ${replies.length} replies`} below in Gmail, like a normal email. The app notices when you've answered.`,
     );
+  if (noEmail.length)
+    todo.push(
+      `${noEmail.length === 1 ? "1 ready sample has" : `${noEmail.length} ready samples have`} no email address, so ${noEmail.length === 1 ? "it" : "they"} can't be emailed: ${noEmail.map((b) => `${b.name} (${b.email_note || "the email finder hasn't checked it yet"})`).join("; ")}. If you know an address, add it on the lead's page in the app.`,
+    );
+  if (dash.recommended)
+    todo.push(
+      `${dash.recommended} new ${dash.recommended === 1 ? "lead is" : "leads are"} in Recommended (${newWithEmail} with an email address). Autopilot builds samples for the ones with an email by itself; look over the rest in the app if you want to call them.`,
+    );
+  if (dash.calls) todo.push(`${dash.calls} ${dash.calls === 1 ? "call" : "calls"} on your list for today.`);
+  if (dash.followUps) todo.push(`${dash.followUps} ${dash.followUps === 1 ? "follow-up is" : "follow-ups are"} due.`);
   if (emailProblem) todo.push(`Fix this so emails can go out: ${emailProblem}.`);
   if (!live) todo.push("Practice mode is on, so approved samples come to you as test emails instead of the business. Turn on Live in Settings when you're ready.");
   // Stuck samples are never reported as "nothing today".
@@ -159,6 +196,9 @@ export async function summaryText(picked: string[]) {
     );
   if (!todo.length && !building && !pool && !waitingToSend)
     todo.push("No samples are being built: there are no leads with an email address left. The next weekday search looks for more.");
+  if (!todo.length && checking)
+    todo.push(`${checking === 1 ? "1 sample is" : `${checking} samples are`} built and in the quality check. You'll get ${checking === 1 ? "it" : "them"} to approve once ${checking === 1 ? "it passes" : "they pass"}.`);
+  // Only when the dashboard has nothing waiting either.
   if (!todo.length) todo.push("Nothing today. Autopilot is building the next samples, and you'll get an email if anyone replies.");
 
   const progress = [
@@ -167,7 +207,9 @@ export async function summaryText(picked: string[]) {
     `${p.replied} replied`,
     `${p.won} won`,
   ];
+  const inApp = `In the app now: ${dash.recommended} recommended, ${dash.building} building, ${dash.ready} ready${dash.ready ? ` (${toApprove.length} to approve, ${waitingToSend} approved, ${checking} in the quality check, ${held.length} held back, ${noEmail.length} without an email)` : ""}, ${dash.calls} calls today, ${dash.followUps} follow-ups due.`;
   const pipeline = [
+    inApp,
     picked.length ? `Building today: ${picked.join(", ")}.` : building ? `${building} samples being built and checked.` : "",
     waitingToSend ? `${waitingToSend} approved and waiting for the next send window.` : "",
     `${pool} new leads with an email address in the queue.`,
@@ -222,6 +264,8 @@ ${stuck ? sec(`Stuck (${stuck}, won't be sent)`, [...held, ...late].map((b) => `
     toApprove.length && `${toApprove.length} to approve`,
     replies.length && `${replies.length} ${replies.length === 1 ? "reply" : "replies"}`,
     stuck && `${stuck} stuck`,
+    noEmail.length && `${noEmail.length} ready without an email`,
+    dash.recommended && `${dash.recommended} new ${dash.recommended === 1 ? "lead" : "leads"}`,
   ].filter(Boolean);
   return {
     subject: `Website Sales: ${bits.length ? bits.join(", ") : "nothing needed today"}`,

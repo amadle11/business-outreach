@@ -13,7 +13,8 @@
  *
  * Env: APP_URL, CRON_SECRET, ANTHROPIC_API_KEY, CHROME_PATH (path to Chrome). It reaches the database only through the app.
  * Optional UNSPLASH_ACCESS_KEY: adds on-theme stock photos for atmosphere; without it only the business's own photos are used.
- * Optional: REBUILD_HELD=1 (try held-back samples again), ONLY_ID (one lead), BUILD_LIMIT (default 6), SKIP_SHOTS=1, SKIP_BUILDS=1, OUT_DIR (also writes the HTML there).
+ * Optional: TRADE_AUDIT=1 (check every built sample for another trade's content; a failure goes back through the
+ * quality check's fix path), SKIP_EMAILS=1, REBUILD_HELD=1 (try held-back samples again), ONLY_ID (one lead), BUILD_LIMIT (default 6), SKIP_SHOTS=1, SKIP_BUILDS=1, OUT_DIR (also writes the HTML there).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -22,6 +23,8 @@ import puppeteer, { type Browser, type Page } from "puppeteer-core";
 import { parseJson, type Business, type Review } from "../lib/types";
 import { hasStock, kindOf, stockPhotos as curatedStock } from "../lib/stock";
 import { capture, type Capture } from "../lib/capture";
+import { bestEmail, contactLinks, extractEmails } from "../lib/audit";
+import { textOf, wrongTrade } from "../lib/trade";
 
 const APP_URL = (process.env.APP_URL || "https://anthony-builds.netlify.app").replace(/\/$/, "");
 const CHROME = process.env.CHROME_PATH || "/usr/bin/google-chrome";
@@ -47,7 +50,7 @@ async function api<T>(method: "GET" | "POST", query = "", body?: unknown): Promi
     }
   }
 }
-type Jobs = { shots: Business[]; builds: Business[]; qa: Business[] };
+type Jobs = { shots: Business[]; builds: Business[]; qa: Business[]; emails?: Business[] };
 const MODEL = "claude-opus-5-5";
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
@@ -113,6 +116,80 @@ async function takeScreenshots(browser: Browser, rows: Business[]) {
 
 async function saveShot(id: number, kind: string, data: string) {
   await api("POST", "", { type: "shot", id, kind, data });
+}
+
+// ---------- 1b. email finder ----------
+
+const siteHost = (u: string) => new URL(u).host.replace(/^www\./, "");
+/**
+ * For leads with a website but no email yet. The quick check during the lead search reads plain HTML within the
+ * hosting time limit; this opens the site in Chrome, so addresses written in by scripts or site builders show up,
+ * and follows contact and about pages. It always records a plain reason when it finds nothing.
+ */
+async function findEmails(browser: Browser, rows: Business[]) {
+  if (!rows.length) return;
+  log(`Email finder: ${rows.length} leads with a website and no email`);
+  const one = async (b: Business) => {
+    const site = /^https?:/i.test(b.listed_website!) ? b.listed_website! : `http://${b.listed_website}`;
+    let found: string[] = [];
+    let form = false;
+    let pages = 0;
+    let note = "";
+    try {
+      const home = await open(browser, site);
+      const html = await home.content();
+      const url = home.url();
+      await home.close();
+      pages++;
+      if (/just a moment|cf-browser-verification|challenge-platform|attention required|access denied/i.test(html.slice(0, 20000)))
+        note = "their website blocks automated visits (bot check), so it couldn't be read";
+      found = extractEmails(html);
+      form = /<form[\s\S]{0,4000}?(<textarea|type=["']email)/i.test(html);
+      const fb = /facebook\.com\/(?!sharer|plugins|tr\b|dialog)[\w.-]+/i.test(html);
+      if (!found.length && !note) {
+        const h = siteHost(url);
+        const tries = [...contactLinks(html, url), ...["/contact", "/contact-us", "/about", "/about-us"].map((p) => new URL(p, url).toString())]
+          .filter((u) => {
+            try {
+              return siteHost(u) === h;
+            } catch {
+              return false;
+            }
+          });
+        for (const u of [...new Set(tries)].slice(0, 6)) {
+          if (found.length) break;
+          try {
+            const p = await open(browser, u);
+            const ph = await p.content();
+            await p.close();
+            pages++;
+            found = extractEmails(ph);
+            form ||= /<form[\s\S]{0,4000}?(<textarea|type=["']email)/i.test(ph);
+          } catch {
+            /* a contact link that doesn't load: try the next */
+          }
+        }
+      }
+      if (!note && !found.length)
+        note = form
+          ? `their site has a contact form but no email address (checked ${pages} page${pages > 1 ? "s" : ""})`
+          : `no email address anywhere on their site (checked ${pages} page${pages > 1 ? "s" : ""})${fb ? "; they list a Facebook page, which can't be read without logging in" : ""}`;
+    } catch (e) {
+      note = `their website didn't load (${(e as Error).message.slice(0, 80)})`;
+    }
+    const pick = bestEmail(found, site);
+    if (pick.email) note = pick.why;
+    else if (pick.why) note = pick.why;
+    await api("POST", "", { type: "email", id: b.id, email: pick.email, note });
+    // Domain only in the log: GitHub's logs may be public.
+    log(`  ${pick.email ? "✉" : "–"} ${b.name}: ${pick.email ? `found (@${pick.email.split("@")[1]})` : note}`);
+  };
+  const queue = [...rows];
+  const worker = async () => {
+    for (let b = queue.shift(); b; b = queue.shift())
+      await one(b).catch((e) => log(`  ? ${b!.name}: email finder didn't finish (${(e as Error).message})`));
+  };
+  await Promise.all([worker(), worker(), worker()]);
 }
 
 // ---------- 2. research ----------
@@ -296,6 +373,7 @@ Accuracy rules:
 - Never invent prices, menu items, services, years in business, awards, staff names, certifications, or statistics. Leave a section out rather than fill it with guesses. Generic, true-for-any-business copy ("Fresh, made to order" for a pizzeria) is fine in small doses; specific claims must be sourced.
 - Reviews: quote only real reviews provided below, word for word (you may trim with an ellipsis), with the reviewer's first name and last initial.
 - Phone, address and hours must match the Google listing exactly.
+- Every word must be about THIS business and its own trade. Never mention another business, and never use another trade's copy (a cleaning company's site never says "Need a plumber?"). If a web search turns up a different business, ignore it entirely.
 - Photos must show this trade. Stock photos of a different trade (plumbing pictures on an electrician's or a cleaner's site) are noticed at once. If nothing supplied fits, leave stock out and let type, color and their own photos carry the page.
 
 Before you build:
@@ -447,6 +525,8 @@ function checkHtml(html: string, b: Business, stock: Stock[]): string | null {
   const words = b.name.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 3);
   if (words.length && !words.some((w) => html.toLowerCase().includes(w))) return "Page doesn't mention the business name";
   if (/lorem ipsum|\[insert|placeholder\.com|pexels\.com|source\.unsplash\.com/i.test(html)) return "Page has placeholder content";
+  const trade = wrongTrade(textOf(html), b);
+  if (trade) return `Page has another trade's content (${trade})`;
   const allowed = new Set(stock.map((p) => p.url.split("?")[0]));
   for (const m of html.matchAll(/https:\/\/images\.unsplash\.com\/[^"'\s)?]+/g))
     if (!allowed.has(m[0])) return "Page used a stock photo that wasn't supplied";
@@ -582,6 +662,17 @@ async function fixWithClaude(client: Anthropic, b: Business, html: string, notes
   return fixed;
 }
 
+/** Every word a visitor can read on the sample, all of its pages (the standard design has four separate pages). */
+async function sampleText(b: Business, customHtml: string | null): Promise<string> {
+  if (customHtml) return textOf(customHtml);
+  const parts: string[] = [];
+  for (const seg of ["", "/services", "/menu", "/about", "/visit"]) {
+    const r = await fetch(`${APP_URL}/p/${b.slug}${seg}?src=qa`, { signal: AbortSignal.timeout(20000) }).catch(() => null);
+    if (r?.ok) parts.push(textOf(await r.text()));
+  }
+  return parts.join(" ");
+}
+
 async function qualityCheck(browser: Browser, rows: Business[]) {
   if (!rows.length) return;
   if (!process.env.ANTHROPIC_API_KEY) {
@@ -601,6 +692,9 @@ async function qualityCheck(browser: Browser, rows: Business[]) {
         await saveShot(b.id, "sample_desktop", d.view);
         await saveShot(b.id, "sample_mobile", m.view);
         const hard = [...d.checks.map((c) => `computer: ${c}`), ...m.checks.map((c) => `phone: ${c}`)];
+        // Another trade's words (plumbing copy on a cleaner's site) fail it outright, before the visual review.
+        const trade = wrongTrade(await sampleText(b, d.html), b);
+        if (trade) hard.push(trade);
         let pass = false;
         let notes = hard.join("; ");
         if (!hard.length) {
@@ -634,6 +728,25 @@ async function qualityCheck(browser: Browser, rows: Business[]) {
   }
 }
 
+// ---------- 3b. trade audit of built samples ----------
+
+/** Reads every built sample for another trade's words. Free (no AI calls); a sample that fails is sent back through the quality check. */
+async function tradeAudit() {
+  const ready = await api<Business[]>("GET", "?ready=1");
+  log(`Trade check of ${ready.length} built samples`);
+  for (const b of ready) {
+    const r = await fetch(`${APP_URL}/p/${b.slug}?src=qa`, { signal: AbortSignal.timeout(30000) }).catch(() => null);
+    const page = r?.ok ? await r.text() : "";
+    // The custom design is in the page's frame as srcdoc (HTML-escaped).
+    const src = page.match(/srcdoc="([\s\S]*?)"/i)?.[1];
+    const custom = src ? src.replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&") : null;
+    const text = await sampleText(b, custom);
+    const wrong = wrongTrade(text, b);
+    log(`  ${wrong ? "✕" : "✓"} ${b.name} (${custom ? "custom" : "standard"} design, ${text.length} characters read): ${wrong ?? "only its own trade"}`);
+    if (wrong) await api("POST", "", { type: "qa", id: b.id, pass: false, notes: wrong });
+  }
+}
+
 // ---------- main ----------
 
 async function main() {
@@ -646,7 +759,9 @@ async function main() {
   if (process.env.REBUILD_HELD) log(`Held-back samples queued again: ${JSON.stringify(await api("POST", "", { type: "requeue_held" }))}`);
   const jobs = await api<Jobs>("GET", `?limit=${BUILD_LIMIT}${ONLY_ID ? `&only=${ONLY_ID}` : ""}`);
   try {
+    if (process.env.TRADE_AUDIT) await tradeAudit();
     if (!process.env.SKIP_SHOTS) await takeScreenshots(browser, jobs.shots);
+    if (!process.env.SKIP_EMAILS) await findEmails(browser, jobs.emails ?? []);
     if (!process.env.SKIP_BUILDS) await buildSites(browser, jobs.builds);
     // Two rounds: a custom design that fails is swapped for the standard design, which is then checked too.
     for (let round = 0; round < 2; round++) {

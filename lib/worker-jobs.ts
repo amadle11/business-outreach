@@ -21,9 +21,37 @@ export async function pendingJobs(onlyId: number | null, buildLimit: number) {
   const qa = await all<Business>(
     `SELECT * FROM businesses WHERE status='approved' AND qa_status IS NULL AND is_sample=0 ${only} ORDER BY id LIMIT 10`,
   );
+  // Leads with a website but no email: the worker reads their site in a real browser (pages built by scripts,
+  // contact pages, hidden addresses). Built samples first, then the newest leads; each one again after 14 days.
+  const emails = await all<Business>(
+    `SELECT * FROM businesses WHERE email IS NULL AND listed_website IS NOT NULL AND is_sample=0
+       AND status IN ('approved','queued','new') ${only}
+       AND (email_checked_at IS NULL OR email_checked_at < datetime('now','-14 days'))
+     ORDER BY status='approved' DESC, status='queued' DESC, id DESC LIMIT ?`,
+    [EMAIL_LIMIT],
+  );
   const strip = (b: Business) => ({ ...b, custom_html: null });
   const withPhotos = await Promise.all(builds.map((b) => ensurePhotos(b)));
-  return { shots: shots.map(strip), builds: withPhotos.map(strip), qa: qa.map(strip) };
+  return { shots: shots.map(strip), builds: withPhotos.map(strip), qa: qa.map(strip), emails: emails.map(strip) };
+}
+
+export const EMAIL_LIMIT = 30;
+
+/** Every built sample (for the worker's trade check). */
+export async function readySamples() {
+  const rows = await all<Business>("SELECT * FROM businesses WHERE status='approved' AND is_sample=0 ORDER BY id");
+  return rows.map((b) => ({ ...b, custom_html: null }));
+}
+
+/** The email finder's result. A found address never replaces one that's already there. */
+export async function saveEmail(id: number, email: string | null, note: string) {
+  const clean = email && /^[^@\s]+@[^@\s]+\.[a-z]{2,10}$/i.test(email) ? email.toLowerCase() : null;
+  const res = await run(
+    `UPDATE businesses SET email=COALESCE(email, ?), email_note=?, email_checked_at=datetime('now'), updated_at=datetime('now')
+       WHERE id=?`,
+    [clean, note.slice(0, 300), id],
+  );
+  if (res.rowsAffected && clean) await logEvent(id, "edit", `Email found: ${note.slice(0, 200)}`);
 }
 
 export async function saveShot(id: number, kind: string, data: string) {
@@ -83,8 +111,35 @@ export async function requeueHeld() {
 }
 
 /** Where every lead stands and why samples were held back. No contact details: this gets printed in GitHub's logs. */
-export async function report() {
+export async function report(names: string[] = []) {
+  const host = (u: string | null) => {
+    try {
+      return u ? new URL(/^https?:/.test(u) ? u : `http://${u}`).host.replace(/^www\./, "") : null;
+    } catch {
+      return null;
+    }
+  };
+  // Never the address itself: GitHub's logs may be public. The domain is enough to tell it is theirs.
+  const emailInfo = (b: Business) => {
+    const d = b.email ? b.email.split("@")[1] : null;
+    const h = host(b.listed_website);
+    return { emailDomain: d, emailMatchesSite: !!(d && h && (h === d || h.endsWith("." + d) || d.endsWith("." + h))), website: h, emailNote: b.email_note, emailCheckedAt: b.email_checked_at };
+  };
+  const counts = Object.fromEntries(
+    (await all<{ status: string; n: number }>("SELECT status, count(*) AS n FROM businesses GROUP BY status")).map((r) => [r.status, Number(r.n)]),
+  );
+  const ready = await all<Business>("SELECT * FROM businesses WHERE status='approved' ORDER BY id");
+  const found = names.length
+    ? await all<Business>(`SELECT * FROM businesses WHERE ${names.map(() => "lower(name) LIKE ?").join(" OR ")} ORDER BY id`, names.map((n) => `%${n.toLowerCase()}%`))
+    : [];
   return {
+    // The same numbers the dashboard shows (it counts every row, sample leads included).
+    dashboard: { counts, ready: ready.map((b) => ({ id: b.id, name: b.name, isSample: !!b.is_sample, qa: b.qa_status, okToSend: b.ok_to_send, hasEmail: !!b.email, ...emailInfo(b) })) },
+    noEmailReasons: await all(
+      `SELECT status, coalesce(email_note, CASE WHEN listed_website IS NULL THEN 'no website on their Google listing' ELSE 'not checked by the email finder yet' END) AS reason, count(*) AS n
+         FROM businesses WHERE email IS NULL AND is_sample=0 AND status IN ('new','queued','approved') GROUP BY 1, 2 ORDER BY status, n DESC`,
+    ),
+    lookup: found.map((b) => ({ id: b.id, name: b.name, status: b.status, isSample: !!b.is_sample, category: b.category, city: b.city, hasEmail: !!b.email, custom: !!b.custom_html, qa: b.qa_status, updated: b.updated_at, ...emailInfo(b) })),
     byStatus: await all("SELECT status, count(*) AS n, sum(email IS NOT NULL) AS withEmail FROM businesses WHERE is_sample=0 GROUP BY status ORDER BY n DESC"),
     batches: await all(
       `SELECT b.id, b.created_at, b.summary, sum(x.status='new') AS ready, sum(x.status!='modern_site' AND x.status!='checking') AS kept,

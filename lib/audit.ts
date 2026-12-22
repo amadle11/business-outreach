@@ -119,6 +119,27 @@ export function extractEmails(raw: string): string[] {
     .filter((e) => /^[^@\s]+@[^@\s]+\.[a-z]{2,10}$/.test(e) && !IGNORE_EMAIL.test(e));
 }
 
+const emailHost = (u: string) => new URL(/^https?:/i.test(u) ? u : `http://${u}`).host.replace(/^www\./, "");
+/** Addresses that belong to whoever built or hosts the site, not the business. */
+const NOT_THEIRS = /(web|design|media|digital|seo|marketing|studio|hosting|agency|creative|wix|godaddy|squarespace|wordpress|weebly|yelp|facebook|google)/i;
+
+/** Picks the address most likely to reach the owner: their own domain first, then a personal mailbox, never the web designer's. */
+export function bestEmail(found: string[], site: string): { email: string | null; why: string } {
+  const host = emailHost(site);
+  const dom = (e: string) => e.split("@")[1];
+  const own = found.filter((e) => host === dom(e) || host.endsWith("." + dom(e)) || dom(e).endsWith("." + host));
+  const PREFER = ["info", "contact", "office", "hello", "service", "sales"];
+  const rank = (e: string) => {
+    const i = PREFER.indexOf(e.split("@")[0]);
+    return i < 0 ? PREFER.length : i;
+  };
+  if (own.length) return { email: [...own].sort((a, b) => rank(a) - rank(b))[0], why: "on their website, at their own domain" };
+  const others = found.filter((e) => !NOT_THEIRS.test(dom(e)));
+  if (others.length) return { email: others[0], why: "on their website" };
+  if (found.length) return { email: null, why: `only the web designer's or a platform's address is on the site (${[...new Set(found.map(dom))].join(", ")})` };
+  return { email: null, why: "" };
+}
+
 /** Pages on their own site that look like they hold contact details, best guesses first. */
 export function contactLinks(html: string, base: string): string[] {
   const out: string[] = [];

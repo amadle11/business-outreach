@@ -103,6 +103,9 @@ const MIGRATIONS = [
   "ALTER TABLE businesses ADD COLUMN qa_notes TEXT",
   "ALTER TABLE businesses ADD COLUMN qa_at TEXT",
   "ALTER TABLE businesses ADD COLUMN ok_to_send INTEGER NOT NULL DEFAULT 0",
+  // The email finder's last look: when, and in plain words why no address was found (or where it was).
+  "ALTER TABLE businesses ADD COLUMN email_note TEXT",
+  "ALTER TABLE businesses ADD COLUMN email_checked_at TEXT",
   `CREATE TABLE IF NOT EXISTS shots (
     business_id INTEGER NOT NULL,
     kind TEXT NOT NULL,

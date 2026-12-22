@@ -61,6 +61,8 @@ export type Business = {
   qa_notes: string | null;
   qa_at: string | null;
   ok_to_send: number;
+  email_note: string | null;
+  email_checked_at: string | null;
   build_error: string | null;
   build_attempts: number;
   build_notes: string | null;
