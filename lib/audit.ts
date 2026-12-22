@@ -98,6 +98,20 @@ const safeDecode = (s: string) => {
   }
 };
 
+/**
+ * One address, cleaned: lower case, no "mailto:" or "mailto." in front (Dec 22: NJ Cleaning's was saved as
+ * "mailto.info@..." and would have bounced), no stray punctuation or encoded spaces. Null when it isn't an address.
+ */
+export function cleanEmail(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  let e = safeDecode(String(raw)).trim().toLowerCase();
+  e = e.replace(/^[\s<("'\[]+|[\s>)"'\].,;:]+$/g, "");
+  // "http://mailto.info@shop.com" is a mistyped mailto link: the address is info@shop.com (Dec 22).
+  e = e.replace(/^(?:https?:\/\/)?(?:mailto|e-?mail)(?:[:.]|%3a)+/, "");
+  e = e.replace(/\?.*$/, "");
+  return /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,10}$/.test(e) && !/^[._-]|\.\.|[._-]@/.test(e) ? e : null;
+}
+
 export function extractEmails(raw: string): string[] {
   const html = decodeEntities(raw);
   const found = new Set<string>();
@@ -114,10 +128,7 @@ export function extractEmails(raw: string): string[] {
   // "info [at] shop [dot] com"
   for (const m of text.matchAll(/([A-Z0-9._%+-]+)\s*[[(]\s*at\s*[\])]\s*([A-Z0-9-]+)(?:\s*[[(]\s*dot\s*[\])]\s*|\.)([A-Z]{2,10})\b/gi))
     found.add(`${m[1]}@${m[2]}.${m[3]}`);
-  return [...found]
-    // "http://mailto.info@shop.com" is a mistyped mailto link: the address is info@shop.com (Dec 22).
-    .map((e) => e.toLowerCase().replace(/^(?:https?:\/\/)?mailto[:.]/, ""))
-    .filter((e, i, list) => /^[^@\s/:]+@[^@\s]+\.[a-z]{2,10}$/.test(e) && !IGNORE_EMAIL.test(e) && list.indexOf(e) === i);
+  return [...new Set([...found].map(cleanEmail).filter((e): e is string => !!e && !IGNORE_EMAIL.test(e)))];
 }
 
 const emailHost = (u: string) => new URL(/^https?:/i.test(u) ? u : `http://${u}`).host.replace(/^www\./, "");
@@ -143,6 +154,21 @@ export function emailOwner(email: string, b: { name: string; listed_website?: st
   const flat = dom.replace(/[^a-z]/g, "");
   const words = b.name.toLowerCase().replace(/[^a-z ]/g, " ").split(/\s+/).filter((w) => w.length >= 4 && !/^(services?|llc|inc|company|shop|repair|contracting|contractors?)$/.test(w));
   return words.some((w) => flat.includes(w)) ? "named" : "other";
+}
+
+/**
+ * Why this saved address must not be emailed, or null when it's fine. An address Anthony typed in himself is
+ * always trusted (email_note "entered by you").
+ */
+export function emailProblem(b: { name: string; email?: string | null; listed_website?: string | null; email_note?: string | null }): string | null {
+  if (!b.email) return null;
+  if (b.email_note === "entered by you") return null;
+  const clean = cleanEmail(b.email);
+  if (!clean) return `the saved address "${b.email}" isn't a working email address`;
+  if (clean !== b.email) return `the saved address "${b.email}" has extra characters (should be ${clean})`;
+  // Only judged when we know their own site; without one there's nothing to compare the domain with.
+  if (b.listed_website && emailOwner(clean, b) === "other") return `${clean.split("@")[1]} looks like another business's domain, not ${b.name}'s`;
+  return null;
 }
 
 /**

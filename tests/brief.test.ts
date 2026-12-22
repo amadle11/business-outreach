@@ -71,11 +71,21 @@ test("the brief matches the dashboard: ready samples without an email and new le
   const [bud] = await all<{ id: number }>("SELECT id FROM businesses WHERE name=?", ["Bud's Outboard Marine"]);
   await saveEmail(bud.id, "orders@centennialwineandspirits.example", "on their website");
   m = await summaryText([]);
-  assert.match(m.text, /Check this address before approving: centennialwineandspirits\.example doesn't look like Bud's Outboard Marine's own/);
-  assert.match(m.html, /Check this address before approving/);
+  assert.match(m.text, /Fix 1 email address before that sample can be approved: Bud's Outboard Marine \(centennialwineandspirits\.example looks like another business's domain/);
+  assert.doesNotMatch(m.text, new RegExp(`id=${bud.id}[^\\n]*do=approve`));
+  assert.match(m.subject, /1 address to fix/);
+  // Bounced-address bug (NJ Cleaning, Dec 22): a "mailto." prefix is never kept.
+  const { cleanEmail } = await import("../lib/audit");
+  assert.equal(cleanEmail("mailto.info@mynjcleaningservices.example"), "info@mynjcleaningservices.example");
+  assert.equal(cleanEmail("MAILTO:Info@Shop.example?subject=Hi"), "info@shop.example");
+  assert.equal(cleanEmail("info@shop"), null);
+  // Anthony types the right address: it's trusted and can be approved.
+  await run("UPDATE businesses SET email='orders@centennialwineandspirits.example', email_note='entered by you' WHERE id=?", [bud.id]);
+  m = await summaryText([]);
+  assert.doesNotMatch(m.text, /address to fix/);
   const r = JSON.stringify(await report(["nj cleaning"]));
   assert.doesNotMatch(r, /info@/);
-  assert.match(r, /"emailDomain":"njcleaning\.example","emailOwner":"own","emailMatchesSite":true/);
+  assert.match(r, /"emailDomain":"njcleaning\.example","emailOwner":"own","emailProblem":null,"emailMatchesSite":true/);
   assert.match(r, /"lookup":\[\{[^\]]*"name":"NJ Cleaning"/);
 });
 
@@ -95,5 +105,5 @@ test("one address on two leads is not saved twice, and the brief warns about it"
   assert.match(rows[1].email_note, /already on another lead \(Corner Deli\)/);
   assert.doesNotMatch((await summaryText([])).text, /Check this address/);
   await run("UPDATE businesses SET email='someone@gmail.com' WHERE id=?", [b]); // saved before this check existed
-  assert.match((await summaryText([])).text, /Check this address before approving: Corner Deli has the same one/);
+  assert.match((await summaryText([])).text, /Fix 2 email addresses before those samples can be approved: .*Harbor Diner \(Corner Deli has the same address/);
 });
