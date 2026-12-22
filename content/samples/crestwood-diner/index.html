@@ -20,10 +20,10 @@ p{margin:0}ul,ol{list-style:none;margin:0;padding:0}img{display:block;width:100%
 .btn:hover{background:#007480;transform:rotate(-1.5deg)}.btn:active{transform:scale(.96)}
 
 .hi{position:relative;overflow:hidden}
-.hi .w{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,7fr);gap:clamp(24px,4.4vw,72px);align-items:center;padding:34px 0 60px}
+.hi .w{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,7fr);gap:clamp(24px,4.4vw,72px);align-items:center;padding:64px 0 72px}
 .plate{position:relative;width:min(100%,600px);aspect-ratio:1;justify-self:end}
 .plate .m{position:absolute;inset:0;overflow:hidden;border-radius:50%;outline:14px solid #fff}
-.plate img{object-position:50% 56%}
+.plate img{object-position:50% 50%}
 .star{position:absolute;fill:var(--oj)}
 .plate .star{width:170px;right:-24px;bottom:-14px}
 .nm{font-size:27px;color:var(--teal);margin-bottom:26px}
@@ -38,7 +38,7 @@ p{margin:0}ul,ol{list-style:none;margin:0;padding:0}img{display:block;width:100%
 .days li:not(.on) b{display:block;font-size:20px}
 
 /* the paper placemat */
-.mat{padding:clamp(56px,7vw,104px) 0}
+.mat{padding:clamp(40px,4.6vw,68px) 0}
 .sheet{background:var(--paper);padding:clamp(28px,4.6vw,70px);position:relative;border-radius:10px;outline:4px dashed var(--teal);outline-offset:-20px}
 .sheet .t{display:grid;grid-template-columns:auto 360px;justify-content:start;gap:20px clamp(20px,5vw,80px);align-items:center;margin-bottom:42px}
 .sheet h2{font-size:clamp(46px,6.4vw,96px);color:var(--teal)}
@@ -73,12 +73,12 @@ footer{background:var(--ink);color:#fff;font-size:16px}footer .w{display:flex;ju
 @media (max-width:1020px){.cols{grid-template-columns:1fr 1fr}.cols>:last-child{grid-column:1/-1}.lo{grid-template-columns:minmax(0,1fr)}.lo .ph{height:440px}}
 @media (max-width:760px){
  .hi .w{display:flex;flex-direction:column;align-items:stretch;gap:0;width:auto;padding:0}
- .plate{height:78vw;width:auto;aspect-ratio:auto;justify-self:auto}.plate .m{border-radius:0 0 50% 50%/0 0 16% 16%;outline:0}.plate img{object-position:50% 50%}.plate .star{width:104px;right:14px;bottom:-26px}
+ .plate{height:78vw;width:auto;aspect-ratio:auto;justify-self:auto}.plate .m{border-radius:0 0 50% 50%/0 0 16% 16%;outline:0}.plate img{object-position:50% 8%}.plate .star{width:104px;right:14px;bottom:-26px}
  .hi .c{padding:24px 20px 26px}.nm{font-size:22px;margin-bottom:12px}.hi h1{font-size:clamp(54px,16vw,68px)}.hi .l{font-size:18px;margin:14px 0 20px}.act .btn{width:100%}
  .days .w{width:auto}.days ol{grid-template-columns:repeat(3,1fr)}.days li:not(.on){display:none}.days li.on{padding:16px 0 18px 14px;font-size:15px;line-height:1.3}.days .sk{font-size:30px}
  .days::after{content:"Closed Monday to Thursday";display:block;text-align:center;padding:12px;font-weight:500}
  .mat{padding:32px 0}.mat .w{width:calc(100% - 20px)}.sheet{padding:44px 32px 40px;outline-offset:-13px;outline-width:3px}.sheet .t{margin-bottom:26px}
- .cols{grid-template-columns:minmax(0,1fr);gap:30px}.sheet .t{grid-template-columns:minmax(0,1fr)}.juice{transform:none}.dish{font-size:19px}.dish svg{left:-17px;width:calc(100% + 38px)}
+ .cols{grid-template-columns:minmax(0,1fr);gap:30px}.sheet .t{grid-template-columns:minmax(0,1fr)}.juice{transform:none;padding:26px 30px 24px;width:min(100%,280px)}.juice h3{font-size:31px;white-space:nowrap}.dish{font-size:19px}.dish{padding-left:10px}.dish svg{left:-20px;width:calc(100% + 42px)}.cols .pic{height:180px}
  .line .w,.say .w{grid-template-columns:minmax(0,1fr)}.sign{width:270px;margin-left:0}
  .lo .ph{height:78vw}.lo .cap{font-size:21px;padding:11px 20px}.lo .tx{padding:36px 20px 52px}
  footer .w{flex-direction:column;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
@@ -91,7 +91,7 @@ footer a[href^="tel"]{display:inline-block;font-weight:700;font-size:18px;min-wi
 <body>
 <main>
 <section class="hi" id="top"><div class="w">
- <div class="plate"><div class="m"><img src="/samples/crestwood-diner/pancakes.jpg" alt="Syrup pouring over a stack of pancakes with melting butter"></div><svg class="star" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 0l5 36 21-22-14 27 38 9-38 9 14 27-21-22-5 36-5-36-21 22 14-27L0 50l38-9-14-27 21 22z"/></svg></div>
+ <div class="plate"><div class="m"><img src="/samples/crestwood-diner/platter.jpg" alt="A white diner plate with chocolate chip pancakes, a sunny-side-up egg, bacon, sausage and hash"></div><svg class="star" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 0l5 36 21-22-14 27 38 9-38 9 14 27-21-22-5 36-5-36-21 22 14-27L0 50l38-9-14-27 21 22z"/></svg></div>
  <div class="c"><p class="nm sk">Crestwood Diner</p><h1>Weekends are for pancakes.</h1><p class="l">Lou and Olga make breakfast on New Jersey Avenue in Wildwood, with the same pancake batter they use at Sun’z Up Cafe.</p><div class="act"><a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=Crestwood+Diner,+5308+New+Jersey+Ave,+Wildwood,+NJ+08260" target="_top">Get directions</a><b id="now">Friday to Sunday, 7 to 12:30</b></div></div>
 </div></section>
 <section class="days" aria-label="Hours"><ol><li><b>Mon</b>Closed</li><li><b>Tue</b>Closed</li><li><b>Wed</b>Closed</li><li><b>Thu</b>Closed</li><li class="on"><span class="sk">Fri</span>7:00 to 12:30</li><li class="on"><span class="sk">Sat</span>7:00 to 12:30</li><li class="on"><span class="sk">Sun</span>7:00 to 12:30</li></ol></section>
@@ -119,7 +119,7 @@ footer a[href^="tel"]{display:inline-block;font-weight:700;font-size:18px;min-wi
 <section class="lo"><div class="ph"><img src="/samples/crestwood-diner/wheel.jpg" alt="A tall white Ferris wheel and a roller coaster track against a blue sky" loading="lazy"><p class="cap sk">Eat first. Ride later.</p></div>
  <div class="tx"><h2>Lou and Olga took the keys in 2025.</h2><p>This was Surfside West until its owners retired. Lou and Olga already had Sun’z Up down the avenue, so they brought the pancake batter with them and gave the place a new name.</p><p>For now that’s three mornings a week. Get here before 12:30.</p></div></section>
 
-<section class="say"><div class="w"><svg class="sign" viewBox="0 0 420 400" role="img" aria-label="Drawing of a Wildwood doo-wop roadside sign reading Crestwood Diner, Breakfast"><path d="M112 190v210M302 190v210" stroke="#063a40" stroke-width="14"/><path d="M20 128C60 40 210 10 396 34c14 2 18 14 12 26l-52 122c-5 12-14 16-26 16L42 206c-22 0-34-40-22-78z" fill="#ffb3a7"/><path d="M42 134C78 66 214 40 376 56l-46 116L56 182c-14 0-20-26-14-48z" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray=".1 15" stroke-linecap="round"/><g font-family="Shrikhand,Georgia,serif" fill="#063a40"><text x="66" y="122" font-size="45" transform="rotate(-4 68 122)">Crestwood</text><text x="126" y="166" font-size="44" transform="rotate(-4 126 166)">Diner</text></g><rect x="84" y="226" width="246" height="58" rx="29" fill="#d9f2ea"/><text x="207" y="265" text-anchor="middle" font-family="Shrikhand,Georgia,serif" font-size="32" fill="#00545c">Breakfast</text><path d="M352 0l6 34 20-20-13 25 35 9-35 9 13 25-20-20-6 34-6-34-20 20 13-25-35-9 35-9-13-25 20 20z" fill="#ff9d1c"/></svg><div><blockquote><p class="sk" style="margin:0">“Friendly folks, clean as a whistle.”</p><p>Peggy W., one of 106 Google reviews averaging 4.7 stars</p></blockquote><a class="btn" href="tel:+16095223392" target="_top">Call (609) 522-3392</a></div></div></section>
+<section class="say"><div class="w"><svg class="sign" viewBox="0 0 420 400" role="img" aria-label="Drawing of a Wildwood doo-wop roadside sign reading Crestwood Diner, Breakfast"><path d="M112 190v200M302 190v200" stroke="#063a40" stroke-width="14"/><path d="M40 392h334" stroke="#063a40" stroke-width="14" stroke-linecap="round"/><path d="M20 128C60 40 210 10 396 34c14 2 18 14 12 26l-52 122c-5 12-14 16-26 16L42 206c-22 0-34-40-22-78z" fill="#ffb3a7"/><path d="M42 134C78 66 214 40 376 56l-46 116L56 182c-14 0-20-26-14-48z" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray=".1 15" stroke-linecap="round"/><g font-family="Shrikhand,Georgia,serif" fill="#063a40"><text x="66" y="122" font-size="45" transform="rotate(-4 68 122)">Crestwood</text><text x="126" y="166" font-size="44" transform="rotate(-4 126 166)">Diner</text></g><rect x="84" y="226" width="246" height="58" rx="29" fill="#d9f2ea"/><text x="207" y="265" text-anchor="middle" font-family="Shrikhand,Georgia,serif" font-size="32" fill="#00545c">Breakfast</text><path d="M352 0l6 34 20-20-13 25 35 9-35 9 13 25-20-20-6 34-6-34-20 20 13-25-35-9 35-9-13-25 20 20z" fill="#ff9d1c"/></svg><div><blockquote><p class="sk" style="margin:0">“Friendly folks, clean as a whistle.”</p><p>Peggy W., one of 106 Google reviews averaging 4.7 stars</p></blockquote><a class="btn" href="tel:+16095223392" target="_top">Call (609) 522-3392</a></div></div></section>
 </main>
 <footer><div class="w"><span class="sk" style="font-size:26px">Crestwood Diner</span><span>Friday to Sunday, 7:00 to 12:30</span><a href="tel:+16095223392" target="_top">(609) 522-3392</a><a href="https://www.google.com/maps/dir/?api=1&destination=Crestwood+Diner,+5308+New+Jersey+Ave,+Wildwood,+NJ+08260" target="_top">5308 New Jersey Ave, Wildwood, NJ 08260</a></div></footer>
 <div class="stick" data-callbar><a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=Crestwood+Diner,+5308+New+Jersey+Ave,+Wildwood,+NJ+08260" target="_top">Get directions</a></div>
