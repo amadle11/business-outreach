@@ -5,8 +5,8 @@ import type { Browser, Page } from "puppeteer-core";
  * quality check. Two things here once made every sample fail, so tests/capture.test.ts guards them:
  *  - The page is judged from its ORIGINAL HTML. Reading it back out of the running frame and loading that ran every
  *    script twice: doubled badges, broken headlines, sections stuck invisible.
- *  - Only the frame holding the custom design counts. An embedded Google map brings empty frames of its own,
- *    and checking one of those reported "almost no text, no main heading" on every standard design.
+ *  - Only our own frame (data-custom-site) counts. Netlify's free plan adds a "Powered by Netlify" badge in a frame
+ *    of its own, and checking that badge reported "almost no text, no main heading" on every standard design.
  */
 export type Capture = { view: string; full: string; checks: string[]; html: string | null };
 
@@ -19,7 +19,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** The custom design's untouched HTML, or null when the page is the standard design. */
 export function customHtml(page: Page): Promise<string | null> {
-  return page.evaluate(() => document.querySelector("iframe[srcdoc]")?.getAttribute("srcdoc") || null);
+  return page.evaluate(() => document.querySelector("iframe[data-custom-site]")?.getAttribute("srcdoc") || null);
 }
 
 export async function capture(browser: Browser, url: string, phone: boolean): Promise<Capture> {

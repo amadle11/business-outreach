@@ -16,11 +16,12 @@ if(document.querySelectorAll('.badge').length>1) throw new Error('scripts ran tw
 </script></body></html>`;
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 
+// Netlify's free plan adds this to every page. The check once judged it instead of the sample.
+const BADGE = `<iframe id="nl-badge-frame" title="Powered by Netlify" srcdoc="<p>Powered by Netlify</p>"></iframe>`;
+
 const pages: Record<string, string> = {
-  "/custom": `<!DOCTYPE html><iframe srcdoc="${esc(custom)}" style="width:100%;height:600px"></iframe>`,
-  // The standard design: a normal page with a map whose frame contains an empty about:srcdoc frame.
-  "/standard": `<!DOCTYPE html><h1>NJ Cleaning</h1>${copy}<iframe src="/map"></iframe>`,
-  "/map": `<!DOCTYPE html><iframe srcdoc="<p></p>"></iframe>`,
+  "/custom": `<!DOCTYPE html>${BADGE}<iframe data-custom-site="" srcdoc="${esc(custom)}" style="width:100%;height:600px"></iframe>`,
+  "/standard": `<!DOCTYPE html><h1>NJ Cleaning</h1>${copy}${BADGE}`,
   "/empty": `<!DOCTYPE html><p>Hi</p>`,
 };
 
@@ -40,7 +41,7 @@ test("quality check looks at the right page, once", { skip }, async (t) => {
         assert.deepEqual(c.checks, []);
         assert.equal(c.html, custom);
       }),
-      t.test("a standard design with an embedded map is judged on its own content", async () => {
+      t.test("a standard design is judged on its own content", async () => {
         const c = await see("/standard");
         assert.deepEqual(c.checks, []);
         assert.equal(c.html, null);
