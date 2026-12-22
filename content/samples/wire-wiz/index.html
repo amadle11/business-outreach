@@ -27,22 +27,23 @@ p{margin:0}ul{margin:0;padding:0;list-style:none}img{display:block;width:100%}a{
 .dial{display:block;text-decoration:none;color:var(--ox);font:400 min(18.6vw,310px)/.86 "Lilita One",sans-serif;letter-spacing:-.02em;margin:14px 0 0;position:relative;z-index:0;white-space:nowrap}
 .dial span{display:inline-block}
 .dial:hover{color:#860606}
-.crew{position:relative;margin-top:-.6vw;z-index:1}
+.crew{position:relative;margin:-.6vw auto 0;max-width:1280px;z-index:1}
 .crew img{height:min(62vw,720px);object-fit:cover;object-position:50% 22%;clip-path:polygon(0 9%,34% 0,66% 7%,100% 0,100% 100%,0 100%)}
-.crew .tag{position:absolute;left:max(20px,calc(50vw - 640px));bottom:40px;background:#fff;padding:16px 22px;text-align:left;border-radius:6px;font-size:17px;line-height:1.4;max-width:310px}
+.crew .tag{position:absolute;left:max(20px,calc(50vw - 640px));bottom:40px;left:36px;background:#fff;padding:16px 22px;text-align:left;border-radius:6px;font-size:17px;line-height:1.4;max-width:310px}
 .crew .tag b{display:block;font:400 23px/1.1 "Lilita One",sans-serif;margin-bottom:3px}
-.crew .call{position:absolute;right:max(20px,calc(50vw - 640px));top:clamp(70px,9vw,130px);min-height:70px;font-size:27px}
+.hero>.call{position:absolute;right:max(20px,calc(50vw - 640px));top:30px}
 
 /* breaker panel */
-.power{background:#170b0b;color:#fff;position:relative;isolation:isolate;overflow:hidden}
-.power .room{position:absolute;inset:0;z-index:-1;filter:brightness(var(--lit,.42));transition:filter .5s}
-.power .room img{width:100%;height:100%;object-fit:cover}
+.power{background:#3d0404;color:#fff;position:relative;isolation:isolate;overflow:hidden}
+.power .room{position:absolute;top:0;left:max(20px,calc(50vw - 640px));right:max(20px,calc(50vw - 640px));bottom:0;z-index:-1}
+.power .room svg{position:absolute;right:0;top:0;width:560px;height:100%;overflow:visible}
+.power .room path{fill:none;stroke-width:9;stroke-linecap:round}
 .power .in{padding-block:clamp(56px,7vw,104px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,560px);gap:0 clamp(32px,6vw,96px)}
 .power .copy{align-self:end}.door{grid-column:2;grid-row:1/3;align-self:center}
 .power h2{font-size:clamp(46px,5.4vw,82px)}
-.power .copy,.say{background:rgba(23,8,8,.88);padding:clamp(22px,2.8vw,38px)}.power .copy{border-radius:8px 8px 0 0}
+.power .copy{padding-bottom:28px}.power .copy{border-radius:8px 8px 0 0}
 .power .copy p{font-size:19px;margin-top:16px}
-.say{grid-column:1;grid-row:2;border-top:2px dashed rgba(255,255,255,.4);border-radius:0 0 8px 8px;align-self:start}
+.say{grid-column:1;grid-row:2;border-top:2px dashed rgba(255,255,255,.4);padding-top:28px;align-self:start}
 .say q{display:block;quotes:none;font:400 clamp(25px,2.3vw,33px)/1.16 "Lilita One",sans-serif;color:var(--sun);min-height:3.5em;margin:4px 0 18px}
 .say small{font-size:16px}
 .door{background:linear-gradient(#aeb2b7,#8f949a);padding:16px;border-radius:10px;box-shadow:0 30px 60px rgba(0,0,0,.5)}
@@ -74,16 +75,16 @@ p{margin:0}ul{margin:0;padding:0;list-style:none}img{display:block;width:100%}a{
 .old p{font-size:19px;margin-top:18px;max-width:46ch}
 
 /* family */
-.fam .in{padding-block:clamp(56px,7vw,104px);display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:36px clamp(32px,6vw,90px);align-items:center}.fam .cols{grid-column:1/-1}
-.fam h2{font-size:clamp(44px,7.2vw,112px);max-width:14ch}
-.fam .cols{columns:2;column-gap:clamp(32px,6vw,90px);margin-top:0;font-size:20px}
+.fam .in{padding-block:clamp(56px,7vw,104px);display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:36px clamp(32px,6vw,90px);align-items:center}.fam .cols{grid-column:1}.oath{grid-column:2;grid-row:1/3}
+.fam h2{font-size:clamp(44px,6vw,92px);max-width:14ch}
+.fam .cols{columns:2;column-gap:36px;margin-top:0;font-size:20px}
 .fam .cols p{break-inside:avoid;margin-bottom:18px}
 .oath{background:var(--deep);color:#fff;border-radius:10px;padding:12px 26px}
 .oath li{padding:13px 0;font:400 22px/1.15 "Lilita One",sans-serif}.oath li+li{border-top:2px dashed rgba(255,255,255,.35)}
 
 /* towns */
 .towns{position:relative;color:#fff;isolation:isolate;background:var(--deep)}
-.towns>img{position:absolute;inset:0;height:100%;object-fit:cover;z-index:-1;opacity:.34}
+.towns>img{position:absolute;inset:0;height:100%;object-fit:cover;z-index:-1;object-position:50% 100%;opacity:.42}
 .towns .in{padding-block:clamp(60px,8vw,120px)}
 .towns h2{font-size:clamp(34px,3.6vw,54px)}
 .towns p.t{font:400 clamp(27px,3.5vw,54px)/1.22 "Lilita One",sans-serif;color:var(--sun);margin:22px 0 40px;max-width:26em}
@@ -96,28 +97,28 @@ footer .in{padding-block:26px;display:flex;flex-wrap:wrap;gap:8px 36px;justify-c
  .old{grid-template-columns:minmax(0,1fr)}.old img{min-height:0;height:270px}.old>div{padding:44px 20px 56px}
 }
 @media (max-width:760px){
- .hero{padding-top:12px}.hero .logo{width:200px}
+ .hero{padding-top:12px}.hero .logo{width:158px}
  .hero h1{font-size:28px;padding-inline:20px}
  .dial{font-size:41.5vw;line-height:.8;white-space:normal;margin-top:16px}
  .dial .a{font-size:50vw}.dial i{display:none}
  .crew{margin-top:0}.crew img{height:98vw;object-position:46% 30%}
  .crew .tag{left:20px;right:20px;bottom:-34px;max-width:none}
- .crew .call{display:none}
+ .hero>.call{display:none}
  .hero{padding-bottom:62px}
- .power .in{padding-inline:12px}
- .power .copy{padding:26px 20px}.say{padding:22px 20px 24px;border-top:0}.power h2{font-size:52px}
+ .power .in{padding-inline:12px}.power .room{display:none}
+ .power .copy{padding:0 8px 26px}.say{padding:26px 8px 0;border-top:0}.power h2{font-size:52px}
  .door{padding:9px;border-radius:0}.dead{padding:12px 8px 8px}
- .bk{gap:6px}.bk button{grid-template-columns:1fr 46px;font-size:15px;gap:6px;padding-left:9px;min-height:56px}
- .bk button:nth-child(even){grid-template-columns:46px 1fr;padding-right:7px}
- .bk i::after{width:17px;left:6px}.bk [aria-pressed=true] i::after{transform:translateX(17px)}
- .bk button:nth-child(even) i::after{left:23px}.bk button:nth-child(even)[aria-pressed=true] i::after{transform:translateX(-17px)}
+ .bk{gap:6px}.bk button,.bk button:nth-child(even){grid-template-columns:1fr;font-size:16px;gap:7px;padding:10px 10px 10px;white-space:nowrap}.bk i{width:100%;height:36px}.bk button:nth-child(even) i{order:1}
+ .bk i::after,.bk button:nth-child(even) i::after{width:calc(50% - 6px);left:6px}.bk [aria-pressed=true] i::after,.bk button:nth-child(even)[aria-pressed=true] i::after{transform:translateX(100%)}
  .price figure{max-width:320px;margin-inline:auto}
- .fam .in{grid-template-columns:minmax(0,1fr)}.fam .cols{columns:1;order:1}.oath{order:2}
+ .fam .in{grid-template-columns:minmax(0,1fr)}.fam .cols{columns:1;order:1}.oath{order:2;grid-column:1;grid-row:auto}
  .towns .call{width:100%}
  footer .in{flex-direction:column;padding-bottom:calc(88px + env(safe-area-inset-bottom))}
  .stick{display:block;position:fixed;inset:auto 0 0;z-index:9;background:var(--sun);padding:10px 12px calc(12px + env(safe-area-inset-bottom))}
  .stick .call{width:100%;min-height:56px;font-size:23px}
 }
+footer a[href^="tel"]{display:inline-block;font-weight:700;font-size:18px;min-width:130px}@media (max-width:760px){footer a[href^="tel"]{padding:10px 0;font-size:21px}}
+footer span a[href^="tel"]{padding:0!important}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -125,15 +126,15 @@ footer .in{padding-block:26px;display:flex;flex-wrap:wrap;gap:8px 36px;justify-c
 <main>
 <section class="hero" id="top">
  <img class="logo" src="/samples/wire-wiz/logo.png" alt="Wire Wiz Electrician Services logo: a lightning bolt in a graduation cap">
+ <a class="call" href="tel:+16096469473" target="_top">Call (609) 646-9473</a>
  <h1>Something sparking at 2&nbsp;a.m.? Mike’s crew picks&nbsp;up.</h1>
  <a class="dial" href="tel:+16096469473" target="_top" aria-label="Call 609 646 WIRE, that is 609 646 9473"><span class="a">646</span><i style="font-style:normal">-</i><span class="b">WIRE</span></a>
  <div class="crew"><img src="/samples/wire-wiz/darraghs.jpg" alt="Mike and Virginia Darragh in front of three Wire Wiz vans">
-  <p class="tag"><b>Mike and Virginia Darragh</b>Your neighbors with the lightning bolt on the van, in Egg Harbor Township since 1985. The vans list all their lines; every one spells WIRE.</p>
-  <a class="call" href="tel:+16096469473" target="_top">Call (609) 646-9473</a></div>
+  <p class="tag"><b>Mike and Virginia Darragh</b>Your neighbors with the lightning bolt on the van, in Egg Harbor Township since 1985. The vans list all their lines; every one spells WIRE.</p></div>
 </section>
 
 <section class="power" id="panel" style="--lit:.58">
- <div class="room" aria-hidden="true"><img src="/samples/wire-wiz/kitchen.jpg" alt="" loading="lazy"></div>
+ <div class="room" aria-hidden="true"><svg viewBox="0 0 560 800" preserveAspectRatio="none"><path d="M200-10C200 60 230 60 230 200V640C230 720 160 700 160 810" stroke="#febe11"/><path d="M250-10C250 70 280 60 280 200V640C280 720 300 730 300 810" stroke="#f4f0ea"/><path d="M300-10C300 80 330 70 330 200V640C330 730 420 700 420 810" stroke="#171010"/></svg></div>
  <div class="in">
   <div class="copy"><h2>Flip what’s wrong.</h2><p class="lead">Then call. With the job in hand, Wire Wiz can often give you a price right on the phone.</p></div>
   <div class="door"><div class="dead"><div class="top"><span>Wire Wiz house panel</span><span>Main on</span></div>
@@ -171,13 +172,13 @@ footer .in{padding-block:26px;display:flex;flex-wrap:wrap;gap:8px 36px;justify-c
  <div class="cols"><p>Mike learned the trade in his father’s Philadelphia-area company, Darragh &amp; Sons. He became a master electrician in 1985 and opened Wire Wiz the same year.</p><p>He and Virginia still own it and still run it. Nobody shows up to sell you a service contract. You get the electrical work you need, priced up front, and the job isn’t finished until you say it is.</p><p>Their customers have left 346 Google reviews, and the average is 4.9 stars.</p></div>
 </div></section>
 
-<section class="towns"><img src="/samples/wire-wiz/beach-house.jpg" alt="" aria-hidden="true" loading="lazy"><div class="in">
+<section class="towns"><img src="/samples/wire-wiz/shore-roofs.jpg" alt="" aria-hidden="true" loading="lazy"><div class="in">
  <h2>The vans go to</h2>
  <p class="t">Absecon, Atlantic City, Brigantine, Egg Harbor Township, Galloway, Linwood, Longport, Margate, Marmora, Mays Landing, Northfield, Ocean City, Pleasantville, Somers Point and Ventnor.</p>
  <div class="end"><a class="call y" href="tel:+16096469473" target="_top">Call (609) 646-9473</a><span>Open 24 hours, all seven days. Same-day service and emergency repairs.</span></div>
 </div></section>
 </main>
-<footer><div class="in"><span>Wire Wiz Electrician Services</span><a href="https://www.google.com/maps/dir/?api=1&destination=321+Island+Ln,+Egg+Harbor+Township,+NJ+08234" target="_top">321 Island Ln, Egg Harbor Township, NJ 08234</a></div></footer>
+<footer><div class="in"><span>Wire Wiz Electrician Services</span><span>Open 24 hours, <a href="tel:+16096469473" target="_top">(609) 646-9473</a></span><a href="https://www.google.com/maps/dir/?api=1&destination=321+Island+Ln,+Egg+Harbor+Township,+NJ+08234" target="_top">321 Island Ln, Egg Harbor Township, NJ 08234</a></div></footer>
 <div class="stick" data-callbar><a class="call" href="tel:+16096469473" target="_top">Call 646-WIRE, day or night</a></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
@@ -189,7 +190,7 @@ footer .in{padding-block:26px;display:flex;flex-wrap:wrap;gap:8px 36px;justify-c
  var all=[].slice.call(box.querySelectorAll('button'));
  function read(){
   var on=all.filter(function(b){return b.getAttribute('aria-pressed')==='true'}),w=on.map(function(b){return b.dataset.say});
-  room.style.setProperty('--lit',Math.min(1,.34+on.length*.12));
+  room.style.setProperty('--on',on.length);
   var said=w.length>3?w.slice(0,2).concat((w.length-2)+' other things'):w;
   line.textContent=w.length?'“Hi, I need '+(said.length>1?said.slice(0,-1).join(', ')+' and '+said[said.length-1]:said[0])+'.”':'“Hi, half my house is dark.”';
  }
