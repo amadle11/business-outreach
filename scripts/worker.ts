@@ -624,8 +624,8 @@ async function fixWithClaude(client: Anthropic, b: Business, html: string, notes
       {
         role: "user",
         content: [
-          { type: "text", text: "Your sample, desktop (full length):" }, img(d.full),
-          { type: "text", text: "Your sample, phone (full length):" }, img(m.full),
+          { type: "text", text: "Your sample, desktop, top to bottom in pieces:" }, ...d.parts.map(img),
+          { type: "text", text: "Your sample, phone, top to bottom in pieces:" }, ...m.parts.map(img),
           {
             type: "text",
             text: `This sample for ${b.name} (${b.category ?? "local business"}, ${b.city ?? ""} NJ) did not pass the final quality check:\n\n${notes}\n\nIts design brief: ${samples.find((s) => s.id === b.id)?.brief ?? b.design_brief ?? "see the page"}\n\nFix every problem at its cause and look for others like it. If it looks like another sample, change the layout, section order or colors for real, not by a shade. Keep what already works. Add no new facts, prices, claims or image addresses. Answer in the required output format with the complete corrected HTML document.\n\nThe current HTML:\n\n${html}`,

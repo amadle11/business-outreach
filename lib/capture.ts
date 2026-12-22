@@ -10,7 +10,8 @@ import type { Print } from "./uniqueness";
  *  - Only our own frame (data-custom-site) counts. Netlify's free plan adds a "Powered by Netlify" badge in a frame
  *    of its own, and the check once judged that badge instead of the sample.
  */
-export type Capture = { view: string; full: string; checks: string[]; html: string; print: Print | null };
+/** `parts` is the full page cut into screen-sized pieces: a whole phone page in one picture is too tall for the reviewer (8000px) and shrinks to nothing. */
+export type Capture = { view: string; full: string; parts: string[]; checks: string[]; html: string; print: Print | null };
 
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
@@ -91,7 +92,16 @@ export async function captureHtml(browser: Browser, html: string, phone: boolean
         captureBeyondViewport: true,
       }),
     ).toString("base64");
-    return { view, full, checks, html, print };
+    const parts: string[] = [];
+    const width = phone ? 390 : 1440;
+    const end = Math.min(h, phone ? 9000 : 7500);
+    for (let y = 0; y < end; y += 1500)
+      parts.push(
+        Buffer.from(
+          await page.screenshot({ type: "jpeg", quality: 70, clip: { x: 0, y, width, height: Math.min(1500, end - y) }, captureBeyondViewport: true }),
+        ).toString("base64"),
+      );
+    return { view, full, parts, checks, html, print };
   } finally {
     await page.close();
   }
