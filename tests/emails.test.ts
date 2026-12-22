@@ -37,3 +37,16 @@ test("picks the owner's address, never the web designer's", async () => {
   assert.match(only.why, /web designer/);
   assert.deepEqual(bestEmail([], "https://x.com"), { email: null, why: "" });
 });
+
+test("an address at another business's domain is not theirs (a diner's site linking a wine store, Dec 22)", async () => {
+  const { emailOwner, bestEmail } = await import("../lib/audit");
+  const diner = { name: "Surfside West Diner", listed_website: "https://surfsidewest.com" };
+  assert.equal(emailOwner("orders@centennialwineandspirits.com", diner), "other");
+  assert.equal(emailOwner("info@surfsidewest.com", diner), "own");
+  assert.equal(emailOwner("eliteauto@aol.com", { name: "Elite Complete Auto Care", listed_website: "eliteautobodyinc.com" }), "mailbox");
+  assert.equal(emailOwner("office@awirewiz.com", { name: "Wire Wiz Electrician Services", listed_website: "wirewizelectricianservices.com" }), "named");
+  const r = bestEmail(["orders@centennialwineandspirits.com"], "https://surfsidewest.com", "Surfside West Diner");
+  assert.equal(r.email, null);
+  assert.match(r.why, /another business's address .*centennialwineandspirits\.com/);
+  assert.equal(bestEmail(["orders@centennialwineandspirits.com", "surfsidewest@gmail.com"], "https://surfsidewest.com", "Surfside West Diner").email, "surfsidewest@gmail.com");
+});

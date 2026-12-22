@@ -177,7 +177,7 @@ async function findEmails(browser: Browser, rows: Business[]) {
     } catch (e) {
       note = `their website didn't load (${(e as Error).message.slice(0, 80)})`;
     }
-    const pick = bestEmail(found, site);
+    const pick = bestEmail(found, site, b.name);
     if (pick.email) note = pick.why;
     else if (pick.why) note = pick.why;
     await api("POST", "", { type: "email", id: b.id, email: pick.email, note });

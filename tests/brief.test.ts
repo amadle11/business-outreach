@@ -66,8 +66,15 @@ test("the brief matches the dashboard: ready samples without an email and new le
   m = await summaryText([]);
   assert.match(m.subject, /1 to approve/);
   assert.match(m.text, /NJ Cleaning, .*\(to info@njcleaning\.example\)/);
+  assert.doesNotMatch(m.text, /Check this address/);
+  // An address at an unrelated business's domain gets a warning before you approve.
+  const [bud] = await all<{ id: number }>("SELECT id FROM businesses WHERE name=?", ["Bud's Outboard Marine"]);
+  await saveEmail(bud.id, "orders@centennialwineandspirits.example", "on their website");
+  m = await summaryText([]);
+  assert.match(m.text, /Check this address before approving: centennialwineandspirits\.example doesn't look like Bud's Outboard Marine's own/);
+  assert.match(m.html, /Check this address before approving/);
   const r = JSON.stringify(await report(["nj cleaning"]));
   assert.doesNotMatch(r, /info@/);
-  assert.match(r, /"emailDomain":"njcleaning\.example","emailMatchesSite":true/);
+  assert.match(r, /"emailDomain":"njcleaning\.example","emailOwner":"own","emailMatchesSite":true/);
   assert.match(r, /"lookup":\[\{[^\]]*"name":"NJ Cleaning"/);
 });

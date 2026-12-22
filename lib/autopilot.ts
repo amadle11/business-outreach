@@ -1,3 +1,4 @@
+import { emailOwner } from "./audit";
 import { all, logEvent, one } from "./db";
 import { setStatus } from "./businesses";
 import { notifySelf, sendApproved, type SendSummary } from "./send";
@@ -165,6 +166,12 @@ export async function summaryText(picked: string[]) {
   ))?.n ?? 0;
   const newWithEmail = pool;
 
+  // An address at another business's domain (an ad or partner link on their site) is flagged before you approve.
+  const suspect = (b: Business) =>
+    b.email && emailOwner(b.email, b) === "other"
+      ? `Check this address before approving: ${b.email.split("@")[1]} doesn't look like ${b.name}'s own. Fix it on the lead's page if it's wrong.`
+      : null;
+
   // What to do today: plain instructions, first thing in the email.
   const todo: string[] = [];
   if (toApprove.length)
@@ -220,7 +227,7 @@ export async function summaryText(picked: string[]) {
   if (toApprove.length) {
     T.push("", `SAMPLES TO APPROVE (${toApprove.length})`);
     for (const b of toApprove)
-      T.push(`- ${b.name}, ${b.city ?? ""} (to ${b.email})`, `  See it: ${previewUrl(b)}`, `  Approve: ${decisionLink(app, b.id, "approve")}`, `  Skip: ${decisionLink(app, b.id, "skip")}`);
+      T.push(`- ${b.name}, ${b.city ?? ""} (to ${b.email})`, ...(suspect(b) ? [`  ${suspect(b)}`] : []), `  See it: ${previewUrl(b)}`, `  Approve: ${decisionLink(app, b.id, "approve")}`, `  Skip: ${decisionLink(app, b.id, "skip")}`);
   }
   if (replies.length) {
     T.push("", `REPLIES (${replies.length})`);
@@ -244,6 +251,7 @@ export async function summaryText(picked: string[]) {
 <div style="font-size:14px;color:#555;margin:0 0 10px">${h(b.category ?? "Business")} in ${h(b.city ?? "")}</div>
 ${issues.length ? `<div style="font-size:13px;color:#555;margin:0 0 10px">Their site now: ${h(issues.join(". "))}.</div>` : ""}
 <div style="font-size:13px;color:#555;margin:0 0 14px">Goes to ${h(b.email!)}. <a href="${previewUrl(b)}" style="color:#1a56db">Open the sample</a></div>
+${suspect(b) ? `<div style="font-size:13px;color:#9a3412;background:#fff7ed;border-radius:8px;padding:8px 10px;margin:0 0 14px">${h(suspect(b)!)}</div>` : ""}
 ${btn(decisionLink(app, b.id, "approve"), "Approve", true)}&nbsp;&nbsp;${btn(decisionLink(app, b.id, "skip"), "Skip", false)}
 </td></tr></table>`;
     })
