@@ -64,7 +64,7 @@ Fail it outright, whatever the score, for any of these (list them in "fails"):
 - filler copy that would fit any business
 - text that is hard to read over a photo or color
 - more than one competing main call to action on the first screen
-Pinned call bars are left out of the full-page pictures. Animation may leave small differences between pictures.
+Pinned call bars are left out of the full-page pictures; the strip of empty space at the very bottom of the phone page is where that bar sits, so it is not a flaw. Animation may leave small differences between pictures.
 
 Reply with only JSON: {"score": n, "fails": ["..."], "problems": ["specific, fixable problem with where it is", ...], "strengths": "one sentence", "summary": "one sentence"}`;
 

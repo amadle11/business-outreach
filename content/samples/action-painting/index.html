@@ -51,9 +51,10 @@ header nav a{text-decoration:none;padding:12px 0;border-bottom:3px solid transpa
 .hint{font-size:17px;padding-top:12px;max-width:none}
 
 .under{background:var(--ink);color:#fff;transition:background-color .7s;padding:clamp(64px,8vw,116px) 0}
-.wall91{display:grid;grid-template-columns:91fr 9fr;height:clamp(210px,32vw,440px)}
+.wall91{display:grid;grid-template-columns:91fr 9fr;height:clamp(210px,28vw,400px)}
 .wall91 .raw{position:relative;overflow:hidden}
-.wall91 .raw img{object-position:50% 34%}
+.wall91 .raw{display:grid;grid-template-columns:7fr 5fr;gap:8px}.wall91 .raw img{min-height:0;height:100%}
+.wall91 .wet{display:grid;place-items:center;font:400 clamp(24px,3.6vw,54px)/1 "Rozha One",serif;color:var(--on-shutter)}
 .wall91 .wet{background:var(--shutter);transition:background-color .7s;transform-origin:left}
 .scale{display:grid;grid-template-columns:91fr 9fr;font-weight:700;padding-top:10px}
 .scale span:last-child{text-align:right;white-space:nowrap;direction:rtl}
@@ -70,13 +71,12 @@ header nav a{text-decoration:none;padding:12px 0;border-bottom:3px solid transpa
 .places li small{display:block;font:500 16px/1.3 "Alegreya Sans",sans-serif;margin-top:4px}
 
 .jobs{background:var(--trim);transition:background-color .7s;padding:clamp(60px,8vw,110px) 0}
-.row{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,3fr) minmax(0,5fr);gap:clamp(24px,3.4vw,52px);align-items:start}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,3.4vw,52px);align-items:start}
 .row + .row{margin-top:clamp(56px,7vw,100px)}
-.row.in{grid-template-columns:minmax(0,5fr) minmax(0,3fr) minmax(0,4fr)}
 .row h2{font-size:clamp(42px,5vw,74px);margin-bottom:20px}
 .row li{padding:9px 0;font-size:21px;line-height:1.3;font-weight:500}
 .row figure{margin:0}.row figcaption{font-size:17px;padding-top:9px}
-.r1{aspect-ratio:3/4}.r2{aspect-ratio:4/3}.r3{aspect-ratio:1}
+.r1,.r2{aspect-ratio:1/1.08}
 
 .andrzej .w{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(30px,5vw,84px);padding:clamp(64px,9vw,130px) 0;align-items:center}
 .andrzej figure{margin:0;background:var(--trim);padding:14px;transition:background-color .7s}
@@ -89,11 +89,12 @@ header nav a{text-decoration:none;padding:12px 0;border-bottom:3px solid transpa
 
 .last{background:var(--shutter);color:var(--on-shutter);transition:background-color .7s}
 .last .lace{color:var(--wall);transform:none}
-.last .w{padding:clamp(48px,7vw,96px) 0 clamp(56px,7vw,96px)}
+.last .w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:30px 60px;align-items:center;padding:clamp(48px,7vw,96px) 0 clamp(56px,7vw,96px)}
 .last h2{font-size:clamp(40px,5vw,72px);max-width:18ch}
-.last .tel{display:inline-block;font:400 clamp(44px,10.4vw,158px)/1.05 "Rozha One",serif;text-decoration:none;margin:18px 0 20px;white-space:nowrap}
+.last .tel{display:inline-block;font:400 clamp(44px,7.4vw,112px)/1.05 "Rozha One",serif;text-decoration:none;margin:18px 0 20px;white-space:nowrap}
 .last .tel:hover{text-decoration:underline;text-decoration-thickness:6px;text-underline-offset:.12em}.last .tel:active{opacity:.75}
 .last p{font-size:20px}
+.last figure{margin:0;background:var(--trim);padding:12px 12px 14px;color:var(--ink)}.last figure img{aspect-ratio:8/7;height:auto}.last figcaption{font-size:17px;padding-top:10px}
 footer{background:var(--ink);color:#fff;transition:background-color .7s}
 footer .w{display:flex;flex-wrap:wrap;gap:8px 40px;justify-content:space-between;padding:26px 0;font-size:17px}
 .bar{display:none}
@@ -102,23 +103,25 @@ footer .w{display:flex;flex-wrap:wrap;gap:8px 40px;justify-content:space-between
  body{font-size:18px}
  header nav{display:none}header .w{min-height:58px}.name{font-size:21px}.lace{height:18px}
  .hero .w{grid-template-columns:minmax(0,1fr);gap:26px;padding:14px 0 44px}
- .hero h1{font-size:clamp(46px,13.6vw,62px)}
+ .hero h1{font-size:clamp(42px,12vw,56px)}
  .hero .say{font-size:20px;margin:16px 0 22px;max-width:none}
  .hero .btn{width:100%}
- .frame{margin-inline:-20px;padding:10px 10px 16px;order:-1}
- .frame .pic{aspect-ratio:1/.82}
+ .hero .w>div:first-child{display:contents}.hero .w{gap:18px}.hero h1{order:0}.frame{order:1}.hero .say{order:2;margin:4px 0 0}.hero .btn{order:3}
+ .frame{margin-inline:-20px;padding:10px 10px 16px}
+ .frame .pic{aspect-ratio:1/.72}
  .pick{gap:8px}.pick span{font-size:15px}.chips{height:30px}
  .under .two,.andrzej .w{grid-template-columns:minmax(0,1fr)}
  .under .two{gap:18px;padding-top:26px}
  .wall91{margin-inline:-20px;height:230px}
  .row,.row.in{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
  .row .txt{grid-column:1/-1}.row.in .txt{order:-1}
- .r1,.r2,.r3{aspect-ratio:4/5}
+ .r1,.r2{aspect-ratio:4/5}
  .row figcaption{font-size:16px}
+ .last .w{grid-template-columns:minmax(0,1fr)}.last .tel{font-size:12vw}
  .places{gap:8px}.places li{padding:11px 14px;font-size:21px}
  .bar{display:block;position:fixed;inset:auto 0 0;z-index:9;background:var(--trim);padding:10px 14px calc(12px + env(safe-area-inset-bottom));transition:background-color .7s}
  .bar .btn{width:100%;min-height:54px}
- footer .w{flex-direction:column;padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+ footer .w{flex-direction:column;padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -151,7 +154,7 @@ footer .w{display:flex;flex-wrap:wrap;gap:8px 40px;justify-content:space-between
 
 <section class="under" id="prep"><div class="w">
  <h2>91% of a good paint job is the part you never see.</h2>
- <div class="wall91"><div class="raw"><img src="/samples/action-painting/plaster.jpg" alt="One of the crew opening up a cracked plaster ceiling before repairing it" loading="lazy"></div><div class="wet" aria-hidden="true"></div></div>
+ <div class="wall91"><div class="raw"><img src="/samples/action-painting/plaster.jpg" alt="One of the crew opening up a cracked plaster ceiling before repairing it" loading="lazy"><img src="/samples/action-painting/prep.jpg" alt="Prep work under way on one of the crew’s jobs" loading="lazy"></div><div class="wet">9%</div></div>
  <div class="scale"><span>Scraping, patching, sanding, priming</span><span>Paint</span></div>
  <div class="two"><p>Salt air and a hundred years of old coats don’t hold new paint. So most of our time goes into the surface: cracked plaster, water and smoke stains, tired shutters, wood that has let go.</p><p>It is slow work, and it takes people who pay attention. We are also an EPA certified renovation firm, which matters when the layers underneath are older than you are.</p></div>
 </div></section>
@@ -185,10 +188,11 @@ footer .w{display:flex;flex-wrap:wrap;gap:8px 40px;justify-content:space-between
  <dl><dt>Google</dt><dd>5.0 stars, from 5 reviews</dd><dt>New Jersey HIC</dt><dd>13VH00455600</dd><dt>EPA certificate</dt><dd>NAT-118529-3</dd><dt>Insurance</dt><dd>Fully insured</dd></dl></div>
 </div></section>
 
-<section class="last"><div class="w">
+<section class="last"><div class="w"><div>
  <h2>Tell us what the house is made of.</h2>
  <a class="tel" href="tel:+16098848270" target="_top">(609) 884-8270</a>
- <p>Call anytime. Andrzej will come look at it, and the estimate is free.</p>
+ <p>Call anytime. Andrzej will come look at it, and the estimate is free.</p></div>
+ <figure><img src="/samples/action-painting/washington-street.jpg" alt="A finished house on Washington Street with the Action Painting sign on the lawn" loading="lazy"><figcaption>Look for our sign on the lawn.</figcaption></figure>
 </div></section>
 </main>
 <footer><div class="w"><span>Action Painting &amp; Restoration LLC</span><a href="https://www.google.com/maps/dir/?api=1&destination=15+Wayne+Ave,+Cape+May+Court+House,+NJ+08210" target="_top">15 Wayne Ave, Cape May Court House, NJ 08210</a></div></footer>
@@ -198,6 +202,7 @@ footer .w{display:flex;flex-wrap:wrap;gap:8px 40px;justify-content:space-between
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
 <script src="https://unpkg.com/lenis@1/dist/lenis.min.js"></script>
 <script>
+(function(){var b=document.querySelector('[data-callbar]'),c=document.querySelector('.hero .btn');if(!window.IntersectionObserver)return;b.style.transition='transform .25s';new IntersectionObserver(function(e){b.style.transform=e[0].isIntersecting?'translateY(110%)':''}).observe(c)})();
 (function(){
  var calm=matchMedia('(prefers-reduced-motion: reduce)').matches,g=window.gsap&&!calm?window.gsap:null,lenis=null;
  var img=document.getElementById('house'),roller=document.querySelector('.roller'),btns=[].slice.call(document.querySelectorAll('[data-pick]'));
