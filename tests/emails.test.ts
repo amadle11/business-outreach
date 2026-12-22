@@ -51,6 +51,21 @@ test("an address at another business's domain is not theirs (a diner's site link
   assert.equal(bestEmail(["orders@centennialwineandspirits.com", "surfsidewest@gmail.com"], "https://surfsidewest.com", "Surfside West Diner").email, "surfsidewest@gmail.com");
 });
 
+test("the send step refuses a broken or someone else's address, and trusts one Anthony typed (Muse, Dec 22)", async () => {
+  const { emailIssue } = await import("../lib/email-gate");
+  const emailProblem = (b: { name: string; email: string; listed_website: string; email_note?: string }) => emailIssue({ email_note: null, ...b })?.reason ?? null;
+  const diner = { name: "Surfside West Diner", listed_website: "https://surfsidewest.com" };
+  assert.match(emailProblem({ ...diner, email: "sommeliers@centennialwineandspirits.com" })!, /another business's address/);
+  assert.equal(emailProblem({ ...diner, email: "sommeliers@centennialwineandspirits.com", email_note: "entered by you" }), null);
+  assert.match(emailProblem({ name: "NJ Cleaning LLC", listed_website: "mynjcleaningservices.com", email: "mailto.info@mynjcleaningservices.com" })!, /"mailto" stuck/);
+  assert.equal(emailProblem({ name: "NJ Cleaning LLC", listed_website: "mynjcleaningservices.com", email: "info@mynjcleaningservices.com" }), null);
+  // A personal mailbox stays out until it's seen on their site or confirmed.
+  const elite = { name: "Elite Complete Auto Care", listed_website: "eliteautobodyinc.com", email: "eliteauto@aol.com" };
+  assert.match(emailProblem(elite)!, /personal aol\.com address/);
+  assert.equal(emailProblem({ ...elite, email_note: "on their website" }), null);
+  assert.equal(emailProblem({ name: "Wire Wiz Electrician Services", listed_website: "wirewizelectricianservices.com", email: "office@awirewiz.com" }), null);
+});
+
 test("a mistyped mailto link never becomes part of the address (Dec 22)", () => {
   // The footer link has a dot where the colon belongs, so "mailto.info@" was saved.
   const footer = '<a href="http://mailto.info@bobscleaning.test">info@bobscleaning.test</a>';

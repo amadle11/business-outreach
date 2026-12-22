@@ -30,7 +30,7 @@ export function emailIssue(b: Lead): EmailIssue | null {
   const e = b.email.trim().toLowerCase();
   if (!SHAPE.test(e) || e.includes("..")) return { reason: "the saved address isn't a valid email address", canConfirm: false };
   if (NOBODY.test(e)) return { reason: "nobody reads that address (it's an automatic one)", canConfirm: false };
-  if (b.email_confirmed) return null;
+  if (b.email_confirmed || b.email_note === "entered by you") return null;
   const dom = e.split("@")[1];
   const owner = emailOwner(e, b);
   if (owner === "other") return { reason: `${dom} looks like another business's address, not ${b.name}'s`, canConfirm: true };

@@ -90,6 +90,8 @@ function getClient(): Client {
 
 // Columns added after the first release. SQLite has no "ADD COLUMN IF NOT EXISTS", so failures are ignored.
 const MIGRATIONS = [
+  // Dec 22: addresses saved with "mailto." or "mailto:" in front (they bounce). Safe to run every start.
+  "UPDATE businesses SET email=lower(substr(email, 8)), updated_at=datetime('now') WHERE lower(email) LIKE 'mailto.%' OR lower(email) LIKE 'mailto:%'",
   "ALTER TABLE businesses ADD COLUMN lead_type TEXT NOT NULL DEFAULT 'no_site'",
   "ALTER TABLE businesses ADD COLUMN site_score INTEGER",
   "ALTER TABLE businesses ADD COLUMN site_issues TEXT",

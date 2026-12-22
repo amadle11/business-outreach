@@ -129,6 +129,8 @@ export async function saveLead(formData: FormData) {
       if ((old?.email ?? "") !== v) {
         sets.push("email_confirmed=?");
         args.push(v ? 1 : 0);
+        // An address typed in here is Anthony's own call, so the send step trusts it. Saving other fields doesn't count.
+        sets.push(`email_note=${v ? "'entered by you'" : "NULL"}`);
       }
     }
     sets.push(`${f}=?`);

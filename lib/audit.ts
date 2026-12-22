@@ -98,6 +98,20 @@ const safeDecode = (s: string) => {
   }
 };
 
+/**
+ * One address, cleaned: lower case, no "mailto:" or "mailto." in front (Dec 22: NJ Cleaning's was saved as
+ * "mailto.info@..." and would have bounced), no stray punctuation or encoded spaces. Null when it isn't an address.
+ */
+export function cleanEmail(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  let e = safeDecode(String(raw)).trim().toLowerCase();
+  e = e.replace(/^[\s<("'\[]+|[\s>)"'\].,;:]+$/g, "");
+  // "http://mailto.info@shop.com" is a mistyped mailto link: the address is info@shop.com (Dec 22).
+  e = e.replace(/^(?:https?:\/\/)?(?:mailto|e-?mail)(?:[:.]|%3a)+/, "");
+  e = e.replace(/\?.*$/, "");
+  return /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,10}$/.test(e) && !/^[._-]|\.\.|[._-]@/.test(e) ? e : null;
+}
+
 export function extractEmails(raw: string): string[] {
   const html = decodeEntities(raw);
   const found = new Set<string>();
@@ -114,10 +128,7 @@ export function extractEmails(raw: string): string[] {
   // "info [at] shop [dot] com"
   for (const m of text.matchAll(/([A-Z0-9._%+-]+)\s*[[(]\s*at\s*[\])]\s*([A-Z0-9-]+)(?:\s*[[(]\s*dot\s*[\])]\s*|\.)([A-Z]{2,10})\b/gi))
     found.add(`${m[1]}@${m[2]}.${m[3]}`);
-  return [...found]
-    // "http://mailto.info@shop.com" is a mistyped mailto link: the address is info@shop.com (Dec 22).
-    .map((e) => e.toLowerCase().replace(/^(?:https?:\/\/)?mailto[:.]/, ""))
-    .filter((e, i, list) => /^[^@\s/:]+@[^@\s]+\.[a-z]{2,10}$/.test(e) && !IGNORE_EMAIL.test(e) && list.indexOf(e) === i);
+  return [...new Set([...found].map(cleanEmail).filter((e): e is string => !!e && !IGNORE_EMAIL.test(e)))];
 }
 
 const emailHost = (u: string) => new URL(/^https?:/i.test(u) ? u : `http://${u}`).host.replace(/^www\./, "");
