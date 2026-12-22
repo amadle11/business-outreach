@@ -4,16 +4,12 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import {
   approveLeads,
-  approvedIds,
   rebuildSites,
   removeLeads,
-  sendNow,
   unreviewLeads,
   updateEmail,
-  useTemplateSite,
 } from "../actions";
 import type { Review } from "@/lib/types";
-import type { SendSummary } from "@/lib/send";
 import { Icon, ICONS } from "@/components/icons";
 
 export type BoardLead = {
@@ -41,18 +37,18 @@ export type BoardLead = {
   custom: boolean;
   buildError: string | null;
   buildAttempts: number;
-  buildNotes: string | null;
+  brief: string | null;
+  qa: string | null;
+  qaScore: number | null;
+  qaNotes: string | null;
 };
 
 type Stage = "recommended" | "building" | "ready";
 const CH_LABEL = { email: "Email", postcard: "Postcard", call: "Call", none: "No way to reach" };
 
-export default function Board({ stage, leads, live }: { stage: Stage; leads: BoardLead[]; live: boolean }) {
+export default function Board({ stage, leads }: { stage: Stage; leads: BoardLead[] }) {
   const [sel, setSel] = useState<Set<number>>(new Set());
   const [pending, start] = useTransition();
-  const [confirming, setConfirming] = useState(false);
-  const [result, setResult] = useState<SendSummary | null>(null);
-  const [progress, setProgress] = useState<string | null>(null);
   useShortcuts();
 
   const counts = useMemo(
@@ -64,7 +60,6 @@ export default function Board({ stage, leads, live }: { stage: Stage; leads: Boa
     }),
     [leads],
   );
-  const sendCount = counts.email + counts.call + counts.postcard;
 
   const toggle = (id: number) =>
     setSel((s) => {
@@ -81,40 +76,8 @@ export default function Board({ stage, leads, live }: { stage: Stage; leads: Boa
       setSel(new Set());
     });
 
-  const send = () =>
-    start(async () => {
-      const list = await approvedIds();
-      const total: SendSummary = { emailed: 0, postcards: 0, calls: 0, tests: 0, skipped: [], errors: [] };
-      for (let i = 0; i < list.length; i += 3) {
-        setProgress(`Sending ${Math.min(i + 3, list.length)} of ${list.length}…`);
-        const r = await sendNow(list.slice(i, i + 3));
-        total.emailed += r.emailed;
-        total.postcards += r.postcards;
-        total.calls += r.calls;
-        total.tests += r.tests;
-        total.skipped.push(...r.skipped);
-        total.errors.push(...r.errors);
-      }
-      setProgress(null);
-      setResult(total);
-      setConfirming(false);
-    });
-
   return (
     <div className="stack">
-      {result && (
-        <div className="card ok">
-          <b>
-            Sent: {result.emailed} emailed, {result.calls} added to your <Link href="/calls">call list</Link>
-            {result.postcards ? `, ${result.postcards} postcards` : ""}
-            {result.tests ? ` (${result.tests} practice sends went to you)` : ""}.
-          </b>
-          {result.skipped.map((x) => <div key={x.name} className="small">Skipped {x.name}: {x.reason}</div>)}
-          {result.errors.map((x) => <div key={x.name} className="small err">Failed {x.name}: {x.error}</div>)}
-          <div className="small">They&apos;re now under <Link href="/pipeline?stage=reached">Reached out</Link>.</div>
-        </div>
-      )}
-
       {leads.length > 0 && (
         <div className="toolbar">
           <label className="row gap small" style={{ cursor: "pointer" }}>
@@ -146,17 +109,10 @@ export default function Board({ stage, leads, live }: { stage: Stage; leads: Boa
         <LeadCard key={l.id} l={l} i={i} selected={sel.has(l.id)} onToggle={() => toggle(l.id)} busy={pending} start={start} />
       ))}
 
-      {(ids.length > 0 || (stage === "ready" && sendCount > 0)) && (
+      {ids.length > 0 && (
         <div className="actionbar">
           <div style={{ flex: 1, minWidth: 180 }}>
-            {ids.length > 0 ? (
-              <b>{ids.length} selected</b>
-            ) : (
-              <>
-                <b>{sendCount} ready to go</b>
-                <div className="small muted">{live ? "Live: emails go to the businesses." : "Practice mode: every email comes to you instead."}</div>
-              </>
-            )}
+            <b>{ids.length} selected</b>
           </div>
           {ids.length > 0 && stage === "recommended" && (
             <>
@@ -169,7 +125,6 @@ export default function Board({ stage, leads, live }: { stage: Stage; leads: Boa
           {ids.length > 0 && stage === "building" && (
             <>
               <button className="btn" disabled={pending} onClick={() => bulk(unreviewLeads)}>Cancel build</button>
-              <button className="btn" disabled={pending} onClick={() => bulk(useTemplateSite)}>Use basic site</button>
             </>
           )}
           {ids.length > 0 && stage === "ready" && (
@@ -177,20 +132,6 @@ export default function Board({ stage, leads, live }: { stage: Stage; leads: Boa
               <button className="btn" disabled={pending} onClick={() => bulk(unreviewLeads)}>Move back</button>
               <button className="btn" disabled={pending} onClick={() => bulk(rebuildSites)}>Rebuild</button>
             </>
-          )}
-          {ids.length === 0 && stage === "ready" && (
-            !confirming ? (
-              <button className="btn accent big" disabled={pending} onClick={() => setConfirming(true)}>
-                <Icon d={ICONS.send} size={16} /> Send all {sendCount}
-              </button>
-            ) : (
-              <>
-                <button className="btn" onClick={() => setConfirming(false)} disabled={pending}>Cancel</button>
-                <button className="btn accent big" disabled={pending} onClick={send}>
-                  {pending ? progress || "Sending…" : live ? `Yes, send ${sendCount} for real` : `Yes, send ${sendCount} (practice)`}
-                </button>
-              </>
-            )
           )}
         </div>
       )}
@@ -223,7 +164,7 @@ function LeadCard({
       tabIndex={0}
       data-lead={l.id}
       data-status={l.status}
-      data-href={`/p/${l.slug}`}
+      data-href={l.custom ? `/p/${l.slug}` : `/leads/${l.id}`}
       aria-label={l.name}
     >
       <div className="lead-thumbs">
@@ -241,9 +182,11 @@ function LeadCard({
           )}
         </figure>
         <figure>
-          <figcaption className="after">{l.status === "new" ? "Draft" : "Ours"}</figcaption>
+          <figcaption className="after">Ours</figcaption>
           {l.status === "queued" ? (
             <div className="frame building sm"><span className="pill violet"><span className="dot live" /> Building</span></div>
+          ) : !l.custom ? (
+            <div className="frame none sm"><Icon d={ICONS.hammer} size={18} /><span>Not built yet</span></div>
           ) : (
             <a className="frame sm" href={`/p/${l.slug}`} target="_blank" rel="noreferrer" title="Open our homepage">
               <iframe src={`/p/${l.slug}`} loading="lazy" tabIndex={-1} title={`${l.name} preview`} />
@@ -280,6 +223,12 @@ function LeadCard({
           {l.mapsUrl && <a href={l.mapsUrl} target="_blank" rel="noreferrer" className="cpill"><Icon d={ICONS.map} size={13} />Maps</a>}
           <span className={`cpill ch-${l.channel}`}>{CH_LABEL[l.channel]}</span>
         </div>
+        {l.status === "approved" && !l.isSample && (
+          <div className="small">
+            {l.qa === "passed" ? <span className="pill green">Quality {l.qaScore}/10</span> : l.qa === "failed" ? <span className="pill red">Held back{l.qaScore ? `, ${l.qaScore}/10` : ""}</span> : <span className="pill">In the quality check</span>}{" "}
+            <span className="muted">{l.qa === "failed" ? l.qaNotes?.slice(0, 220) : l.brief}</span>
+          </div>
+        )}
         {l.status === "queued" && l.buildError && <div className="small err">Last try: {l.buildError}</div>}
       </div>
 
@@ -294,13 +243,12 @@ function LeadCard({
         )}
         {l.status === "queued" && (
           <>
-            <button className="btn" disabled={busy} onClick={() => start(() => useTemplateSite([l.id]))}>Use basic site</button>
             <button className="btn ghost" disabled={busy} onClick={() => start(() => unreviewLeads([l.id]))}>Cancel</button>
           </>
         )}
         {l.status === "approved" && (
           <>
-            <a className="btn primary" href={`/p/${l.slug}`} target="_blank" rel="noreferrer"><Icon d={ICONS.eye} size={14} /> Check homepage</a>
+            {l.custom && <a className="btn primary" href={`/p/${l.slug}`} target="_blank" rel="noreferrer"><Icon d={ICONS.eye} size={14} /> See the sample</a>}
             <Link className="btn" href={`/leads/${l.id}`}>Preview message</Link>
             {!l.isSample && <button className="btn ghost" disabled={busy} onClick={() => start(() => rebuildSites([l.id]))}><Icon d={ICONS.refresh} size={14} /> Rebuild</button>}
           </>

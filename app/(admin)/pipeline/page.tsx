@@ -7,6 +7,8 @@ import { STAGES, type StageKey } from "@/lib/stages";
 import { parseJson, STATUS_LABEL, type Business, type Review } from "@/lib/types";
 import { PageHead } from "@/components/Nav";
 import { Icon, ICONS } from "@/components/icons";
+import ApproveAll from "@/components/ApproveAll";
+import { approveAllProps } from "@/lib/ready";
 import Board, { type BoardLead } from "./Board";
 
 export default async function Pipeline({ searchParams }: { searchParams: Promise<{ stage?: string; q?: string }> }) {
@@ -67,9 +69,17 @@ export default async function Pipeline({ searchParams }: { searchParams: Promise
       custom: !!b.custom_html,
       buildError: b.build_error,
       buildAttempts: b.build_attempts ?? 0,
-      buildNotes: b.build_notes,
+      brief: b.design_brief,
+      qa: b.qa_status,
+      qaScore: b.qa_score,
+      qaNotes: b.qa_notes,
     }));
-    board = <Board key={stage.key} stage={stage.key as "recommended" | "building" | "ready"} leads={leads} live={s.live_sending === "1"} />;
+    board = (
+      <>
+        {stage.key === "ready" && <ApproveAll {...(await approveAllProps(s.live_sending === "1"))} />}
+        <Board key={stage.key} stage={stage.key as "recommended" | "building" | "ready"} leads={leads} />
+      </>
+    );
   }
 
   const today = new Date().toISOString().slice(0, 10);

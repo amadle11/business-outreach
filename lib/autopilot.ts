@@ -1,10 +1,12 @@
-import { emailOwner } from "./audit";
 import { all, logEvent, one } from "./db";
-import { emailTakenBy, setStatus } from "./businesses";
+import { setStatus } from "./businesses";
+import { inSendWindow, isWeekday, nyParts } from "./clock";
+import { checkEmail } from "./email-gate";
+import { readySplit } from "./ready";
 import { notifySelf, sendApproved, type SendSummary } from "./send";
 import { appUrl, getSettings, setSetting, setupProblems } from "./settings";
 import { previewUrl, escapeHtml } from "./template";
-import { decisionLink } from "./sign";
+import { approveAllLink, decisionLink } from "./sign";
 import { parseJson, type Business } from "./types";
 
 // Autopilot runs outreach for you. Email only, and nothing goes out without your OK.
@@ -13,18 +15,7 @@ import { parseJson, type Business } from "./types";
 //   during the day   build each sample, then quality-check it on a computer and a phone (held back if it fails)
 //   hourly           check Gmail and ping you about replies; send the samples you approved (weekdays 9 AM to 5 PM)
 
-export function nyParts(d = new Date()) {
-  const f = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", hour12: false });
-  const p = Object.fromEntries(f.formatToParts(d).map((x) => [x.type, x.value]));
-  return { day: p.weekday as string, hour: Number(p.hour) % 24 };
-}
-export function isWeekday(d = new Date()) {
-  return !["Sat", "Sun"].includes(nyParts(d).day);
-}
-export function inSendWindow(d = new Date()) {
-  const { hour } = nyParts(d);
-  return isWeekday(d) && hour >= 9 && hour < 17;
-}
+export { inSendWindow, isWeekday, nyParts };
 
 export async function autopilotOn() {
   return (await getSettings()).autopilot === "1";
@@ -40,12 +31,16 @@ export async function autoPick(): Promise<{ picked: string[] }> {
   ))?.n ?? 0;
   const n = want - Number(already);
   if (n <= 0) return { picked: [] };
-  const rows = await all<Business>(
+  const pool = await all<Business>(
     `SELECT * FROM businesses WHERE status='new' AND is_sample=0 AND email IS NOT NULL
-       ORDER BY coalesce(site_score,0) DESC, coalesce(rating,0) * coalesce(review_count,0) DESC, id
-       LIMIT ?`,
-    [n],
+       ORDER BY coalesce(site_score,0) DESC, coalesce(rating,0) * coalesce(review_count,0) DESC, id`,
   );
+  // No point building for an address that can't be used.
+  const rows: Business[] = [];
+  for (const b of pool) {
+    if (rows.length >= n) break;
+    if (!(await checkEmail(b))) rows.push(b);
+  }
   for (const b of rows) {
     await setStatus(b.id, "queued", "Autopilot picked this one; homepage queued to be built");
     await logEvent(b.id, "autopilot_pick", `Picked by autopilot (will email ${b.email} once you approve)`);
@@ -58,10 +53,7 @@ export async function autoSend(): Promise<(SendSummary & { more: boolean }) | { 
   const s = await getSettings();
   if (s.autopilot !== "1") return { skipped: "autopilot off", more: false };
   if (!inSendWindow()) return { skipped: "outside weekday 9-5", more: false };
-  const due = await all<Business>(
-    `SELECT * FROM businesses WHERE status='approved' AND ok_to_send=1 AND qa_status='passed'
-       AND email IS NOT NULL AND is_sample=0 ORDER BY id`,
-  );
+  const due = (await readySplit()).go.filter((b) => b.ok_to_send);
   if (!due.length) return { skipped: "nothing approved", more: false };
   const r = await sendApproved(due.slice(0, 8).map((b) => b.id));
   return { ...r, more: due.length > 8 && r.errors.length === 0 };
@@ -107,10 +99,8 @@ export async function summaryText(picked: string[]) {
   const s = await getSettings();
   const live = s.live_sending === "1";
   const app = appUrl();
-  const toApprove = await all<Business>(
-    `SELECT * FROM businesses WHERE status='approved' AND qa_status='passed' AND ok_to_send=0
-       AND email IS NOT NULL AND is_sample=0 ORDER BY custom_built_at, id LIMIT 15`,
-  );
+  const { go, out: leftOut } = await readySplit();
+  const toApprove = go.filter((b) => !b.ok_to_send).slice(0, 15);
   const waitingToSend = (await one<{ n: number }>(
     "SELECT count(*) AS n FROM businesses WHERE status='approved' AND ok_to_send=1 AND is_sample=0",
   ))?.n ?? 0;
@@ -157,42 +147,24 @@ export async function summaryText(picked: string[]) {
       ))?.n ?? 0,
     ),
   };
-  // Ready samples that passed but have no email: they can't be emailed, so say so by name.
-  const noEmail = await all<Business>(
-    "SELECT * FROM businesses WHERE status='approved' AND qa_status='passed' AND email IS NULL AND is_sample=0 ORDER BY id",
-  );
   const checking = (await one<{ n: number }>(
     "SELECT count(*) AS n FROM businesses WHERE status='approved' AND qa_status IS NULL AND is_sample=0",
   ))?.n ?? 0;
   const newWithEmail = pool;
 
-  // An address at another business's domain (an ad or partner link on their site) is flagged before you approve.
-  // So is one that another lead has too.
-  const shared = new Map<number, string>();
-  for (const b of toApprove) {
-    const other = await emailTakenBy(b.email!, b.id);
-    if (other) shared.set(b.id, other);
-  }
-  const suspect = (b: Business) =>
-    shared.has(b.id)
-      ? `Check this address before approving: ${shared.get(b.id)} has the same one, so it may not be ${b.name}'s. Fix it on the lead's page if it's wrong.`
-      : b.email && emailOwner(b.email, b) === "other"
-      ? `Check this address before approving: ${b.email.split("@")[1]} doesn't look like ${b.name}'s own. Fix it on the lead's page if it's wrong.`
-      : null;
-
   // What to do today: plain instructions, first thing in the email.
   const todo: string[] = [];
   if (toApprove.length)
     todo.push(
-      `Look over the ${toApprove.length === 1 ? "new sample" : `${toApprove.length} new samples`} below and tap Approve or Skip on each. It takes about 2 minutes. Approved ones are emailed to the business within the hour${isWeekday() ? "" : " on Monday"} (weekdays, 9 AM to 5 PM).`,
+      `Look over the ${toApprove.length === 1 ? "new sample" : `${toApprove.length} new samples`} below and tap Approve or Skip on each${toApprove.length > 1 ? ", or Approve all to take them together" : ""}. Approved ones are emailed to the business within the hour${isWeekday() ? "" : " on Monday"} (weekdays, 9 AM to 5 PM).`,
     );
   if (replies.length)
     todo.push(
       `Answer ${replies.length === 1 ? "the reply" : `the ${replies.length} replies`} below in Gmail, like a normal email. The app notices when you've answered.`,
     );
-  if (noEmail.length)
+  if (leftOut.length)
     todo.push(
-      `${noEmail.length === 1 ? "1 ready sample has" : `${noEmail.length} ready samples have`} no email address, so ${noEmail.length === 1 ? "it" : "they"} can't be emailed: ${noEmail.map((b) => `${b.name} (${b.email_note || "the email finder hasn't checked it yet"})`).join("; ")}. If you know an address, add it on the lead's page in the app.`,
+      `${leftOut.length === 1 ? "1 good sample is" : `${leftOut.length} good samples are`} left out because of the address (listed below with the reason). Fix or add an address on the lead's page in the app and it joins the next batch.`,
     );
   if (dash.recommended)
     todo.push(
@@ -222,7 +194,7 @@ export async function summaryText(picked: string[]) {
     `${p.replied} replied`,
     `${p.won} won`,
   ];
-  const inApp = `In the app now: ${dash.recommended} recommended, ${dash.building} building, ${dash.ready} ready${dash.ready ? ` (${toApprove.length} to approve, ${waitingToSend} approved, ${checking} in the quality check, ${held.length} held back, ${noEmail.length} without an email)` : ""}, ${dash.calls} calls today, ${dash.followUps} follow-ups due.`;
+  const inApp = `In the app now: ${dash.recommended} recommended, ${dash.building} building, ${dash.ready} ready${dash.ready ? ` (${toApprove.length} to approve, ${waitingToSend} approved, ${checking} in the quality check, ${held.length} held back, ${leftOut.length} left out for the address)` : ""}, ${dash.calls} calls today, ${dash.followUps} follow-ups due.`;
   const pipeline = [
     inApp,
     picked.length ? `Building today: ${picked.join(", ")}.` : building ? `${building} samples being built and checked.` : "",
@@ -235,8 +207,10 @@ export async function summaryText(picked: string[]) {
   if (toApprove.length) {
     T.push("", `SAMPLES TO APPROVE (${toApprove.length})`);
     for (const b of toApprove)
-      T.push(`- ${b.name}, ${b.city ?? ""} (to ${b.email})`, ...(suspect(b) ? [`  ${suspect(b)}`] : []), `  See it: ${previewUrl(b)}`, `  Approve: ${decisionLink(app, b.id, "approve")}`, `  Skip: ${decisionLink(app, b.id, "skip")}`);
+      T.push(`- ${b.name}, ${b.city ?? ""} (to ${b.email})`, `  Score: ${b.qa_score}/10`, `  See it: ${previewUrl(b)}`, `  Approve: ${decisionLink(app, b, "approve")}`, `  Skip: ${decisionLink(app, b, "skip")}`);
+    T.push("", `Approve all ${toApprove.length} and send: ${approveAllLink(app)}`);
   }
+  if (leftOut.length) T.push("", `LEFT OUT (${leftOut.length}, not part of Approve all)`, ...leftOut.map(({ b, issue }) => `- ${b.name}: ${issue.reason}. See it: ${previewUrl(b)}`));
   if (replies.length) {
     T.push("", `REPLIES (${replies.length})`);
     for (const b of replies) T.push(`- ${b.name}: "${(b.last_reply_snippet ?? "").slice(0, 160)}"`);
@@ -256,11 +230,10 @@ export async function summaryText(picked: string[]) {
 <td style="width:150px;padding:12px;vertical-align:top"><a href="${previewUrl(b)}"><img src="${app}/api/sample-shot?t=${b.token}&kind=mobile" width="140" alt="Phone preview of ${h(b.name)}" style="display:block;width:140px;border-radius:8px;border:1px solid #eee"></a></td>
 <td style="padding:14px 14px 14px 4px;vertical-align:top">
 <div style="font-size:17px;font-weight:700;color:#111;margin:0 0 3px">${h(b.name)}</div>
-<div style="font-size:14px;color:#555;margin:0 0 10px">${h(b.category ?? "Business")} in ${h(b.city ?? "")}</div>
+<div style="font-size:14px;color:#555;margin:0 0 10px">${h(b.category ?? "Business")} in ${h(b.city ?? "")}. Scored ${b.qa_score}/10.</div>
 ${issues.length ? `<div style="font-size:13px;color:#555;margin:0 0 10px">Their site now: ${h(issues.join(". "))}.</div>` : ""}
 <div style="font-size:13px;color:#555;margin:0 0 14px">Goes to ${h(b.email!)}. <a href="${previewUrl(b)}" style="color:#1a56db">Open the sample</a></div>
-${suspect(b) ? `<div style="font-size:13px;color:#9a3412;background:#fff7ed;border-radius:8px;padding:8px 10px;margin:0 0 14px">${h(suspect(b)!)}</div>` : ""}
-${btn(decisionLink(app, b.id, "approve"), "Approve", true)}&nbsp;&nbsp;${btn(decisionLink(app, b.id, "skip"), "Skip", false)}
+${btn(decisionLink(app, b, "approve"), "Approve", true)}&nbsp;&nbsp;${btn(decisionLink(app, b, "skip"), "Skip", false)}
 </td></tr></table>`;
     })
     .join("");
@@ -269,7 +242,8 @@ ${btn(decisionLink(app, b.id, "approve"), "Approve", true)}&nbsp;&nbsp;${btn(dec
 <div style="font-size:18px;font-weight:700;margin:0 0 8px">What to do today</div>
 <ol style="margin:0;padding-left:20px">${todo.map((x) => `<li style="margin:0 0 6px">${h(x)}</li>`).join("")}</ol>
 </div>
-${toApprove.length ? sec(`Samples to approve (${toApprove.length})`, cards) : ""}
+${toApprove.length ? sec(`Samples to approve (${toApprove.length})`, `<div style="margin:0 0 16px">${btn(approveAllLink(app), `Approve all ${toApprove.length} and send`, true)}<div style="font-size:13px;color:#555;margin:8px 0 0">Opens the list so you can check it, then one tap sends them.</div></div>${cards}`) : ""}
+${leftOut.length ? sec(`Left out (${leftOut.length}, not part of Approve all)`, leftOut.map(({ b, issue }) => `<p style="margin:0 0 10px;color:#555"><a href="${app}/leads/${b.id}" style="color:#111;font-weight:600">${h(b.name)}</a><br>${h(issue.reason[0].toUpperCase() + issue.reason.slice(1))}. <a href="${previewUrl(b)}" style="color:#1a56db">See the sample</a></p>`).join("")) : ""}
 ${replies.length ? sec(`Replies (${replies.length})`, replies.map((b) => `<p style="margin:0 0 12px"><b>${h(b.name)}</b>${b.phone ? `, ${h(b.phone)}` : ""}<br><span style="color:#444">"${h((b.last_reply_snippet ?? "").slice(0, 220))}"</span><br><a href="${app}/leads/${b.id}" style="color:#1a56db">Open in the app</a></p>`).join("")) : ""}
 ${sec("Progress", `<p style="margin:0 0 6px">${progress.map(h).join("<br>")}</p><p style="margin:10px 0 0;color:#555">${pipeline.map(h).join("<br>")}</p>`)}
 ${stuck ? sec(`Stuck (${stuck}, won't be sent)`, [...held, ...late].map((b) => `<p style="margin:0 0 10px;color:#555"><b style="color:#111">${h(b.name)}</b><br>${h(why(b))}</p>`).join("")) : ""}
@@ -280,7 +254,7 @@ ${stuck ? sec(`Stuck (${stuck}, won't be sent)`, [...held, ...late].map((b) => `
     toApprove.length && `${toApprove.length} to approve`,
     replies.length && `${replies.length} ${replies.length === 1 ? "reply" : "replies"}`,
     stuck && `${stuck} stuck`,
-    noEmail.length && `${noEmail.length} ready without an email`,
+    leftOut.length && `${leftOut.length} left out`,
     dash.recommended && `${dash.recommended} new ${dash.recommended === 1 ? "lead" : "leads"}`,
   ].filter(Boolean);
   return {

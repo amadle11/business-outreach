@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Action Painting &amp; Restoration, Cape May Court House NJ</title>
+<meta name="description" content="House painting and restoration for Cape May's old houses. Free estimates, call (609) 884-8270.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Rozha+One&display=swap" rel="stylesheet">
+<style>
+:root{--wall:#cfe2da;--lap:#c5dbd2;--trim:#fff;--ink:#2c1a2b;--shutter:#6f2c58;--on-shutter:#fff;--accent2:#4f7a6d}
+[data-house=mansard]{--wall:#efb163;--lap:#e9a957;--trim:#f4efe0;--ink:#10262e;--shutter:#0b5b77;--accent2:#5a4a38}
+[data-house=periwinkle]{--wall:#b4c6ea;--lap:#abbee5;--trim:#f5f3e2;--ink:#131f45;--shutter:#2c4796;--accent2:#53702f}
+[data-house=washington]{--wall:#ecd48f;--lap:#e6cc85;--trim:#fbf4dc;--ink:#14251d;--shutter:#a32f22;--accent2:#1e4a37}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--wall);color:var(--ink);font:400 19px/1.5 "Alegreya Sans",system-ui,sans-serif;transition:background-color .7s,color .7s;overflow-x:clip}
+h1,h2,h3{font-family:"Rozha One",Georgia,serif;font-weight:400;line-height:1;margin:0;text-wrap:balance}
+p{margin:0;max-width:58ch}ul{list-style:none;margin:0;padding:0}img{display:block;width:100%;height:100%;object-fit:cover}
+a{color:inherit}button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.w{width:min(1280px,100% - 40px);margin-inline:auto}
+/* clapboard: the siding every one of these houses wears */
+.siding{background-image:repeating-linear-gradient(to bottom,transparent 0 38px,var(--lap) 38px 40px)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:58px;padding:0 28px;background:var(--shutter);color:var(--on-shutter);font-weight:800;font-size:20px;text-decoration:none;transition:background-color .7s,transform .15s,box-shadow .15s;box-shadow:0 5px 0 color-mix(in srgb,var(--shutter),#000 38%)}
+.btn:hover{transform:translateY(-2px);box-shadow:0 7px 0 color-mix(in srgb,var(--shutter),#000 38%)}
+.btn:active{transform:translateY(5px);box-shadow:0 0 0 color-mix(in srgb,var(--shutter),#000 38%)}
+
+header{background:var(--trim);transition:background-color .7s}
+header .w{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:72px}
+.name{font:400 24px/1 "Rozha One",serif;text-decoration:none}
+header nav{display:flex;gap:30px;font-weight:700}
+header nav a{text-decoration:none;padding:12px 0;border-bottom:3px solid transparent}header nav a:hover{border-color:var(--shutter)}
+.lace{display:block;width:100%;height:26px;color:var(--trim);margin-top:-1px}
+.lace path{fill:currentColor;transition:fill .7s}
+
+.hero .w{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4vw,64px);padding:34px 0 72px;align-items:center}
+.hero h1{font-size:clamp(50px,6.1vw,92px)}
+.hero .say{font-size:22px;line-height:1.42;margin:24px 0 32px;max-width:32ch}
+.frame{background:var(--trim);padding:14px;transition:background-color .7s;position:relative}
+.frame .pic{aspect-ratio:5/4;overflow:hidden;position:relative}
+.frame .pic img{position:absolute;inset:0}
+.roller{position:absolute;inset:0;background:var(--shutter);transform:translateX(-101%)}
+.pick{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding-top:12px}
+.pick button{border:0;padding:0;background:none;cursor:pointer;text-align:left;min-height:64px}
+.chips{display:flex;height:34px}
+.chips i{flex:1}.chips i:first-child{flex:2}
+.pick span{display:block;font-size:16px;line-height:1.2;padding-top:7px;font-weight:500}
+.pick button[aria-pressed=true] span{font-weight:800;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}
+.pick button:active .chips{transform:scale(.96)}
+.hint{font-size:17px;padding-top:12px;max-width:none}
+
+.under{background:var(--ink);color:#fff;transition:background-color .7s;padding:clamp(64px,8vw,116px) 0}
+.wall91{display:grid;grid-template-columns:91fr 9fr;height:clamp(210px,32vw,440px)}
+.wall91 .raw{position:relative;overflow:hidden}
+.wall91 .raw img{object-position:50% 34%}
+.wall91 .wet{background:var(--shutter);transition:background-color .7s;transform-origin:left}
+.scale{display:grid;grid-template-columns:91fr 9fr;font-weight:700;padding-top:10px}
+.scale span:last-child{text-align:right;white-space:nowrap;direction:rtl}
+.under h2{font-size:clamp(40px,5.4vw,80px);max-width:17ch;margin-bottom:36px}
+.under .two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(28px,5vw,80px);padding-top:40px}
+.under p{font-size:21px}
+
+.did,.andrzej{background:var(--wall);transition:background-color .7s}
+.did{padding:clamp(64px,9vw,130px) 0 clamp(56px,8vw,110px)}
+.did h2{font-size:clamp(38px,4.6vw,68px);max-width:20ch}
+.did .lead{margin:18px 0 38px;font-size:21px}
+.places{display:flex;flex-wrap:wrap;gap:12px}
+.places li{background:var(--trim);transition:background-color .7s;padding:13px 20px 12px;font:400 clamp(21px,2.25vw,31px)/1.1 "Rozha One",serif}
+.places li small{display:block;font:500 16px/1.3 "Alegreya Sans",sans-serif;margin-top:4px}
+
+.jobs{background:var(--trim);transition:background-color .7s;padding:clamp(60px,8vw,110px) 0}
+.row{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,3fr) minmax(0,5fr);gap:clamp(24px,3.4vw,52px);align-items:start}
+.row + .row{margin-top:clamp(56px,7vw,100px)}
+.row.in{grid-template-columns:minmax(0,5fr) minmax(0,3fr) minmax(0,4fr)}
+.row h2{font-size:clamp(42px,5vw,74px);margin-bottom:20px}
+.row li{padding:9px 0;font-size:21px;line-height:1.3;font-weight:500}
+.row figure{margin:0}.row figcaption{font-size:17px;padding-top:9px}
+.r1{aspect-ratio:3/4}.r2{aspect-ratio:4/3}.r3{aspect-ratio:1}
+
+.andrzej .w{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(30px,5vw,84px);padding:clamp(64px,9vw,130px) 0;align-items:center}
+.andrzej figure{margin:0;background:var(--trim);padding:14px;transition:background-color .7s}
+.andrzej figure div{aspect-ratio:16/10}
+.andrzej figcaption{padding:12px 2px 2px}
+.andrzej h2{font-size:clamp(38px,4.4vw,64px);margin-bottom:22px}
+.andrzej p+p{margin-top:16px}
+.andrzej dl{margin:28px 0 0;display:grid;grid-template-columns:auto 1fr;gap:6px 18px;font-size:18px}
+.andrzej dt{font-weight:800}.andrzej dd{margin:0}
+
+.last{background:var(--shutter);color:var(--on-shutter);transition:background-color .7s}
+.last .lace{color:var(--wall);transform:none}
+.last .w{padding:clamp(48px,7vw,96px) 0 clamp(56px,7vw,96px)}
+.last h2{font-size:clamp(40px,5vw,72px);max-width:18ch}
+.last .tel{display:inline-block;font:400 clamp(44px,10.4vw,158px)/1.05 "Rozha One",serif;text-decoration:none;margin:18px 0 20px;white-space:nowrap}
+.last .tel:hover{text-decoration:underline;text-decoration-thickness:6px;text-underline-offset:.12em}.last .tel:active{opacity:.75}
+.last p{font-size:20px}
+footer{background:var(--ink);color:#fff;transition:background-color .7s}
+footer .w{display:flex;flex-wrap:wrap;gap:8px 40px;justify-content:space-between;padding:26px 0;font-size:17px}
+.bar{display:none}
+
+@media (max-width:760px){
+ body{font-size:18px}
+ header nav{display:none}header .w{min-height:58px}.name{font-size:21px}.lace{height:18px}
+ .hero .w{grid-template-columns:minmax(0,1fr);gap:26px;padding:14px 0 44px}
+ .hero h1{font-size:clamp(46px,13.6vw,62px)}
+ .hero .say{font-size:20px;margin:16px 0 22px;max-width:none}
+ .hero .btn{width:100%}
+ .frame{margin-inline:-20px;padding:10px 10px 16px;order:-1}
+ .frame .pic{aspect-ratio:1/.82}
+ .pick{gap:8px}.pick span{font-size:15px}.chips{height:30px}
+ .under .two,.andrzej .w{grid-template-columns:minmax(0,1fr)}
+ .under .two{gap:18px;padding-top:26px}
+ .wall91{margin-inline:-20px;height:230px}
+ .row,.row.in{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+ .row .txt{grid-column:1/-1}.row.in .txt{order:-1}
+ .r1,.r2,.r3{aspect-ratio:4/5}
+ .row figcaption{font-size:16px}
+ .places{gap:8px}.places li{padding:11px 14px;font-size:21px}
+ .bar{display:block;position:fixed;inset:auto 0 0;z-index:9;background:var(--trim);padding:10px 14px calc(12px + env(safe-area-inset-bottom));transition:background-color .7s}
+ .bar .btn{width:100%;min-height:54px}
+ footer .w{flex-direction:column;padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body data-house="teal" class="siding">
+<header><div class="w">
+ <a class="name" href="#top">Action Painting &amp; Restoration</a>
+ <nav aria-label="Page"><a href="#prep">Preparation</a><a href="#places">Historic buildings</a><a href="#jobs">What we paint</a><a href="#andrzej">Andrzej</a></nav>
+</div></header>
+<svg class="lace" aria-hidden="true"><defs><pattern id="lace" width="44" height="26" patternUnits="userSpaceOnUse"><path fill-rule="evenodd" d="M0 0h44v7c-8 0-9 8-15 9-1 6-4 10-7 10s-6-4-7-10C9 15 8 7 0 7zM22 7.5a4.2 4.2 0 1 0 .1 0zM6 1.6a1.8 1.8 0 1 0 .1 0zM38 1.6a1.8 1.8 0 1 0 .1 0z"/></pattern></defs><rect width="100%" height="26" fill="url(#lace)" style="color:var(--trim)"/></svg>
+
+<main id="top">
+<section class="hero"><div class="w">
+ <div>
+  <h1>Cape May’s painted ladies need a patient painter.</h1>
+  <p class="say">Andrzej Odrzywolski’s crew scrapes, repairs and paints old houses, and new ones, from Cape May Court House.</p>
+  <a class="btn" href="tel:+16098848270" target="_top">Call for a free estimate</a>
+ </div>
+ <div class="frame">
+  <div class="pic"><img id="house" src="/samples/action-painting/teal-house.jpg" alt="A large Victorian house in sea green with plum shutters and gingerbread trim, a boom lift parked in front"><div class="roller" aria-hidden="true"></div></div>
+  <div class="pick" role="group" aria-label="Repaint this page">
+   <button type="button" aria-pressed="true" data-pick="teal" data-src="teal-house" data-alt="A large Victorian house in sea green with plum shutters and gingerbread trim, a boom lift parked in front"><div class="chips"><i style="background:#c4d9d1"></i><i style="background:#6f2c58"></i><i style="background:#4f7a6d"></i></div><span>Sea green and plum</span></button>
+   <button type="button" aria-pressed="false" data-pick="mansard" data-src="mansard" data-alt="A mansard-roofed house in ochre with peacock blue shutters and a turned-post porch"><div class="chips"><i style="background:#dd9440"></i><i style="background:#0b6a8a"></i><i style="background:#ded9c7"></i></div><span>Ochre and peacock</span></button>
+   <button type="button" aria-pressed="false" data-pick="periwinkle" data-src="periwinkle" data-alt="A gabled house in periwinkle blue with moss green and cream fish-scale shingles"><div class="chips"><i style="background:#4a68b4"></i><i style="background:#7d9a53"></i><i style="background:#f0edd8"></i></div><span>Periwinkle and moss</span></button>
+   <button type="button" aria-pressed="false" data-pick="washington" data-src="washington-street" data-alt="A yellow house on Washington Street with dark green trim and a brick red porch rail, the company's sign on the lawn"><div class="chips"><i style="background:#dcc07a"></i><i style="background:#1e4a37"></i><i style="background:#b5402f"></i></div><span>Straw, green and brick</span></button>
+  </div>
+  <p class="hint">Four houses from our own job photos. Tap one and this page gets painted to match.</p>
+ </div>
+</div></section>
+
+<section class="under" id="prep"><div class="w">
+ <h2>91% of a good paint job is the part you never see.</h2>
+ <div class="wall91"><div class="raw"><img src="/samples/action-painting/plaster.jpg" alt="One of the crew opening up a cracked plaster ceiling before repairing it" loading="lazy"></div><div class="wet" aria-hidden="true"></div></div>
+ <div class="scale"><span>Scraping, patching, sanding, priming</span><span>Paint</span></div>
+ <div class="two"><p>Salt air and a hundred years of old coats don’t hold new paint. So most of our time goes into the surface: cracked plaster, water and smoke stains, tired shutters, wood that has let go.</p><p>It is slow work, and it takes people who pay attention. We are also an EPA certified renovation firm, which matters when the layers underneath are older than you are.</p></div>
+</div></section>
+
+<section class="did" id="places"><div class="w">
+ <h2>You have probably walked past his work.</h2>
+ <p class="lead">Hotels, churches, theaters and two amusement parks that Andrzej has worked on over the years.</p>
+ <ul class="places">
+  <li>Congress Hall<small>Cape May</small></li><li>The Virginia Hotel<small>Cape May</small></li><li>Queen Victoria<small>Cape May</small></li><li>The Empress<small>Cape May</small></li><li>Cape May Stage<small>Cape May</small></li><li>St. Peter’s<small>Church</small></li><li>Cape Island Baptist<small>Church</small></li><li>Cucina Rosa<small>Restaurant</small></li><li>Steel Pier<small>Atlantic City</small></li><li>Dinosaur Beach<small>Wildwood</small></li><li>Historic Croft Farm<small>Cherry Hill</small></li>
+ </ul>
+</div></section>
+
+<section class="jobs" id="jobs"><div class="w">
+ <div class="row">
+  <div class="txt"><h2>Outside</h2><ul><li>Exterior painting, clapboard to cornice</li><li>Shutters taken down and renewed</li><li>Decks and fences cleaned, stained or painted</li><li>Pressure washing for the house and driveway</li><li>A yearly look-over and touch-ups</li></ul></div>
+  <figure><div class="r1"><img src="/samples/action-painting/porch.jpg" alt="A crew member painting the ceiling of a white columned porch" loading="lazy"></div><figcaption>Porch ceiling, column by column</figcaption></figure>
+  <figure><div class="r2"><img src="/samples/action-painting/deck.jpg" alt="A freshly stained mahogany-colored porch deck" loading="lazy"></div><figcaption>Porch deck, cleaned and stained</figcaption></figure>
+ </div>
+ <div class="row in">
+  <figure><div class="r2"><img src="/samples/action-painting/ceiling.jpg" alt="An ornate gilded ceiling medallion with a wrapped chandelier during restoration" loading="lazy"></div><figcaption>Decorated ceiling, chandelier wrapped for work</figcaption></figure>
+  <figure><div class="r1"><img src="/samples/action-painting/blue-ceiling.jpg" alt="A navy blue vaulted ceiling with crisp white trim and skylight" loading="lazy"></div><figcaption>Navy ceiling, white trim</figcaption></figure>
+  <div class="txt"><h2>Inside</h2><ul><li>Plaster walls and ceilings repaired</li><li>Rooms, trim and stairways painted</li><li>Kitchen cabinets painted or stained</li><li>Smoke and water stains sealed</li><li>Help choosing colors, with samples</li></ul></div>
+ </div>
+</div></section>
+
+<section class="andrzej" id="andrzej"><div class="w">
+ <figure><div><img src="/samples/action-painting/crew.jpg" alt="Four smiling crew members in painters' whites holding sanders and scrapers" loading="lazy"></div><figcaption>Part of the crew, dressed for sanding day.</figcaption></figure>
+ <div><h2>Andrzej loves an old house.</h2>
+ <p>He came to this from Europe with more languages than most job sites need and a real fondness for local history. More than 25 years on, he still takes the difficult ones: the turrets, the brackets, the plaster nobody else wants to touch.</p>
+ <p>Builders call him for new construction too, and he is glad to help neighbors who just need a kitchen done.</p>
+ <dl><dt>Google</dt><dd>5.0 stars, from 5 reviews</dd><dt>New Jersey HIC</dt><dd>13VH00455600</dd><dt>EPA certificate</dt><dd>NAT-118529-3</dd><dt>Insurance</dt><dd>Fully insured</dd></dl></div>
+</div></section>
+
+<section class="last"><div class="w">
+ <h2>Tell us what the house is made of.</h2>
+ <a class="tel" href="tel:+16098848270" target="_top">(609) 884-8270</a>
+ <p>Call anytime. Andrzej will come look at it, and the estimate is free.</p>
+</div></section>
+</main>
+<footer><div class="w"><span>Action Painting &amp; Restoration LLC</span><a href="https://www.google.com/maps/dir/?api=1&destination=15+Wayne+Ave,+Cape+May+Court+House,+NJ+08210" target="_top">15 Wayne Ave, Cape May Court House, NJ 08210</a></div></footer>
+<div class="bar" data-callbar><a class="btn" href="tel:+16098848270" target="_top">Call (609) 884-8270</a></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://unpkg.com/lenis@1/dist/lenis.min.js"></script>
+<script>
+(function(){
+ var calm=matchMedia('(prefers-reduced-motion: reduce)').matches,g=window.gsap&&!calm?window.gsap:null,lenis=null;
+ var img=document.getElementById('house'),roller=document.querySelector('.roller'),btns=[].slice.call(document.querySelectorAll('[data-pick]'));
+ function paint(b){
+  btns.forEach(function(x){x.setAttribute('aria-pressed',x===b)});
+  function swap(){document.body.dataset.house=b.dataset.pick;img.src='/samples/action-painting/'+b.dataset.src+'.jpg';img.alt=b.dataset.alt;img.style.objectPosition=b.dataset.pick==='mansard'?'50% 42%':b.dataset.pick==='periwinkle'?'50% 38%':'50% 50%'}
+  if(!g)return swap();
+  var pre=new Image(),go=function(){g.timeline().set(roller,{xPercent:0,x:'-101%'}).to(roller,{x:'0%',duration:.42,ease:'power2.in'}).add(swap).to(roller,{x:'101%',duration:.6,ease:'power2.out'},'+=.06')};
+  pre.onload=go;pre.onerror=go;pre.src='/samples/action-painting/'+b.dataset.src+'.jpg';
+ }
+ btns.forEach(function(b){b.addEventListener('click',function(){if(b.getAttribute('aria-pressed')!=='true')paint(b)})});
+ document.addEventListener('click',function(e){var a=e.target.closest('a[href^="#"]');if(!a)return;e.preventDefault();var t=document.querySelector(a.getAttribute('href'));if(!t)return;lenis?lenis.scrollTo(t):t.scrollIntoView({behavior:calm?'auto':'smooth'})});
+ if(!g)return;
+ g.fromTo(roller,{x:'0%'},{x:'101%',duration:1.1,delay:.15,ease:'power3.inOut'});
+ if(window.ScrollTrigger){g.registerPlugin(ScrollTrigger);
+  g.from('.wall91 .wet',{scaleX:0,duration:1,ease:'power3.out',scrollTrigger:{trigger:'.wall91',start:'top 70%'}});
+ }
+ if(window.Lenis&&matchMedia('(pointer: fine)').matches){lenis=new Lenis();if(window.ScrollTrigger)lenis.on('scroll',ScrollTrigger.update);g.ticker.add(function(t){lenis.raf(t*1000)});g.ticker.lagSmoothing(0)}
+})();
+</script>
+</body>
+</html>

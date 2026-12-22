@@ -1,5 +1,6 @@
 import { all, logEvent, run } from "./db";
 import { channelFor, isSuppressed, setStatus } from "./businesses";
+import { checkEmail } from "./email-gate";
 import { composeEmail, unsubscribeUrl } from "./outreach";
 import { gmailConfigured, sendMail } from "./mail";
 import { lobMode, sendPostcard } from "./postcard";
@@ -36,8 +37,14 @@ export async function sendApproved(ids?: number[]): Promise<SendSummary> {
     }
     const ch = channelFor(b, s.outreach_mode);
     // Nothing leaves unless the sample passed the quality check.
-    if (!b.is_sample && b.qa_status !== "passed") {
+    if (!b.is_sample && (b.qa_status !== "passed" || !b.custom_html || (b.qa_score ?? 0) < 8)) {
       out.skipped.push({ name: b.name, reason: b.qa_status === "failed" ? "held back: failed the quality check" : "quality check not done yet" });
+      continue;
+    }
+    // ...and never to an address that isn't clearly theirs.
+    const issue = ch === "email" && !b.is_sample ? await checkEmail(b) : null;
+    if (issue) {
+      out.skipped.push({ name: b.name, reason: issue.reason });
       continue;
     }
     if (ch === "none") {

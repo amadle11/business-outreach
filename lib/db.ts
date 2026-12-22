@@ -106,6 +106,12 @@ const MIGRATIONS = [
   // The email finder's last look: when, and in plain words why no address was found (or where it was).
   "ALTER TABLE businesses ADD COLUMN email_note TEXT",
   "ALTER TABLE businesses ADD COLUMN email_checked_at TEXT",
+  // Dec 22 reset: every sample has its own design brief, a score, and a "print" to compare it with the others.
+  "ALTER TABLE businesses ADD COLUMN design_brief TEXT",
+  "ALTER TABLE businesses ADD COLUMN design_print TEXT",
+  "ALTER TABLE businesses ADD COLUMN qa_score INTEGER",
+  // You looked at an address the check wasn't sure about and said it's right.
+  "ALTER TABLE businesses ADD COLUMN email_confirmed INTEGER NOT NULL DEFAULT 0",
   `CREATE TABLE IF NOT EXISTS shots (
     business_id INTEGER NOT NULL,
     kind TEXT NOT NULL,

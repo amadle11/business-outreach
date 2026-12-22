@@ -66,6 +66,10 @@ export type Business = {
   build_error: string | null;
   build_attempts: number;
   build_notes: string | null;
+  design_brief: string | null;
+  design_print: string | null;
+  qa_score: number | null;
+  email_confirmed: number;
   created_at: string;
   updated_at: string;
 };
@@ -96,7 +100,7 @@ export const STATUSES = [
 export const STATUS_LABEL: Record<string, string> = {
   new: "Recommended",
   queued: "Being built",
-  approved: "Site ready to send",
+  approved: "Site built",
   to_call: "To call",
   removed: "Removed",
   contacted: "Contacted",

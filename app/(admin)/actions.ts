@@ -8,6 +8,8 @@ import { weeklyStep } from "@/lib/weekly";
 import { loadSamples } from "@/lib/sample";
 import { sendApproved, type SendSummary } from "@/lib/send";
 import { checkInbox } from "@/lib/inbox";
+import { cleanEmail } from "@/lib/email-gate";
+import { approveAll, type ApproveAllResult } from "@/lib/ready";
 import { DEFAULTS, setSetting } from "@/lib/settings";
 import { STATUSES } from "@/lib/types";
 
@@ -41,15 +43,6 @@ export async function rebuildSites(ids: number[]) {
   refresh();
 }
 
-/** Gives up on the custom build and uses the basic template site instead. */
-export async function useTemplateSite(ids: number[]) {
-  for (const id of ids) {
-    await run("UPDATE businesses SET custom_html=NULL, custom_built_at=NULL, build_error=NULL WHERE id=?", [id]);
-    await setStatus(id, "approved", "Using the basic template site");
-  }
-  refresh();
-}
-
 export async function removeLeads(ids: number[]) {
   for (const id of ids) await setStatus(id, "removed", "Removed from review");
   refresh();
@@ -68,8 +61,9 @@ export async function sendNow(ids: number[]): Promise<SendSummary> {
 }
 
 export async function updateEmail(id: number, email: string) {
-  const v = email.trim() || null;
-  await run("UPDATE businesses SET email=?, updated_at=datetime('now') WHERE id=?", [v, id]);
+  const v = cleanEmail(email);
+  // You typed it, so it counts as checked.
+  await run("UPDATE businesses SET email=?, email_confirmed=?, updated_at=datetime('now') WHERE id=?", [v, v ? 1 : 0, id]);
   await logEvent(id, "edit", v ? `Email set to ${v}` : "Email cleared");
   refresh();
 }
@@ -85,8 +79,18 @@ export async function findLeadsStep(fresh: boolean): Promise<{ done: boolean; to
   }
 }
 
-export async function approvedIds(): Promise<number[]> {
-  return (await all<{ id: number }>("SELECT id FROM businesses WHERE status='approved' ORDER BY id")).map((r) => r.id);
+/** Approve all: every Ready sample with a verified address. The button calls it again while there are more to send. */
+export async function approveAllReady(): Promise<ApproveAllResult> {
+  const r = await approveAll("the app");
+  refresh();
+  return r;
+}
+
+/** You checked an address the app wasn't sure about, and it's right. */
+export async function confirmEmail(id: number) {
+  await run("UPDATE businesses SET email_confirmed=1, updated_at=datetime('now') WHERE id=? AND email IS NOT NULL", [id]);
+  await logEvent(id, "edit", "You confirmed the email address");
+  refresh();
 }
 
 export async function checkInboxNow(): Promise<string> {
@@ -118,7 +122,15 @@ export async function saveLead(formData: FormData) {
   const args: (string | number | null)[] = [];
   for (const f of fields) {
     if (!formData.has(f)) continue;
-    const v = String(formData.get(f) ?? "").trim();
+    const raw = String(formData.get(f) ?? "").trim();
+    const v = f === "email" ? cleanEmail(raw) ?? "" : raw;
+    if (f === "email") {
+      const old = await one<{ email: string | null }>("SELECT email FROM businesses WHERE id=?", [id]);
+      if ((old?.email ?? "") !== v) {
+        sets.push("email_confirmed=?");
+        args.push(v ? 1 : 0);
+      }
+    }
     sets.push(`${f}=?`);
     args.push(f === "deal_value" ? (v ? Number(v) : null) : v || null);
   }

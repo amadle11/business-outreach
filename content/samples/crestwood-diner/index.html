@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crestwood Diner, weekend breakfast in Wildwood, NJ</title>
+<meta name="description" content="Pancakes, Benedicts and fresh-squeezed orange juice, Friday to Sunday from 7 to 12:30 at 5308 New Jersey Ave, Wildwood.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&family=Shrikhand&display=swap" rel="stylesheet">
+<style>
+:root{--pink:#ffb3a7;--teal:#00545c;--ink:#063a40;--oj:#ff9d1c;--mint:#d9f2ea;--paper:#fff}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--pink);color:var(--ink);font:400 18px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.sk{font-family:Shrikhand,Georgia,serif;font-weight:400;line-height:1;letter-spacing:-.01em;margin:0;text-wrap:balance}
+p{margin:0}ul,ol{list-style:none;margin:0;padding:0}img{display:block;width:100%;height:100%;object-fit:cover}a{color:inherit}button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.w{width:min(1280px,100% - 40px);margin-inline:auto}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:60px;padding:0 32px;border-radius:30px;background:var(--teal);color:#fff;font-weight:700;font-size:19px;text-decoration:none;transition:background-color .15s,transform .15s}
+.btn:hover{background:#007480;transform:rotate(-1.5deg)}.btn:active{transform:scale(.96)}
+
+.hi{position:relative;overflow:hidden}
+.hi .w{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,7fr);gap:clamp(24px,4.4vw,72px);align-items:center;padding:34px 0 60px}
+.plate{position:relative;height:min(74vh,690px);min-height:540px}
+.plate .m{position:absolute;inset:0 0 0 -9vw;overflow:hidden;border-radius:0 52% 38% 0/0 44% 56% 0}
+.plate img{object-position:50% 78%}
+.star{position:absolute;fill:var(--oj)}
+.plate .star{width:150px;right:-34px;bottom:14px}
+.nm{font-size:27px;color:var(--teal);margin-bottom:26px}
+.hi h1{font-size:clamp(58px,7.7vw,122px);line-height:.93}
+.hi .l{font-size:21px;max-width:38ch;margin:24px 0 28px}
+.act{display:flex;align-items:center;gap:22px;flex-wrap:wrap}.act b{font-weight:700}
+.days{background:var(--teal);color:#fff}
+.days ol{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) repeat(3,minmax(0,3fr))}
+.days li{padding:22px 0 24px 18px;font-weight:500;color:#a9d5d4}
+.days li.on{background:var(--oj);color:var(--ink);padding-left:26px}.days li.on+li.on{border-left:3px solid var(--teal)}
+.days .sk{display:block;font-size:clamp(26px,3vw,44px);margin-bottom:4px}
+.days li:not(.on) b{display:block;font-size:20px}
+
+/* the paper placemat */
+.mat{padding:clamp(56px,7vw,104px) 0}
+.sheet{background:var(--paper);padding:clamp(28px,4.6vw,70px);position:relative;border-radius:10px;outline:4px dashed var(--teal);outline-offset:-20px}
+.sheet .t{display:flex;justify-content:space-between;align-items:end;gap:20px 50px;flex-wrap:wrap;margin-bottom:38px}
+.sheet h2{font-size:clamp(46px,6.4vw,96px);color:var(--teal)}
+.sheet .t p{max-width:30ch;font-weight:500}
+.cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,3.6vw,56px)}
+.cols h3{font-size:31px;margin-bottom:8px}
+.dish{position:relative;display:block;width:100%;min-height:50px;padding:9px 0;border:0;background:none;text-align:left;cursor:pointer;font-size:20px;line-height:1.3;font-weight:500}
+.dish:hover{color:#007480}.dish:active{opacity:.7}
+.dish span{position:relative;display:inline-block}
+.dish svg{position:absolute;left:-15px;top:-9px;width:calc(100% + 32px);height:calc(100% + 18px);overflow:visible;pointer-events:none;clip-path:inset(-10px 110% -10px -10px);transition:clip-path .45s ease-out}
+.dish path{fill:none;stroke:#e0461f;stroke-width:3;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.dish[aria-pressed=true] svg{clip-path:inset(-10px -10px -10px -10px)}
+.cols .pic{height:210px;margin:18px 0 0;overflow:hidden;border-radius:90px 14px 90px 14px}
+.juice{background:var(--oj);border-radius:50% 46% 52% 48%/54% 50% 50% 46%;padding:36px 34px;text-align:center;margin-top:22px}
+.juice h3{margin-bottom:6px}
+
+.line{background:var(--mint)}
+.line .w{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(30px,6vw,100px);align-items:center;padding:clamp(60px,8vw,116px) 0}
+.line h2{font-size:clamp(42px,5.4vw,80px)}.line p{margin-top:20px;max-width:46ch;font-size:19px}
+.map{width:100%;height:auto;display:block}
+
+.lo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr)}
+.lo .ph{height:640px}.lo .ph img{object-position:50% 50%}
+.lo .tx{padding:clamp(36px,4vw,64px);align-self:center}
+.lo h2{font-size:clamp(36px,3.8vw,58px)}.lo .tx p{margin-top:18px}
+.say{background:var(--teal);color:#fff;text-align:center;padding:clamp(56px,7vw,100px) 0}
+.say blockquote{margin:0}.say .sk{font-size:clamp(42px,6.4vw,98px)}.say p{margin-top:18px;font-size:19px}
+.say .btn{background:var(--oj);color:var(--ink);margin-top:30px}.say .btn:hover{background:#ffb14a}
+footer{background:var(--ink);color:#fff;font-size:16px}footer .w{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px 30px;padding:24px 0}
+.stick{display:none}
+@media (max-width:1020px){.cols{grid-template-columns:1fr 1fr}.cols>:last-child{grid-column:1/-1}.lo{grid-template-columns:1fr 1fr}.lo .tx{grid-column:1/-1}.lo .ph{height:440px}}
+@media (max-width:760px){
+ .hi .w{display:flex;flex-direction:column;align-items:stretch;gap:0;width:auto;padding:0}
+ .plate{height:84vw;min-height:0}.plate .m{inset:0;border-radius:0 0 50% 34%/0 0 20% 12%}.plate img{object-position:50% 70%}.plate .star{width:104px;right:14px;bottom:-26px}
+ .hi .c{padding:30px 20px 34px}.nm{font-size:22px;margin-bottom:12px}.hi h1{font-size:clamp(54px,16vw,68px)}.hi .l{font-size:18px;margin:14px 0 20px}.act .btn{width:100%}
+ .days .w{width:auto}.days ol{grid-template-columns:repeat(3,1fr)}.days li:not(.on){display:none}.days li.on{padding:16px 0 18px 14px;font-size:15px;line-height:1.3}.days .sk{font-size:30px}
+ .days::after{content:"Closed Monday to Thursday";display:block;text-align:center;padding:12px;font-weight:500}
+ .mat{padding:32px 0}.mat .w{width:calc(100% - 20px)}.sheet{padding:44px 32px 40px;outline-offset:-13px;outline-width:3px}.sheet .t{margin-bottom:26px}
+ .cols{grid-template-columns:minmax(0,1fr);gap:30px}.dish{font-size:19px}.dish svg{left:-11px;width:calc(100% + 22px)}
+ .line .w{grid-template-columns:minmax(0,1fr)}
+ .lo{grid-template-columns:3fr 2fr}.lo .ph{height:66vw}.lo .tx{padding:36px 20px 52px}
+ footer .w{flex-direction:column;padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+ .stick{display:block;position:fixed;z-index:20;inset:auto 0 0;padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:var(--pink)}.stick .btn{width:100%}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<section class="hi" id="top"><div class="w">
+ <div class="plate"><div class="m"><img src="/samples/crestwood-diner/pancakes.jpg" alt="Syrup pouring over a stack of pancakes with melting butter"></div><svg class="star" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 0l5 36 21-22-14 27 38 9-38 9 14 27-21-22-5 36-5-36-21 22 14-27L0 50l38-9-14-27 21 22z"/></svg></div>
+ <div class="c"><p class="nm sk">Crestwood Diner</p><h1>Weekends are for pancakes.</h1><p class="l">Lou and Olga make breakfast on New Jersey Avenue in Wildwood, with the same pancake batter they use at Sun’z Up Cafe.</p><div class="act"><a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=Crestwood+Diner,+5308+New+Jersey+Ave,+Wildwood,+NJ+08260" target="_top">Get directions</a><b id="now">Friday to Sunday, 7 to 12:30</b></div></div>
+</div></section>
+<section class="days" aria-label="Hours"><ol><li><b>Mon</b>Closed</li><li><b>Tue</b>Closed</li><li><b>Wed</b>Closed</li><li><b>Thu</b>Closed</li><li class="on"><span class="sk">Fri</span>7:00 to 12:30</li><li class="on"><span class="sk">Sat</span>7:00 to 12:30</li><li class="on"><span class="sk">Sun</span>7:00 to 12:30</li></ol></section>
+
+<section class="mat" id="menu"><div class="w"><div class="sheet">
+ <div class="t"><h2>Circle what sounds good.</h2><p>Go ahead, it’s a paper placemat. Dishes come and go, so ask what’s on this weekend.</p></div>
+ <div class="cols">
+  <div><h3>Off the griddle</h3><ul><li><button class="dish" aria-pressed="false" type="button">Sun’z Up pancakes</button></li><li><button class="dish" aria-pressed="true" type="button">Banana pancakes</button></li><li><button class="dish" aria-pressed="false" type="button">Tropical French toast</button></li><li><button class="dish" aria-pressed="false" type="button">Belgian waffle and bacon</button></li></ul><div class="juice"><h3>Orange juice</h3><p>Squeezed here, not poured from a carton.</p></div></div>
+  <div><h3>Eggs</h3><ul><li><button class="dish" aria-pressed="false" type="button">This weekend’s Benedict</button></li><li><button class="dish" aria-pressed="false" type="button">Cheese omelet with chipped beef</button></li><li><button class="dish" aria-pressed="true" type="button">Home fries</button></li></ul><div class="pic" style="height:290px"><img src="/samples/crestwood-diner/eggs.jpg" alt="Sunny-side-up eggs with home fries, bacon and toast" loading="lazy"></div></div>
+  <div><h3>If it’s nearly noon</h3><ul><li><button class="dish" aria-pressed="false" type="button">Potato, broccoli and cheddar soup</button></li><li><button class="dish" aria-pressed="false" type="button">Chicken Milanese</button></li><li><button class="dish" aria-pressed="false" type="button">Open-faced sloppy joe</button></li><li><button class="dish" aria-pressed="false" type="button">Chicken fingers</button></li></ul><div class="pic" style="height:240px"><img src="/samples/crestwood-diner/benny.jpg" alt="An egg over a biscuit with gravy, sausage and scallions" loading="lazy" style="object-position:50% 58%"></div></div>
+ </div></div></div></section>
+
+<section class="line"><div class="w"><div><h2>Half Crest, half Wildwood.</h2><p>The diner sits where Wildwood ends and Wildwood Crest begins. That’s the whole story behind the name.</p><p>Fourteen blocks down the same avenue is Sun’z Up Cafe, Lou and Olga’s other kitchen.</p></div>
+ <svg class="map" viewBox="0 0 560 420" role="img" aria-label="Map of New Jersey Avenue: Crestwood Diner at 5308, just on the Wildwood side of the line, and Sun'z Up Cafe at 6708 in Wildwood Crest">
+  <rect width="560" height="200" rx="16" fill="#ffb3a7"/><rect y="208" width="560" height="212" rx="16" fill="#ffd08a"/>
+  <g stroke="#fff" stroke-width="7" opacity=".75"><path d="M0 50h560M0 100h560M0 150h560M0 258h560M0 308h560M0 358h560M70 0v420M160 0v420M400 0v420M490 0v420"/></g>
+  <path d="M280 0v420" stroke="#00545c" stroke-width="22"/>
+  <text x="24" y="34" font-family="Shrikhand,serif" font-size="26" fill="#063a40">Wildwood</text><text x="24" y="406" font-family="Shrikhand,serif" font-size="26" fill="#063a40">Wildwood Crest</text>
+  <circle cx="280" cy="172" r="23" fill="#ff9d1c" stroke="#063a40" stroke-width="5" id="pin"/><circle cx="280" cy="352" r="13" fill="#fff" stroke="#063a40" stroke-width="5"/>
+  <g font-family="Figtree,sans-serif" font-weight="700" fill="#063a40"><rect x="316" y="136" width="214" height="62" rx="12" fill="#fff"/><text x="332" y="162" font-size="19">Crestwood Diner</text><text x="332" y="185" font-size="17" font-weight="500">5308 New Jersey Ave</text>
+  <rect x="316" y="318" width="214" height="62" rx="12" fill="#fff"/><text x="332" y="344" font-size="19">Sun’z Up Cafe</text><text x="332" y="367" font-size="17" font-weight="500">6708 New Jersey Ave</text></g>
+ </svg></div></section>
+
+<section class="lo"><div class="ph"><img src="/samples/crestwood-diner/mugs.jpg" alt="Two teal coffee mugs and a creamer on a diner table" loading="lazy" style="object-position:22% 50%"></div><div class="ph"><img src="/samples/crestwood-diner/wheel.jpg" alt="The big Ferris wheel against a blue sky" loading="lazy"></div>
+ <div class="tx"><h2>Lou and Olga took the keys in 2025.</h2><p>This was Surfside West until its owners retired. Lou and Olga already had Sun’z Up down the avenue, so they brought the pancake batter with them and gave the place a new name.</p><p>For now that’s three mornings a week. Get here before 12:30.</p></div></section>
+
+<section class="say"><div class="w"><blockquote><p class="sk" style="margin:0">“Friendly folks, clean as a whistle.”</p><p>Peggy W., one of 106 Google reviews averaging 4.7 stars</p></blockquote><a class="btn" href="tel:+16095223392" target="_top">Call (609) 522-3392</a></div></section>
+</main>
+<footer><div class="w"><span>Crestwood Diner</span><span>5308 New Jersey Ave, Wildwood, NJ 08260</span></div></footer>
+<div class="stick" data-callbar><a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=Crestwood+Diner,+5308+New+Jersey+Ave,+Wildwood,+NJ+08260" target="_top">Get directions</a></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://unpkg.com/lenis@1/dist/lenis.min.js"></script>
+<script>
+(function(){
+ var calm=matchMedia('(prefers-reduced-motion: reduce)').matches,g=calm?null:window.gsap;
+ var P=['M8 52C6 14 70 4 118 6s78 18 76 46-52 44-104 42S-2 84 10 40','M20 20C60 0 150-2 184 24s4 66-70 70S2 84 6 50 50 8 96 8'];
+ document.querySelectorAll('.dish').forEach(function(b,i){
+  b.innerHTML='<span>'+b.innerHTML+'<svg viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true"><path d="'+P[i%2]+'"/></svg></span>';
+  b.addEventListener('click',function(){b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')});
+ });
+ try{
+  var f=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date()),v={};
+  f.forEach(function(x){v[x.type]=x.value});
+  var m=+v.hour*60+ +v.minute,on=/Fri|Sat|Sun/.test(v.weekday),t;
+  if(on&&m>=420&&m<750)t='Open now, until 12:30';
+  else if(on&&m<420)t='Opens today at 7:00';
+  else if(/Fri|Sat/.test(v.weekday))t='Opens tomorrow at 7:00';
+  else if(v.weekday==='Thu')t='Opens tomorrow at 7:00';
+  else t='Opens Friday at 7:00';
+  document.getElementById('now').textContent=t;
+ }catch(e){}
+ if(!g)return;
+ g.from('.plate img',{scale:1.2,rotation:-5,duration:1.4,ease:'power3.out'});
+ g.from('.plate .star',{scale:0,rotation:-180,transformOrigin:'50% 50%',duration:1,delay:.5,ease:'back.out(2)'});
+ if(window.ScrollTrigger){g.registerPlugin(ScrollTrigger);
+  g.to('.plate .star',{rotation:200,ease:'none',scrollTrigger:{trigger:'.hi',start:'top top',end:'bottom top',scrub:1}});
+  g.from('#pin',{attr:{cy:20},duration:1.1,ease:'bounce.out',scrollTrigger:{trigger:'.map',start:'top 75%'}});}
+ if(window.Lenis&&matchMedia('(pointer: fine)').matches){var L=new Lenis();if(window.ScrollTrigger)L.on('scroll',ScrollTrigger.update);g.ticker.add(function(t){L.raf(t*1000)});g.ticker.lagSmoothing(0)}
+})();
+</script>
+</body>
+</html>

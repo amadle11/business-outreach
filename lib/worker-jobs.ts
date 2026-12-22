@@ -1,4 +1,8 @@
 import { emailOwner } from "./audit";
+import { checkEmail, cleanEmail, SEEN_ON_SITE } from "./email-gate";
+import { PASS_SCORE, readySplit } from "./ready";
+import { randomToken, slugify } from "./ids";
+import type { Print } from "./uniqueness";
 import { emailTakenBy } from "./businesses";
 import { ensurePhotos } from "./places";
 import { all, logEvent, one, run } from "./db";
@@ -7,6 +11,8 @@ import type { Business } from "./types";
 // Database side of the GitHub worker. The worker calls these through /api/worker so it only needs CRON_SECRET.
 
 export const MAX_BUILD_ATTEMPTS = 3;
+/** The worker on GitHub checks this first, so it never builds against an older app that handles samples differently. */
+export const WORKER_API = 2;
 
 export async function pendingJobs(onlyId: number | null, buildLimit: number) {
   const only = onlyId ? "AND id=" + Number(onlyId) : "";
@@ -21,12 +27,13 @@ export async function pendingJobs(onlyId: number | null, buildLimit: number) {
   );
   // Built samples that haven't been through the quality check yet.
   const qa = await all<Business>(
-    `SELECT * FROM businesses WHERE status='approved' AND qa_status IS NULL AND is_sample=0 ${only} ORDER BY id LIMIT 10`,
+    `SELECT * FROM businesses WHERE status='approved' AND qa_status IS NULL AND custom_html IS NOT NULL AND is_sample=0 ${only} ORDER BY id LIMIT 10`,
   );
   // Leads with a website but no email: the worker reads their site in a real browser (pages built by scripts,
   // contact pages, hidden addresses). Built samples first, then the newest leads; each one again after 14 days.
+  // A saved address that was never matched to their website gets looked at once too.
   const emails = await all<Business>(
-    `SELECT * FROM businesses WHERE email IS NULL AND listed_website IS NOT NULL AND is_sample=0
+    `SELECT * FROM businesses WHERE (email IS NULL OR (email_checked_at IS NULL AND email_confirmed=0)) AND listed_website IS NOT NULL AND is_sample=0
        AND status IN ('approved','queued','new') ${only}
        AND (email_checked_at IS NULL OR email_checked_at < datetime('now','-14 days'))
      ORDER BY status='approved' DESC, status='queued' DESC, id DESC LIMIT ?`,
@@ -39,15 +46,21 @@ export async function pendingJobs(onlyId: number | null, buildLimit: number) {
 
 export const EMAIL_LIMIT = 30;
 
-/** Every built sample (for the worker's trade check). */
-export async function readySamples() {
-  const rows = await all<Business>("SELECT * FROM businesses WHERE status='approved' AND is_sample=0 ORDER BY id");
-  return rows.map((b) => ({ ...b, custom_html: null }));
+/** Every built sample, with what the uniqueness check needs. */
+export async function samplePrints(): Promise<{ id: number; name: string; brief: string | null; print: Print | null }[]> {
+  const rows = await all<{ id: number; name: string; design_brief: string | null; design_print: string | null }>(
+    "SELECT id, name, design_brief, design_print FROM businesses WHERE custom_html IS NOT NULL AND is_sample=0 ORDER BY id",
+  );
+  return rows.map((r) => ({ id: r.id, name: r.name, brief: r.design_brief, print: r.design_print ? (JSON.parse(r.design_print) as Print) : null }));
 }
 
 /** The email finder's result. A found address never replaces one that's already there. */
 export async function saveEmail(id: number, email: string | null, note: string) {
-  let clean = email && /^[^@\s]+@[^@\s]+\.[a-z]{2,10}$/i.test(email) ? email.toLowerCase() : null;
+  const tidy = cleanEmail(email);
+  let clean = tidy && /^[^@\s]+@[^@\s]+\.[a-z]{2,10}$/i.test(tidy) ? tidy : null;
+  const had = (await one<{ email: string | null }>("SELECT email FROM businesses WHERE id=?", [id]))?.email?.toLowerCase();
+  // The saved address wasn't the one on their site: keep it, but say so (it then needs your OK).
+  if (had && clean !== had && SEEN_ON_SITE.test(note)) note = "a different address is on their website";
   const other = clean ? await emailTakenBy(clean, id) : null;
   if (other) {
     clean = null;
@@ -68,35 +81,37 @@ export async function saveShot(id: number, kind: string, data: string) {
   );
 }
 
-export async function saveBuild(id: number, html: string, notes: string) {
+export async function saveBuild(id: number, html: string, notes: string, brief: string | null = null, seed = false) {
+  // `seed`: a sample designed by hand in the repo. It goes through the same checks, but isn't redone automatically.
+  const from = seed ? "status IN ('new','queued','approved')" : "status='queued'";
   const res = await run(
-    `UPDATE businesses SET custom_html=?, custom_built_at=datetime('now'), build_notes=?, build_error=NULL,
-       qa_status=NULL, qa_notes=NULL, ok_to_send=0, status='approved', updated_at=datetime('now') WHERE id=? AND status='queued'`,
-    [html, notes, id],
+    `UPDATE businesses SET custom_html=?, custom_built_at=strftime('%Y-%m-%d %H:%M:%f','now'), build_notes=?, design_brief=?, design_print=NULL, build_error=NULL,
+       build_attempts=CASE WHEN ? THEN ${MAX_BUILD_ATTEMPTS} ELSE build_attempts END,
+       qa_status=NULL, qa_notes=NULL, qa_score=NULL, ok_to_send=0, status='approved', updated_at=datetime('now') WHERE id=? AND ${from}`,
+    [html, notes, brief, seed ? 1 : 0, id],
   );
-  if (res.rowsAffected) await logEvent(id, "status", "Custom homepage built, ready to send");
+  if (res.rowsAffected) await logEvent(id, "status", "Sample built, waiting for the quality check");
+  return res.rowsAffected > 0;
 }
 
+/** There is no stand-in design any more: a lead whose build keeps failing is held back with the reason. */
 export async function failBuild(id: number, attempts: number, msg: string) {
   if (attempts >= MAX_BUILD_ATTEMPTS) {
+    const note = `Couldn't be built after ${attempts} tries (${msg.slice(0, 300)})`;
     const res = await run(
-      "UPDATE businesses SET build_attempts=?, build_error=?, custom_built_at=datetime('now'), qa_status=NULL, ok_to_send=0, status='approved', updated_at=datetime('now') WHERE id=? AND status='queued'",
-      [attempts, `Gave up after ${attempts} tries (${msg}); using the basic site`, id],
+      "UPDATE businesses SET build_attempts=?, build_error=?, custom_html=NULL, qa_status='failed', qa_notes=?, qa_score=NULL, qa_at=datetime('now'), ok_to_send=0, status='approved', updated_at=datetime('now') WHERE id=? AND status='queued'",
+      [attempts, note, note, id],
     );
-    if (res.rowsAffected) await logEvent(id, "status", "Custom build failed; using the basic template site");
+    if (res.rowsAffected) await logEvent(id, "qa", `Held back: ${note}`);
   } else {
-    await run("UPDATE businesses SET build_attempts=?, build_error=?, updated_at=datetime('now') WHERE id=?", [
-      attempts,
-      msg.slice(0, 300),
-      id,
-    ]);
+    await run("UPDATE businesses SET build_attempts=?, build_error=?, updated_at=datetime('now') WHERE id=?", [attempts, msg.slice(0, 300), id]);
   }
 }
 
-/** A failed custom design, corrected from the checker's notes. It gets checked again before anything else happens. */
+/** A failed design, corrected from the checker's notes. It gets checked again before anything else happens. */
 export async function saveRevision(id: number, html: string, notes: string) {
   const res = await run(
-    "UPDATE businesses SET custom_html=?, custom_built_at=datetime('now'), qa_status=NULL, qa_notes=?, ok_to_send=0, updated_at=datetime('now') WHERE id=? AND status='approved' AND custom_html IS NOT NULL",
+    "UPDATE businesses SET custom_html=?, custom_built_at=strftime('%Y-%m-%d %H:%M:%f','now'), design_print=NULL, qa_status=NULL, qa_score=NULL, qa_notes=?, ok_to_send=0, updated_at=datetime('now') WHERE id=? AND status='approved' AND custom_html IS NOT NULL",
     [html, notes.slice(0, 2000), id],
   );
   if (res.rowsAffected) await logEvent(id, "qa", `Didn't pass, fixed and checked again: ${notes.slice(0, 1500)}`);
@@ -109,12 +124,48 @@ export async function requeueHeld() {
   );
   for (const b of rows) {
     await run(
-      "UPDATE businesses SET status='queued', qa_status=NULL, build_attempts=0, build_error=NULL, updated_at=datetime('now') WHERE id=? AND status='approved'",
+      "UPDATE businesses SET status='queued', qa_status=NULL, qa_score=NULL, custom_html=NULL, design_print=NULL, build_attempts=0, build_error=NULL, updated_at=datetime('now') WHERE id=? AND status='approved'",
       [b.id],
     );
     await logEvent(b.id, "status", "Held-back sample queued to be built again");
   }
   return rows.map((b) => b.name);
+}
+
+/**
+ * Full reset: deletes every built sample and everything made from it (page, notes, score, preview pictures,
+ * approvals), and keeps every lead with its contact details, notes and history. Each lead gets a new web address,
+ * so old brief links and old sample pages stop working. Leads you've already contacted are left alone.
+ */
+export async function resetSamples() {
+  const open = "is_sample=0 AND status IN ('new','queued','approved')";
+  const before = Number((await one<{ n: number }>("SELECT count(*) AS n FROM businesses WHERE is_sample=0"))?.n ?? 0);
+  const built = await all<{ id: number; name: string }>(
+    `SELECT id, name FROM businesses WHERE ${open} AND (custom_html IS NOT NULL OR custom_built_at IS NOT NULL OR status IN ('queued','approved')) ORDER BY id`,
+  );
+  await run(`DELETE FROM shots WHERE kind IN ('sample_desktop','sample_mobile') AND business_id IN (SELECT id FROM businesses WHERE ${open})`);
+  for (const b of await all<{ id: number; name: string }>(`SELECT id, name FROM businesses WHERE ${open}`))
+    await run("UPDATE businesses SET slug=?, token=? WHERE id=?", [`${slugify(b.name) || "business"}-${randomToken(5)}`, randomToken(10), b.id]);
+  await run(
+    `UPDATE businesses SET custom_html=NULL, custom_built_at=NULL, build_notes=NULL, build_error=NULL, build_attempts=0, design_brief=NULL, design_print=NULL,
+       qa_status=NULL, qa_notes=NULL, qa_at=NULL, qa_score=NULL, ok_to_send=0, status='new', updated_at=datetime('now') WHERE ${open}`,
+  );
+  for (const b of built) await logEvent(b.id, "status", "Sample deleted in the full reset; it gets rebuilt from scratch");
+  const after = Number((await one<{ n: number }>("SELECT count(*) AS n FROM businesses WHERE is_sample=0"))?.n ?? 0);
+  return { deleted: built, leadsBefore: before, leadsAfter: after };
+}
+
+/** Queue chosen leads for a build. */
+export async function queueBuilds(ids: number[]) {
+  const names: string[] = [];
+  for (const id of ids) {
+    const b = await one<{ name: string }>("SELECT name FROM businesses WHERE id=? AND status='new' AND is_sample=0", [id]);
+    if (!b) continue;
+    await run("UPDATE businesses SET status='queued', build_attempts=0, build_error=NULL, updated_at=datetime('now') WHERE id=?", [id]);
+    await logEvent(id, "status", "Queued to be rebuilt from scratch");
+    names.push(b.name);
+  }
+  return names;
 }
 
 /** Where every lead stands and why samples were held back. No contact details: this gets printed in GitHub's logs. */
@@ -136,12 +187,15 @@ export async function report(names: string[] = []) {
     (await all<{ status: string; n: number }>("SELECT status, count(*) AS n FROM businesses GROUP BY status")).map((r) => [r.status, Number(r.n)]),
   );
   const ready = await all<Business>("SELECT * FROM businesses WHERE status='approved' ORDER BY id");
+  const split = await readySplit();
   const found = names.length
     ? await all<Business>(`SELECT * FROM businesses WHERE ${names.map(() => "lower(name) LIKE ?").join(" OR ")} ORDER BY id`, names.map((n) => `%${n.toLowerCase()}%`))
     : [];
   return {
     // The same numbers the dashboard shows (it counts every row, sample leads included).
     dashboard: { counts, ready: ready.map((b) => ({ id: b.id, name: b.name, isSample: !!b.is_sample, qa: b.qa_status, okToSend: b.ok_to_send, hasEmail: !!b.email, ...emailInfo(b) })) },
+    // Never the address itself, here either.
+    approveAll: { go: split.go.map((b) => b.name), leftOut: split.out.map(({ b, issue }) => ({ name: b.name, reason: issue.reason })) },
     noEmailReasons: await all(
       `SELECT status, coalesce(email_note, CASE WHEN listed_website IS NULL THEN 'no website on their Google listing' ELSE 'not checked by the email finder yet' END) AS reason, count(*) AS n
          FROM businesses WHERE email IS NULL AND is_sample=0 AND status IN ('new','queued','approved') GROUP BY 1, 2 ORDER BY status, n DESC`,
@@ -154,7 +208,7 @@ export async function report(names: string[] = []) {
        FROM batches b LEFT JOIN businesses x ON x.batch_id=b.id GROUP BY b.id ORDER BY b.id DESC LIMIT 6`,
     ),
     samples: await all(
-      `SELECT id, name, slug, category, profile, city, status, email IS NOT NULL AS hasEmail, custom_html IS NOT NULL AS custom, qa_status, qa_notes, qa_at, ok_to_send, build_error
+      `SELECT id, name, slug, category, profile, city, status, email IS NOT NULL AS hasEmail, custom_html IS NOT NULL AS custom, design_brief, qa_status, qa_score, qa_notes, qa_at, ok_to_send, build_error
        FROM businesses WHERE is_sample=0 AND (status IN ('queued','approved') OR custom_built_at IS NOT NULL) ORDER BY id`,
     ),
     newLeads: await all(
@@ -167,24 +221,30 @@ export async function report(names: string[] = []) {
   };
 }
 
-/**
- * Result of the quality check. A custom design that fails falls back to the standard design
- * (which is checked again on the next run). If the standard design fails too, it's held back for good.
- */
-export async function saveQa(id: number, pass: boolean, notes: string) {
-  const b = await one<{ custom_html: string | null }>("SELECT custom_html IS NOT NULL AS custom_html FROM businesses WHERE id=?", [id]);
-  if (!pass && b?.custom_html) {
+/** Result of the quality check. A pass needs the score and no hard failure; anything else is rebuilt once more, then held back. */
+export async function saveQa(id: number, pass: boolean, notes: string, score: number | null = null, print: Print | null = null) {
+  const b = await one<Business>("SELECT * FROM businesses WHERE id=?", [id]);
+  if (!b) return;
+  const ok = pass && (score ?? 0) >= PASS_SCORE;
+  // The print is kept either way it goes to Ready; a design that's thrown out must not block the next one.
+  const again = !ok && b.status === "approved" && (b.build_attempts ?? 0) + 1 < MAX_BUILD_ATTEMPTS;
+  if (again) {
     await run(
-      "UPDATE businesses SET custom_html=NULL, build_error=?, qa_status=NULL, qa_notes=?, updated_at=datetime('now') WHERE id=?",
-      [`Custom design didn't pass the quality check; using the standard design`, notes.slice(0, 2000), id],
+      `UPDATE businesses SET status='queued', custom_html=NULL, design_print=NULL, qa_status=NULL, qa_score=NULL, qa_notes=?, build_attempts=build_attempts+1,
+         build_error=?, ok_to_send=0, updated_at=datetime('now') WHERE id=?`,
+      [notes.slice(0, 2000), `Didn't pass the quality check, being designed again (${notes.slice(0, 200)})`, id],
     );
-    await logEvent(id, "qa", `Quality check failed on the custom design (${notes.slice(0, 1500)}). Switched to the standard design.`);
+    await logEvent(id, "qa", `Failed the quality check, so it's being designed again: ${notes.slice(0, 1500)}`);
     return;
   }
-  await run("UPDATE businesses SET qa_status=?, qa_notes=?, qa_at=datetime('now'), updated_at=datetime('now') WHERE id=?", [
-    pass ? "passed" : "failed",
+  await run("UPDATE businesses SET qa_status=?, qa_notes=?, qa_score=?, design_print=?, qa_at=datetime('now'), updated_at=datetime('now') WHERE id=?", [
+    ok ? "passed" : "failed",
     notes.slice(0, 2000),
+    score,
+    print ? JSON.stringify(print) : null,
     id,
   ]);
-  await logEvent(id, "qa", pass ? `Passed the quality check. ${notes.slice(0, 1500)}` : `Held back: failed the quality check (${notes.slice(0, 1500)})`);
+  await logEvent(id, "qa", ok ? `Passed the quality check. ${notes.slice(0, 1500)}` : `Held back: failed the quality check (${notes.slice(0, 1500)})`);
+  const issue = ok ? await checkEmail(b) : null;
+  if (issue) await logEvent(id, "qa", `Can't be sent yet: ${issue.reason}`);
 }
