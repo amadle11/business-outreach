@@ -1,6 +1,6 @@
 import { emailProblem as addressProblem } from "./audit";
 import { all, logEvent, one } from "./db";
-import { setStatus } from "./businesses";
+import { emailTakenBy, setStatus } from "./businesses";
 import { notifySelf, sendApproved, type SendSummary } from "./send";
 import { appUrl, getSettings, setSetting, setupProblems } from "./settings";
 import { previewUrl, escapeHtml } from "./template";
@@ -112,8 +112,16 @@ export async function summaryText(picked: string[]) {
        AND email IS NOT NULL AND is_sample=0 ORDER BY custom_built_at, id LIMIT 15`,
   );
   // A wrong or broken address gets no Approve button: it's listed to fix first (Muse, Dec 22).
-  const badAddress = passedWithEmail.filter((b) => addressProblem(b));
-  const toApprove = passedWithEmail.filter((b) => !addressProblem(b));
+  // Two leads with the same address: it may not be this one's (another session's check, Dec 22).
+  const shared = new Map<number, string>();
+  for (const b of passedWithEmail) {
+    const other = b.email_note === "entered by you" ? null : await emailTakenBy(b.email!, b.id);
+    if (other) shared.set(b.id, other);
+  }
+
+  const problemOf = (b: Business) => addressProblem(b) ?? (shared.has(b.id) ? `${shared.get(b.id)} has the same address, so it may not be ${b.name}'s` : null);
+  const badAddress = passedWithEmail.filter((b) => problemOf(b));
+  const toApprove = passedWithEmail.filter((b) => !problemOf(b));
   const waitingToSend = (await one<{ n: number }>(
     "SELECT count(*) AS n FROM businesses WHERE status='approved' AND ok_to_send=1 AND is_sample=0",
   ))?.n ?? 0;
@@ -181,7 +189,7 @@ export async function summaryText(picked: string[]) {
     );
   if (badAddress.length)
     todo.push(
-      `Fix ${badAddress.length === 1 ? "1 email address" : `${badAddress.length} email addresses`} before ${badAddress.length === 1 ? "that sample" : "those samples"} can be approved: ${badAddress.map((b) => `${b.name} (${addressProblem(b)})`).join("; ")}. Type the right address on the lead's page in the app and it shows up here to approve.`,
+      `Fix ${badAddress.length === 1 ? "1 email address" : `${badAddress.length} email addresses`} before ${badAddress.length === 1 ? "that sample" : "those samples"} can be approved: ${badAddress.map((b) => `${b.name} (${problemOf(b)})`).join("; ")}. Type the right address on the lead's page in the app and it shows up here to approve.`,
     );
   if (noEmail.length)
     todo.push(

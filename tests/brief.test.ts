@@ -88,3 +88,22 @@ test("the brief matches the dashboard: ready samples without an email and new le
   assert.match(r, /"emailDomain":"njcleaning\.example","emailOwner":"own","emailProblem":null,"emailMatchesSite":true/);
   assert.match(r, /"lookup":\[\{[^\]]*"name":"NJ Cleaning"/);
 });
+
+test("one address on two leads is not saved twice, and the brief warns about it", async () => {
+  const { run, all } = await import("../lib/db");
+  const { insertBusiness } = await import("../lib/businesses");
+  const { summaryText } = await import("../lib/autopilot");
+  const { saveEmail } = await import("../lib/worker-jobs");
+  await run("DELETE FROM businesses");
+  const a = await insertBusiness({ name: "Corner Deli", profile: "home", status: "approved" });
+  const b = await insertBusiness({ name: "Harbor Diner", profile: "home", status: "approved" });
+  await run("UPDATE businesses SET qa_status='passed'");
+  await saveEmail(a, "someone@gmail.com", "on their website");
+  await saveEmail(b, "Someone@gmail.com", "on their website");
+  const rows = await all<{ email: string | null; email_note: string }>("SELECT email, email_note FROM businesses ORDER BY id");
+  assert.deepEqual(rows.map((r) => r.email), ["someone@gmail.com", null]);
+  assert.match(rows[1].email_note, /already on another lead \(Corner Deli\)/);
+  assert.doesNotMatch((await summaryText([])).text, /Check this address/);
+  await run("UPDATE businesses SET email='someone@gmail.com' WHERE id=?", [b]); // saved before this check existed
+  assert.match((await summaryText([])).text, /Fix 2 email addresses before those samples can be approved: .*Harbor Diner \(Corner Deli has the same address/);
+});

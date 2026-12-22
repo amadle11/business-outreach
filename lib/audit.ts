@@ -106,7 +106,8 @@ export function cleanEmail(raw: string | null | undefined): string | null {
   if (!raw) return null;
   let e = safeDecode(String(raw)).trim().toLowerCase();
   e = e.replace(/^[\s<("'\[]+|[\s>)"'\].,;:]+$/g, "");
-  e = e.replace(/^(?:mailto|e-?mail)(?:[:.]|%3a)+/, "");
+  // "http://mailto.info@shop.com" is a mistyped mailto link: the address is info@shop.com (Dec 22).
+  e = e.replace(/^(?:https?:\/\/)?(?:mailto|e-?mail)(?:[:.]|%3a)+/, "");
   e = e.replace(/\?.*$/, "");
   return /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,10}$/.test(e) && !/^[._-]|\.\.|[._-]@/.test(e) ? e : null;
 }
@@ -170,8 +171,11 @@ export function emailProblem(b: { name: string; email?: string | null; listed_we
   return null;
 }
 
-/** Picks the address most likely to reach the owner: their own domain first, then a personal mailbox, never the web designer's. */
-export function bestEmail(found: string[], site: string, name?: string): { email: string | null; why: string } {
+/**
+ * Picks the address most likely to reach the owner: their own domain first, then a personal mailbox, never the web designer's.
+ * On a hacked site a mailbox could be the spammer's, so there it must have a word from the business's name in it.
+ */
+export function bestEmail(found: string[], site: string, name?: string, hacked = false): { email: string | null; why: string } {
   const host = emailHost(site);
   const dom = (e: string) => e.split("@")[1];
   const own = found.filter((e) => host === dom(e) || host.endsWith("." + dom(e)) || dom(e).endsWith("." + host));
@@ -182,11 +186,28 @@ export function bestEmail(found: string[], site: string, name?: string): { email
   };
   if (own.length) return { email: [...own].sort((a, b) => rank(a) - rank(b))[0], why: "on their website, at their own domain" };
   const others = found.filter((e) => !NOT_THEIRS.test(dom(e)));
-  const theirs = others.filter((e) => emailOwner(e, { name: name ?? "", listed_website: site }) !== "other" || !name);
+  const theirs = others.filter((e) => emailOwner(e, { name: name ?? "", listed_website: site }) !== "other" || !name).filter(
+    (e) => !hacked || !name || emailOwner(`x@${e.split("@")[0]}.${dom(e)}`, { name }) === "named",
+  );
   if (theirs.length) return { email: theirs[0], why: "on their website" };
+  if (hacked && others.some((e) => MAILBOX.test(dom(e)))) return { email: null, why: "their site looks hacked, and the address on it doesn't match their name" };
   if (others.length) return { email: null, why: `only another business's address is on their site (${[...new Set(others.map(dom))].join(", ")})` };
   if (found.length) return { email: null, why: `only the web designer's or a platform's address is on the site (${[...new Set(found.map(dom))].join(", ")})` };
   return { email: null, why: "" };
+}
+
+/** Unmistakable spam-injection words. Plain "casino"/"betting" are normal near Atlantic City. */
+const SPAM = /slot gacor|situs (judi|slot)|judi online|togel|bandar (judi|togel)|kasyno|viagra|cialis|replica watches/gi;
+export const looksHacked = (text: string) => (text.match(SPAM) || []).length >= 2;
+
+const SHARED_SITE = /(^|\.)(facebook|instagram|linktr|yelp|tiktok|linkedin|twitter|x|google|doordash|ubereats|grubhub)\.(com|ee)$/i;
+/** A page on Facebook, Yelp, etc. "/contact" and "/about-us" there belong to the platform or to somebody else. */
+export function onSharedSite(url: string) {
+  try {
+    return SHARED_SITE.test(emailHost(url));
+  } catch {
+    return false;
+  }
 }
 
 /** Pages on their own site that look like they hold contact details, best guesses first. */
@@ -211,7 +232,7 @@ function visibleText(html: string) {
     .replace(/\s+/g, " ");
 }
 
-export async function auditSite(rawUrl: string): Promise<Audit> {
+export async function auditSite(rawUrl: string, name?: string): Promise<Audit> {
   const url = /^https?:\/\//.test(rawUrl) ? rawUrl : `http://${rawUrl}`;
   const host = new URL(url).host;
   const a: Audit = {
@@ -305,26 +326,28 @@ export async function auditSite(rawUrl: string): Promise<Audit> {
     add(80, "Shows a placeholder, parked or suspended page instead of the business's website", true);
   if (/lorem ipsum|\{\{\s*\w+\s*\}\}|\bslide 1\b|mysite|your (business|company) name here|sample page/i.test(text))
     add(15, "Has leftover template or placeholder text visible to customers");
-  // Only unmistakable spam-injection words. Plain "casino"/"betting" are normal near Atlantic City.
-  const spam = text.match(/slot gacor|situs (judi|slot)|judi online|togel|bandar (judi|togel)|kasyno|viagra|cialis|replica watches/gi) || [];
-  if (spam.length >= 2) add(80, "Looks hacked: spam links (gambling/pills) are showing on the site", true);
+  const hacked = looksHacked(text);
+  if (hacked) add(80, "Looks hacked: spam links (gambling/pills) are showing on the site", true);
   if (!/href=["']tel:/i.test(html)) add(5, "No tap-to-call phone link");
   if (!builder && a.mobileFriendly === false && text.trim().length < 300) add(10, "Almost no content on the homepage");
 
-  a.emails = extractEmails(html);
-  if (!a.emails.length) {
+  // Every address seen is judged, not just the first: only one that is really theirs ends the search.
+  let seen = extractEmails(html);
+  const theirs = () => bestEmail(seen, url, name, hacked).email;
+  if (!theirs()) {
     // Try their contact page, then the usual contact/about addresses, until an email turns up.
     const host = (u: string) => new URL(u).host.replace(/^www\./, "");
     const tries = [...contactLinks(html, page.url).slice(0, 4), ...["/contact", "/contact-us", "/about", "/about-us"].map((p) => new URL(p, page.url).toString())]
       .filter((u) => host(u) === host(page.url));
     // Two at a time, so a slow site still fits the hosting time limit.
     const urls = [...new Set(tries)].slice(0, 6);
-    for (let i = 0; i < urls.length && !a.emails.length; i += 2) {
+    for (let i = 0; i < urls.length && !theirs(); i += 2) {
       const pages = await Promise.all(urls.slice(i, i + 2).map((u) => get(u, 3500)));
-      for (const c of pages) if (!a.emails.length && c?.html) a.emails = extractEmails(c.html);
+      for (const c of pages) if (c?.html) seen = [...new Set([...seen, ...extractEmails(c.html)])];
     }
   }
-  a.emails = [...new Set(a.emails)].slice(0, 3);
+  const pick = theirs();
+  a.emails = pick ? [pick] : [];
   a.score = Math.min(100, score);
   return a;
 }
