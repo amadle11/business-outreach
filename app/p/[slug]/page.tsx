@@ -70,6 +70,7 @@ function CustomSite({ b, s, src }: { b: Business; s: Settings; src?: string }) {
         )}
       </div>
       <iframe
+        data-custom-site="" // how the quality check finds this frame (lib/capture.ts)
         {...(src ? { src } : { srcDoc: b.custom_html! })}
         title={b.name}
         style={{ flex: 1, width: "100%", border: 0, display: "block" }}
