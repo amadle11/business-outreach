@@ -80,28 +80,56 @@ function decodeCfEmail(hex: string): string | null {
 
 const IGNORE_EMAIL = /(example\.|sentry|wixpress|godaddy|squarespace|domain\.com|yourdomain|email\.com$|\.png$|\.jpg$|\.gif$|\.webp$|@2x|u003e)/i;
 
-export function extractEmails(html: string): string[] {
+/** Many sites write addresses as &#105;&#x6e;fo&#64;... (WordPress does it by default) to dodge spam bots. */
+function decodeEntities(html: string) {
+  const ch = (n: number) => (n > 0 && n < 0x110000 ? String.fromCodePoint(n) : " ");
+  return html
+    .replace(/&#x([0-9a-f]{1,6});/gi, (_, h) => ch(parseInt(h, 16)))
+    .replace(/&#(\d{1,7});/g, (_, d) => ch(Number(d)))
+    .replace(/&commat;/gi, "@")
+    .replace(/&period;/gi, ".");
+}
+
+const safeDecode = (s: string) => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};
+
+export function extractEmails(raw: string): string[] {
+  const html = decodeEntities(raw);
   const found = new Set<string>();
-  for (const m of html.matchAll(/mailto:([^"'?>\s]+)/gi)) found.add(decodeURIComponent(m[1]).trim());
+  for (const m of html.matchAll(/mailto:([^"'?>\s]+)/gi)) found.add(safeDecode(m[1]).trim());
   for (const m of html.matchAll(/data-cfemail="([0-9a-f]+)"/gi)) {
     const e = decodeCfEmail(m[1]);
     if (e) found.add(e);
   }
+  // The business details search engines read ({"@type":"LocalBusiness","email":"..."}).
+  for (const m of html.matchAll(/<script[^>]*ld\+json[^>]*>([\s\S]*?)<\/script>/gi))
+    for (const e of m[1].matchAll(/"email"\s*:\s*"(?:mailto:)?([^"\s]+)"/gi)) found.add(e[1]);
   const text = html.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ");
   for (const m of text.matchAll(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,10}/gi)) found.add(m[0]);
+  // "info [at] shop [dot] com"
+  for (const m of text.matchAll(/([A-Z0-9._%+-]+)\s*[[(]\s*at\s*[\])]\s*([A-Z0-9-]+)(?:\s*[[(]\s*dot\s*[\])]\s*|\.)([A-Z]{2,10})\b/gi))
+    found.add(`${m[1]}@${m[2]}.${m[3]}`);
   return [...found]
     .map((e) => e.toLowerCase().replace(/^mailto:/, ""))
     .filter((e) => /^[^@\s]+@[^@\s]+\.[a-z]{2,10}$/.test(e) && !IGNORE_EMAIL.test(e));
 }
 
-function findContactLink(html: string, base: string): string | null {
-  const m = html.match(/href=["']([^"'#]*contact[^"'#]*)["']/i);
-  if (!m) return null;
-  try {
-    return new URL(m[1], base).toString();
-  } catch {
-    return null;
-  }
+/** Pages on their own site that look like they hold contact details, best guesses first. */
+export function contactLinks(html: string, base: string): string[] {
+  const out: string[] = [];
+  for (const word of [/contact/i, /reach|get-in-touch|quote|estimate/i, /about/i, /location|hours|visit/i])
+    for (const m of html.matchAll(/href\s*=\s*["']([^"'#]+)["']/gi)) {
+      if (!word.test(m[1]) || /^(mailto|tel|javascript):|\.(css|js|png|jpe?g|gif|svg|pdf|webp)(\?|$)/i.test(m[1])) continue;
+      try {
+        out.push(new URL(m[1].replace(/&amp;/g, "&"), base).toString());
+      } catch {}
+    }
+  return [...new Set(out)];
 }
 
 function visibleText(html: string) {
@@ -217,12 +245,13 @@ export async function auditSite(rawUrl: string): Promise<Audit> {
   if (!a.emails.length) {
     // Try their contact page, then the usual contact/about addresses, until an email turns up.
     const host = (u: string) => new URL(u).host.replace(/^www\./, "");
-    const tries = [findContactLink(html, page.url), ...["/contact", "/contact-us", "/about", "/about-us"].map((p) => new URL(p, page.url).toString())]
-      .filter((u): u is string => !!u && host(u) === host(page.url));
-    for (const u of [...new Set(tries)].slice(0, 4)) {
-      const c = await get(u, 4000);
-      if (c?.html) a.emails = extractEmails(c.html);
-      if (a.emails.length) break;
+    const tries = [...contactLinks(html, page.url).slice(0, 4), ...["/contact", "/contact-us", "/about", "/about-us"].map((p) => new URL(p, page.url).toString())]
+      .filter((u) => host(u) === host(page.url));
+    // Two at a time, so a slow site still fits the hosting time limit.
+    const urls = [...new Set(tries)].slice(0, 6);
+    for (let i = 0; i < urls.length && !a.emails.length; i += 2) {
+      const pages = await Promise.all(urls.slice(i, i + 2).map((u) => get(u, 3500)));
+      for (const c of pages) if (!a.emails.length && c?.html) a.emails = extractEmails(c.html);
     }
   }
   a.emails = [...new Set(a.emails)].slice(0, 3);
