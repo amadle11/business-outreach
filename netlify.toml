@@ -2,3 +2,7 @@
 [build]
   command = "npm run build"
   publish = ".next"
+  # No deploy previews or branch deploys (Anthony, Dec 23 2026: save Netlify credits). Exit 0 skips the build.
+  # Production always builds, and each one costs 15 of the 300 free monthly credits, so batch changes into one merge.
+  # To merge without deploying, put [skip netlify] in the merge commit's title.
+  ignore = "[ \"$CONTEXT\" = deploy-preview ] || [ \"$CONTEXT\" = branch-deploy ]"
