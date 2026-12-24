@@ -114,6 +114,16 @@ const MIGRATIONS = [
   "ALTER TABLE businesses ADD COLUMN qa_score INTEGER",
   // You looked at an address the check wasn't sure about and said it's right.
   "ALTER TABLE businesses ADD COLUMN email_confirmed INTEGER NOT NULL DEFAULT 0",
+  // Dec 24: "Redesign". The note stays on the lead until a rebuild that follows it passes the check.
+  "ALTER TABLE businesses ADD COLUMN redesign_note TEXT",
+  `CREATE TABLE IF NOT EXISTS redesigns (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    business_id INTEGER NOT NULL,
+    note TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    done_at TEXT,
+    changed TEXT
+  )`,
   `CREATE TABLE IF NOT EXISTS shots (
     business_id INTEGER NOT NULL,
     kind TEXT NOT NULL,
@@ -123,9 +133,25 @@ const MIGRATIONS = [
   )`,
 ];
 
+/**
+ * The hosting plan allows about 50 database calls per request, so a start that has nothing to add makes just one.
+ * The list's own length is the version: adding a line above is enough to have it run once.
+ */
+const VERSION = `s${MIGRATIONS.length}`;
 async function migrate(c: Client) {
+  const now = await c.execute("SELECT value FROM settings WHERE key='schema_version'").catch(() => null);
+  if (now?.rows[0]?.value === VERSION) return;
   await c.executeMultiple(SCHEMA);
-  for (const m of MIGRATIONS) await c.execute(m).catch(() => {});
+  const have = new Set((await c.execute("PRAGMA table_info(businesses)")).rows.map((r) => String(r.name)));
+  for (const m of MIGRATIONS) {
+    const col = m.match(/ADD COLUMN (\w+)/)?.[1];
+    if (col && have.has(col)) continue;
+    await c.execute(m).catch((e) => {
+      // Another copy of the app may have added it a moment ago.
+      if (!/duplicate column/i.test(String(e))) throw e;
+    });
+  }
+  await c.execute({ sql: "INSERT INTO settings (key, value) VALUES ('schema_version', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", args: [VERSION] });
 }
 
 export async function db(): Promise<Client> {
@@ -157,6 +183,17 @@ export async function run(sql: string, args: InValue[] = []) {
   const c = await db();
   return c.execute({ sql, args });
 }
+
+/** Several writes in one call: all of them happen or none do. */
+export async function batch(stmts: { sql: string; args?: InValue[] }[]) {
+  if (!stmts.length) return;
+  const c = await db();
+  await c.batch(stmts.map((s) => ({ sql: s.sql, args: s.args ?? [] })), "write");
+}
+export const eventStmt = (businessId: number | null, type: string, detail: string) => ({
+  sql: "INSERT INTO events (business_id, type, detail) VALUES (?, ?, ?)",
+  args: [businessId, type, detail] as InValue[],
+});
 
 export function nowIso() {
   return new Date().toISOString().slice(0, 19).replace("T", " ");

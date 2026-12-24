@@ -1,5 +1,6 @@
 import { all, logEvent, run } from "./db";
 import { channelFor, isSuppressed, setStatus } from "./businesses";
+import { HOLD_REASON, onHold } from "./clock";
 import { checkEmail } from "./email-gate";
 import { composeEmail, unsubscribeUrl } from "./outreach";
 import { gmailConfigured, sendMail } from "./mail";
@@ -45,6 +46,11 @@ export async function sendApproved(ids?: number[]): Promise<SendSummary> {
     const issue = ch === "email" && !b.is_sample ? await checkEmail(b) : null;
     if (issue) {
       out.skipped.push({ name: b.name, reason: issue.reason });
+      continue;
+    }
+    // Last stop for every way of sending: Approve all, the hourly run and the Send button all end up here.
+    if (!b.is_sample && ch !== "call" && ch !== "none" && onHold()) {
+      out.skipped.push({ name: b.name, reason: HOLD_REASON });
       continue;
     }
     if (ch === "none") {
@@ -157,6 +163,7 @@ async function markContacted(
 
 /** Daily: send the one automatic follow-up email to contacted leads who never replied. */
 export async function sendDueFollowups(limit = 5): Promise<{ sent: number; more: boolean }> {
+  if (onHold()) return { sent: 0, more: false };
   const s = await getSettings();
   if (s.followup_enabled !== "1" || s.live_sending !== "1" || setupProblems(s).email.length > 0) return { sent: 0, more: false };
   const today = new Date().toISOString().slice(0, 10);

@@ -56,7 +56,7 @@ export default async function Today() {
 
   const todos = [
     { n: inStage("recommended"), title: "Recommendations to review", sub: "Approve the ones worth pitching", href: "/pipeline?stage=recommended", ic: "violet", icon: ICONS.spark },
-    { n: ready.go.length, title: "Samples ready to send", sub: "Look them over, then approve all", href: "/pipeline?stage=ready", ic: "green", icon: ICONS.send },
+    { n: ready.go.length, title: "Samples to review", sub: "Approve, redesign or skip", href: "/pipeline?stage=ready", ic: "green", icon: ICONS.send },
     { n: callsToday, title: "Calls for today", sub: "Script and text link included", href: "/calls", ic: "blue", icon: ICONS.calls },
     { n: due.length, title: "Follow-ups due", sub: "People to nudge again", href: "#followups", ic: "", icon: ICONS.refresh },
   ];

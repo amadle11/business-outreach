@@ -18,11 +18,11 @@ export async function weeklyStep(fresh: boolean): Promise<StepResult> {
 
   const pending = (await one<{ n: number }>("SELECT count(*) AS n FROM businesses WHERE status='checking'"))?.n ?? 0;
   if (!fresh && pending > 0) {
-    await checkPendingSites(3);
+    await checkPendingSites(1);
     return { done: false, phase: "checking websites", ready: await ready() };
   }
   if (fresh || s.run_batch) {
-    const r = await findLeadsChunk({ fresh, maxSearches: s.lead_types === "no_site" ? 3 : 1 });
+    const r = await findLeadsChunk({ fresh, maxSearches: 1 });
     if (r.errors.length) return { done: true, phase: "search", ready: await ready(), error: r.errors[0] };
     return { done: false, phase: "searching", ready: await ready() };
   }

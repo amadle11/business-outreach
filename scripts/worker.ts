@@ -401,6 +401,10 @@ type Brief = {
   palette: { ground: string; ink: string; accent: string; others: string[]; why: string };
   hero: string; sections: string[]; signature: string; photo_searches: string[];
 };
+/** Standing design rules learned from Anthony's redesign notes, loaded at the start of the run. */
+let rules: string[] = [];
+const rulesText = () => (rules.length ? `\n\nThe client's standing rules, learned from samples they sent back before. They apply to every design:\n${rules.map((x) => `- ${x}`).join("\n")}` : "");
+type Before = { desktop: string | null; phone: string | null; html: string | null };
 /** Every sample already built, loaded at the start of the run. */
 let samples: Sample[] = [];
 /** Briefs handed out during this run, so two samples built side by side can't pick the same look. */
@@ -441,18 +445,18 @@ function taken(self: number) {
 const HEX = /^#[0-9a-f]{6}$/i;
 let line: Promise<unknown> = Promise.resolve();
 /** Briefs are written one at a time, because each has to know about the ones before it. */
-function claimBrief(client: Anthropic, b: Business, r: Research): Promise<Brief> {
-  const next = line.then(() => writeBrief(client, b, r));
+function claimBrief(client: Anthropic, b: Business, r: Research, old: Before | null): Promise<Brief> {
+  const next = line.then(() => writeBrief(client, b, r, old));
   line = next.catch(() => null);
   return next;
 }
 
-async function writeBrief(client: Anthropic, b: Business, r: Research): Promise<Brief> {
+async function writeBrief(client: Anthropic, b: Business, r: Research, old: Before | null): Promise<Brief> {
   const others = taken(b.id);
-  const content: Anthropic.ContentBlockParam[] = [...pictures(r)];
+  const content: Anthropic.ContentBlockParam[] = [...pictures(r), ...oldPictures(old)];
   content.push({
     type: "text",
-    text: `${businessFacts(b, r)}\n\nSamples already made (stay well away from each):\n${others.map((o) => `- ${o.name}: ${o.line}`).join("\n") || "none yet"}${b.qa_notes ? `\n\nAn earlier design for this business was thrown out. Why: ${b.qa_notes}` : ""}\n\n${BRIEF_PROMPT}`,
+    text: `${businessFacts(b, r)}\n\nSamples already made (stay well away from each):\n${others.map((o) => `- ${o.name}: ${o.line}`).join("\n") || "none yet"}${b.qa_notes ? `\n\nAn earlier design for this business was thrown out. Why: ${b.qa_notes}` : ""}${sentBack(b, old)}${rulesText()}\n\n${BRIEF_PROMPT}`,
   });
   const messages: Anthropic.MessageParam[] = [{ role: "user", content }];
   for (let i = 0; ; i++) {
@@ -482,6 +486,18 @@ async function writeBrief(client: Anthropic, b: Business, r: Research): Promise<
 }
 const topic = (s: string) => s.toLowerCase().match(/menu|quote|review|hour|town|area|story|brand|season|question|work|project|service|visit|direction|call/)?.[0] ?? s.slice(0, 12).toLowerCase();
 
+/** The redesign note, for the brief and the build. The note decides how much changes. */
+function sentBack(b: Business, old: Before | null) {
+  if (!b.redesign_note) return "";
+  return `\n\nREDESIGN. The client looked at the last version and sent it back with this note, which comes before every other wish:\n"${b.redesign_note}"\nEvery point in it must be dealt with so plainly that they see it in the first five seconds. If the note is about one thing, keep what they didn't complain about and fix that thing properly. If it is about the whole look, start over with a different idea, fonts and colors.${b.design_brief ? `\nThe brief of the version they sent back: ${b.design_brief}` : ""}${old?.html ? "" : "\n(The old page itself is gone, so work from the note and the brief.)"}`;
+}
+function oldPictures(old: Before | null): Anthropic.ContentBlockParam[] {
+  const out: Anthropic.ContentBlockParam[] = [];
+  for (const [what, data] of [["desktop", old?.desktop], ["phone", old?.phone]] as const)
+    if (data) out.push({ type: "text", text: `The version the client sent back, ${what}:` }, { type: "image", source: { type: "base64", media_type: "image/jpeg", data } });
+  return out;
+}
+
 function pictures(r: Research): Anthropic.ContentBlockParam[] {
   const out: Anthropic.ContentBlockParam[] = [];
   const add = (label: string, data: string) =>
@@ -493,15 +509,15 @@ function pictures(r: Research): Anthropic.ContentBlockParam[] {
 
 // ---------- 3b. the build ----------
 
-async function buildWithClaude(client: Anthropic, b: Business, r: Research, brief: Brief, photos: Photo[]) {
-  const content = pictures(r);
+async function buildWithClaude(client: Anthropic, b: Business, r: Research, brief: Brief, photos: Photo[], old: Before | null) {
+  const content = [...pictures(r), ...oldPictures(old)];
   for (const [i, p] of photos.entries()) {
     const b64 = await fetchB64(p.thumb);
     if (b64) content.push({ type: "text", text: `Town or trade photo ${i + 1} (${p.what}):` }, { type: "image", source: { type: "base64", media_type: "image/jpeg", data: b64 } });
   }
   content.push({
     type: "text",
-    text: `The design brief:\n${JSON.stringify(brief, null, 1)}\n\nResearch on the business:\n\n${businessFacts(b, r)}\n\nTown and trade photos (credit if used):\n${photos.map((p, i) => `- photo ${i + 1}: ${p.url} (${p.what}; credit "${p.credit}", ${p.page})`).join("\n") || "none"}\n\nFirst, search the web for "${b.name}" in ${b.city ?? "their town"}, NJ to learn what they're known for. Use only results that are clearly this business. Then design and write the website.`,
+    text: `The design brief:\n${JSON.stringify(brief, null, 1)}\n\nResearch on the business:\n\n${businessFacts(b, r)}\n\nTown and trade photos (credit if used):\n${photos.map((p, i) => `- photo ${i + 1}: ${p.url} (${p.what}; credit "${p.credit}", ${p.page})`).join("\n") || "none"}${sentBack(b, old)}${old?.html ? `\n\nThe page they sent back:\n${old.html}` : ""}${rulesText()}\n\nFirst, search the web for "${b.name}" in ${b.city ?? "their town"}, NJ to learn what they're known for. Use only results that are clearly this business. Then design and write the website.`,
   });
 
   const messages: Anthropic.MessageParam[] = [{ role: "user", content }];
@@ -527,7 +543,7 @@ async function buildWithClaude(client: Anthropic, b: Business, r: Research, brie
   const text = final.content.filter((c): c is Anthropic.TextBlock => c.type === "text").map((c) => c.text).join("");
   const html = text.match(/<homepage>\s*([\s\S]*?)\s*<\/homepage>/)?.[1]?.trim() ?? "";
   const notes = text.match(/<notes>\s*([\s\S]*?)\s*<\/notes>/)?.[1]?.trim() ?? "";
-  const supplied = [...photos.map((p) => p.url), ...r.photos.map((p) => p.url), ...r.siteImages.map((i) => i.url), ...(r.logo ? [r.logo] : [])];
+  const supplied = [...photos.map((p) => p.url), ...r.photos.map((p) => p.url), ...r.siteImages.map((i) => i.url), ...(r.logo ? [r.logo] : []), ...(old?.html ? imagesIn(old.html) : [])];
   const problem = checkHtml(html, b, supplied);
   if (problem) throw new Error(problem);
   log(`  tokens: in ${final.usage.input_tokens}, out ${final.usage.output_tokens}`);
@@ -574,11 +590,12 @@ async function buildOne(browser: Browser, client: Anthropic, b: Business) {
   log(`Building ${b.name} (#${b.id})`);
   try {
     const r = await research(browser, b);
-    const brief = await claimBrief(client, b, r);
+    const old = b.redesign_note ? await api<Before>("GET", `?before=${b.id}`) : null;
+    const brief = await claimBrief(client, b, r, old);
     log(`  ${b.name}: ${brief.brief}`);
     const photos = await findPhotos(brief.photo_searches, usedPhotos());
     for (const p of photos) claimedPhotos.add(photoKey(p.url));
-    const { html, notes } = await buildWithClaude(client, b, r, brief, photos);
+    const { html, notes } = await buildWithClaude(client, b, r, brief, photos, old);
     await api("POST", "", { type: "built", id: b.id, html, notes, brief: briefLine(brief) });
     if (process.env.OUT_DIR) {
       fs.mkdirSync(process.env.OUT_DIR, { recursive: true });
@@ -628,7 +645,7 @@ async function fixWithClaude(client: Anthropic, b: Business, html: string, notes
           { type: "text", text: "Your sample, phone, top to bottom in pieces:" }, ...m.parts.map(img),
           {
             type: "text",
-            text: `This sample for ${b.name} (${b.category ?? "local business"}, ${b.city ?? ""} NJ) did not pass the final quality check:\n\n${notes}\n\nIts design brief: ${samples.find((s) => s.id === b.id)?.brief ?? b.design_brief ?? "see the page"}\n\nFix every problem at its cause and look for others like it. If it looks like another sample, change the layout, section order or colors for real, not by a shade. Keep what already works. Add no new facts, prices, claims or image addresses. Answer in the required output format with the complete corrected HTML document.\n\nThe current HTML:\n\n${html}`,
+            text: `This sample for ${b.name} (${b.category ?? "local business"}, ${b.city ?? ""} NJ) did not pass the final quality check:\n\n${notes}\n\nIts design brief: ${samples.find((s) => s.id === b.id)?.brief ?? b.design_brief ?? "see the page"}${b.redesign_note ? `\n\nThis version is a redesign the client asked for. Their note, which must be plainly followed: "${b.redesign_note}"` : ""}${rulesText()}\n\nFix every problem at its cause and look for others like it. If it looks like another sample, change the layout, section order or colors for real, not by a shade. Keep what already works. Add no new facts, prices, claims or image addresses. Answer in the required output format with the complete corrected HTML document.\n\nThe current HTML:\n\n${html}`,
           },
         ],
       },
@@ -655,6 +672,7 @@ async function qualityCheck(browser: Browser, rows: Business[]) {
   for (const b of rows) {
     try {
       const kind = kindOfReference(b);
+      const old = b.redesign_note ? await api<Before>("GET", `?before=${b.id}`) : null;
       if (!refs.has(kind)) refs.set(kind, await openReference(browser, kind));
       const url = `${APP_URL}/p/${b.slug}?src=qa`;
       let { html } = await capture(browser, url, false);
@@ -662,8 +680,8 @@ async function qualityCheck(browser: Browser, rows: Business[]) {
         // Asked for each time: samples checked earlier in this run count too.
         samples = (await api<{ samples: Sample[] }>("GET", "?prints=1")).samples;
         const others: Other[] = samples.flatMap((s) => (s.print && s.id !== b.id ? [{ id: s.id, name: s.name, print: s.print }] : []));
-        const v = await judge(browser, client, MODEL, html, b, b.design_brief, others, refs.get(kind)!, APP_URL);
-        // Previews for your daily email.
+        const v = await judge(browser, client, MODEL, html, b, b.design_brief, others, refs.get(kind)!, APP_URL, b.redesign_note ? { note: b.redesign_note, desktop: old?.desktop ?? null, phone: old?.phone ?? null } : null, rules);
+        // Previews for the Monday brief.
         await saveShot(b.id, "sample_desktop", v.desktop.view);
         await saveShot(b.id, "sample_mobile", v.phone.view);
         log(`  ${v.pass ? "✓ PASSED" : "✕"} ${b.name}: ${v.notes}`);
@@ -684,7 +702,7 @@ async function qualityCheck(browser: Browser, rows: Business[]) {
             continue;
           }
         }
-        await api("POST", "", { type: "qa", id: b.id, pass: v.pass, notes: v.notes, score: v.score, print: v.print });
+        await api("POST", "", { type: "qa", id: b.id, pass: v.pass, notes: v.notes, score: v.score, print: v.print, changed: v.changed });
         break;
       }
     } catch (e) {
@@ -704,10 +722,12 @@ async function main() {
   if (!CRON_SECRET) throw new Error("CRON_SECRET isn't set");
   if (process.env.REBUILD_HELD) log(`Held-back samples queued again: ${JSON.stringify(await api("POST", "", { type: "requeue_held" }))}`);
   // Samples are handled differently since version 2, so never build or check against an older app.
-  const now = await api<{ api?: number; samples?: Sample[] }>("GET", "?prints=1");
+  const now = await api<{ api?: number; samples?: Sample[]; rules?: string[] }>("GET", "?prints=1");
   const ready = now.api === 2;
   if (!ready) log("The live app is still the old version, so no samples are built or checked this run.");
   samples = now.samples ?? [];
+  rules = now.rules ?? [];
+  if (rules.length) log(`Standing design rules from redesign notes: ${rules.length}`);
   const jobs = await api<Jobs>("GET", `?limit=${BUILD_LIMIT}${ONLY_ID ? `&only=${ONLY_ID}` : ""}`);
   try {
     if (!process.env.SKIP_SHOTS) await takeScreenshots(browser, jobs.shots);

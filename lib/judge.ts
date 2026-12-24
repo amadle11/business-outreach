@@ -13,7 +13,9 @@ import { samePhoto, uniqueness, type Other, type Print } from "./uniqueness";
  * boxes, doubled parts, repeated photos, another trade's words, generic copy, or looking like another sample. Only
  * then does Claude score it next to a real, well-designed local business site.
  */
-export type Verdict = { pass: boolean; score: number | null; notes: string; hard: string[]; closest: string; print: Print | null; desktop: Capture; phone: Capture };
+export type Verdict = { pass: boolean; score: number | null; notes: string; hard: string[]; closest: string; print: Print | null; changed: string | null; desktop: Capture; phone: Capture };
+/** Set when Anthony sent the last version back: his note, and pictures of that version. */
+export type SentBack = { note: string; desktop: string | null; phone: string | null };
 export type Reference = { url: string; desktop: string; phone: string };
 
 /** Real sites by local businesses, made by good designers. They're opened fresh for each check, never stored. */
@@ -68,9 +70,14 @@ Pinned call bars are left out of the full-page pictures; the strip of empty spac
 
 Reply with only JSON: {"score": n, "fails": ["..."], "problems": ["specific, fixable problem with where it is", ...], "strengths": "one sentence", "summary": "one sentence"}`;
 
+const sentBackPrompt = (note: string) => `
+
+The client sent the last version back with this note: "${note}"
+Check every point in it against the candidate. An owner comparing old and new for five seconds must be able to see that the note was followed. Add two fields to the JSON: "note_followed": true only if every point is clearly and visibly dealt with, otherwise false; "changed": one or two plain sentences to the client saying what is different now, point by point, only things you can see.`;
+
 const img = (data: string): Anthropic.ImageBlockParam => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } });
 
-async function review(client: Anthropic, model: string, b: Business, brief: string | null, ref: Reference, d: Capture, m: Capture) {
+async function review(client: Anthropic, model: string, b: Business, brief: string | null, ref: Reference, d: Capture, m: Capture, back: SentBack | null, rules: string[]) {
   const say = (text: string): Anthropic.TextBlockParam => ({ type: "text", text });
   const msg = await client.messages.create({
     model,
@@ -86,7 +93,9 @@ async function review(client: Anthropic, model: string, b: Business, brief: stri
           say("Candidate, desktop full page, top to bottom in pieces (the cuts between pieces are ours):"), ...d.parts.map(img),
           say("Candidate, phone first screen:"), img(m.view),
           say("Candidate, phone full page, top to bottom in pieces:"), ...m.parts.map(img),
-          say(`The business: ${b.name}, ${b.category ?? "local business"}, ${b.city ?? ""} NJ.${brief ? `\nIts design brief: ${brief}` : ""}\n\n${PROMPT}`),
+          ...(back?.desktop ? [say("The version that was sent back, desktop first screen:"), img(back.desktop)] : []),
+          ...(back?.phone ? [say("The version that was sent back, phone first screen:"), img(back.phone)] : []),
+          say(`The business: ${b.name}, ${b.category ?? "local business"}, ${b.city ?? ""} NJ.${brief ? `\nIts design brief: ${brief}` : ""}\n\n${PROMPT}${rules.length ? `\n\nThis client's standing rules, from samples sent back before. Breaking one is a problem; breaking it badly is a fail:\n${rules.map((r) => `- ${r}`).join("\n")}` : ""}${back ? sentBackPrompt(back.note) : ""}`),
         ],
       },
     ],
@@ -94,8 +103,11 @@ async function review(client: Anthropic, model: string, b: Business, brief: stri
   const text = msg.content.filter((c): c is Anthropic.TextBlock => c.type === "text").map((c) => c.text).join("");
   const json = text.match(/\{[\s\S]*\}/)?.[0];
   if (!json) throw new Error("the review gave no answer");
-  const r = JSON.parse(json) as { score: number; fails?: string[]; problems?: string[]; strengths?: string; summary?: string };
-  return { score: Number(r.score) || 0, fails: r.fails ?? [], problems: r.problems ?? [], summary: r.summary ?? "", strengths: r.strengths ?? "" };
+  const r = JSON.parse(json) as { note_followed?: boolean; changed?: string; score: number; fails?: string[]; problems?: string[]; strengths?: string; summary?: string };
+  const fails = r.fails ?? [];
+  // No clear yes counts as a no: a redesign that ignores the note must never come back to him.
+  if (back && r.note_followed !== true) fails.unshift(`the redesign doesn't clearly follow the note "${back.note.slice(0, 200)}"${r.changed ? ` (${r.changed})` : ""}`);
+  return { changed: r.changed ?? null, score: Number(r.score) || 0, fails, problems: r.problems ?? [], summary: r.summary ?? "", strengths: r.strengths ?? "" };
 }
 
 /** Every hard rule, no AI. */
@@ -117,16 +129,16 @@ export async function hardCheck(browser: Browser, html: string, b: Business, oth
 }
 
 export async function judge(
-  browser: Browser, client: Anthropic, model: string, html: string, b: Business, brief: string | null, others: Other[], ref: Reference, origin?: string,
+  browser: Browser, client: Anthropic, model: string, html: string, b: Business, brief: string | null, others: Other[], ref: Reference, origin?: string, back: SentBack | null = null, rules: string[] = [],
 ): Promise<Verdict> {
   const h = await hardCheck(browser, html, b, others, origin);
-  if (h.hard.length) return { ...h, pass: false, score: null, notes: h.hard.join("; ") };
+  if (h.hard.length) return { ...h, changed: null, pass: false, score: null, notes: h.hard.join("; ") };
   // One reading can swing a point either way on the same page, so three are taken and the middle one stands.
-  const reads = await Promise.all([1, 2, 3].map(() => review(client, model, b, brief, ref, h.desktop, h.phone)));
+  const reads = await Promise.all([1, 2, 3].map(() => review(client, model, b, brief, ref, h.desktop, h.phone, back, rules)));
   const rank = (x: (typeof reads)[number]) => x.score - x.fails.length / 10;
   const r = [...reads].sort((x, y) => rank(x) - rank(y))[1];
   const pass = r.score >= PASS_SCORE && !r.fails.length;
   const list = [...r.fails.map((f) => `Fail: ${f}`), ...r.problems];
   const notes = `Score ${r.score}/10 (readings ${reads.map((x) => x.score).join(", ")}) against ${new URL(ref.url).host.replace(/^www\./, "")}. ${r.summary}${list.length ? ` Problems: ${list.join("; ")}` : ""} (${h.closest})`;
-  return { ...h, pass, score: r.score, notes };
+  return { ...h, changed: r.changed, pass, score: r.score, notes };
 }

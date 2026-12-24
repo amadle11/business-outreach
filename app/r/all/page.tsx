@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { checkApproveAll, sign } from "@/lib/sign";
 import { appUrl, getSettings } from "@/lib/settings";
 import { approveAll, readySplit } from "@/lib/ready";
-import { inSendWindow } from "@/lib/clock";
+import { inSendWindow, whenItSends } from "@/lib/clock";
 import { previewUrl } from "@/lib/template";
 
 export const dynamic = "force-dynamic";
@@ -13,14 +13,14 @@ async function send(form: FormData) {
   "use server";
   const exp = Number(form.get("exp"));
   if (!checkApproveAll(exp, String(form.get("sig") || ""))) redirect("/r/all");
-  const r = await approveAll("the daily email");
+  const r = await approveAll("the Monday brief");
   const emailed = r.sent?.emailed ?? 0;
   const tests = r.sent?.tests ?? 0;
   const done = `${r.approved.length}.${emailed}.${tests}.${r.sent?.errors.length ?? 0}`;
   redirect(`/r/all?done=${done}&ok=${sign(`done:${done}`)}`);
 }
 
-// Approve all from the daily brief. No login: the link is signed. Opening it sends nothing, because mail apps and
+// Approve all from the Monday brief. No login: the link is signed. Opening it sends nothing, because mail apps and
 // link scanners open links on their own; the button does.
 export default async function ApproveAllPage({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const q = await searchParams;
@@ -42,7 +42,7 @@ export default async function ApproveAllPage({ searchParams }: { searchParams: P
         <p style={p}>
           {emailed ? `${emailed} emailed just now. ` : ""}
           {tests ? `${tests} sent to you as practice emails. ` : ""}
-          {waiting ? `${waiting} ${emailed ? "more " : ""}will go out ${inSendWindow() ? "within the hour" : "the next weekday, starting at 9 AM"}. ` : ""}
+          {waiting ? `${waiting} ${emailed ? "more " : ""}${waiting === 1 ? "goes" : "go"} out ${whenItSends()}. ` : ""}
           {errors ? `${errors} couldn't be sent; the reason is on the lead's page.` : ""}
         </p>
       </>,
@@ -58,16 +58,16 @@ export default async function ApproveAllPage({ searchParams }: { searchParams: P
       </>,
     );
 
-  const { go, out } = await readySplit();
+  const { go, out, held } = await readySplit();
   const live = (await getSettings()).live_sending === "1";
   return wrap(
     <>
-      <h1 style={h1}>{go.length ? `Approve and send ${go.length === 1 ? "1 sample" : `all ${go.length} samples`}?` : "Nothing to approve right now"}</h1>
+      <h1 style={h1}>{go.length ? `Approve ${go.length === 1 ? "1 sample" : `all ${go.length} samples`}?` : "Nothing to approve right now"}</h1>
       {go.length > 0 && (
         <>
           <p style={p}>
             {live ? "Each business gets one email with the link to its sample" : "Practice mode is on, so these come to you instead of the businesses"}
-            {live ? (inSendWindow() ? ", starting now." : ", starting at 9 AM the next weekday.") : "."}
+            {live ? (inSendWindow() ? ", starting now." : `, ${whenItSends()}.`) : "."}
           </p>
           <ul style={{ listStyle: "none", padding: 0, margin: "0 0 22px", borderTop: "1px solid #e5e5e5" }}>
             {go.map((b) => (
@@ -84,17 +84,17 @@ export default async function ApproveAllPage({ searchParams }: { searchParams: P
             <input type="hidden" name="exp" value={exp} />
             <input type="hidden" name="sig" value={q.sig} />
             <button style={{ width: "100%", minHeight: 54, border: 0, borderRadius: 12, background: "#111", color: "#fff", fontSize: 17, fontWeight: 650, cursor: "pointer" }}>
-              Approve and send {go.length === 1 ? "it" : `all ${go.length}`}
+              Approve {go.length === 1 ? "it" : `all ${go.length}`}
             </button>
           </form>
         </>
       )}
-      {out.length > 0 && (
+      {out.length + held.length > 0 && (
         <section style={{ marginTop: 34 }}>
-          <h2 style={{ fontSize: 17, margin: "0 0 4px" }}>Left out ({out.length})</h2>
-          {out.map(({ b, issue }) => (
+          <h2 style={{ fontSize: 17, margin: "0 0 4px" }}>Not included ({out.length + held.length})</h2>
+          {[...out.map(({ b, issue }) => ({ b, reason: `${issue.reason}.` })), ...held.map(({ b, reason }) => ({ b, reason: reason.length > 240 ? `${reason.slice(0, 240)}…` : reason }))].map(({ b, reason }) => (
             <p key={b.id} style={{ margin: "10px 0 0", fontSize: 15, lineHeight: 1.45, color: "#555" }}>
-              <b style={{ color: "#111" }}>{b.name}</b>: {issue.reason}.
+              <b style={{ color: "#111" }}>{b.name}</b>: {reason}
             </p>
           ))}
         </section>

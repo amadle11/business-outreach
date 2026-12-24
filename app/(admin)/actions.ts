@@ -11,6 +11,8 @@ import { checkInbox } from "@/lib/inbox";
 import { cleanEmail } from "@/lib/email-gate";
 import { approveAll, type ApproveAllResult } from "@/lib/ready";
 import { DEFAULTS, setSetting } from "@/lib/settings";
+import { approveSample, redesignSample, skipSample, type Decision } from "@/lib/decide";
+import type { Act } from "@/lib/sign";
 import { STATUSES } from "@/lib/types";
 
 function refresh() {
@@ -41,6 +43,14 @@ export async function rebuildSites(ids: number[]) {
     await setStatus(id, "queued", "Rebuild requested");
   }
   refresh();
+}
+
+/** Approve, Redesign and Skip on a finished sample: the same three answers as in the Monday brief. */
+export async function reviewSample(id: number, act: Act, note = ""): Promise<Decision> {
+  const from = "the app";
+  const r = act === "approve" ? await approveSample(id, from) : act === "redesign" ? await redesignSample(id, note, from) : await skipSample(id, from);
+  refresh();
+  return r;
 }
 
 export async function removeLeads(ids: number[]) {

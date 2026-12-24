@@ -70,6 +70,7 @@ export type Business = {
   design_print: string | null;
   qa_score: number | null;
   email_confirmed: number;
+  redesign_note: string | null;
   created_at: string;
   updated_at: string;
 };

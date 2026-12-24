@@ -40,9 +40,9 @@ export function emailIssue(b: Lead): EmailIssue | null {
 }
 
 /** The full check, including whether another lead has the same address. */
-export async function checkEmail(b: Business): Promise<EmailIssue | null> {
+export async function checkEmail(b: Business, taken: (email: string, id: number) => string | null | Promise<string | null> = emailTakenBy): Promise<EmailIssue | null> {
   const own = emailIssue(b);
   if (own) return own;
-  const other = await emailTakenBy(b.email!, b.id);
+  const other = await taken(b.email!, b.id);
   return other ? { reason: `${other} has the same address, so it may not be theirs`, canConfirm: false } : null;
 }

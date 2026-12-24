@@ -20,31 +20,31 @@ test("the brief never says nothing today while samples are stuck", async () => {
 
   const id = await add("Old Stuck Sample");
   await run("UPDATE businesses SET qa_status='failed', qa_notes='Score 4/10. Wrong photos', qa_at=datetime('now','-9 days') WHERE id=?", [id]);
-  let m = await summaryText([]);
+  let m = await summaryText();
   assert.match(m.subject, /1 stuck/);
-  assert.doesNotMatch(m.text, /Nothing today/);
+  assert.doesNotMatch(m.text, /Nothing this week/);
   assert.match(m.text, /Old Stuck Sample: Score 4\/10\. Wrong photos/);
   assert.match(m.html, /Wrong photos/);
   assert.doesNotMatch(JSON.stringify(await report()), /hi@/);
 
   assert.deepEqual(await requeueHeld(), ["Old Stuck Sample"]);
-  assert.match((await summaryText([])).text, /Nothing today/); // building normally again
+  assert.match((await summaryText()).text, /Nothing this week/); // building normally again
   await run("UPDATE businesses SET updated_at=datetime('now','-2 days') WHERE id=?", [id]);
-  assert.match((await summaryText([])).text, /1 sample is stuck/); // queued for over a day
+  assert.match((await summaryText()).text, /1 sample is stuck/); // queued for over a day
 
   // A corrected design is checked again; a pass becomes an approve/skip item.
   await run("UPDATE businesses SET status='approved', custom_html='<old>' WHERE id=?", [id]);
   await saveRevision(id, "<new>", "Score 6/10");
   await saveQa(id, true, "Score 8/10. Good", 8);
-  m = await summaryText([]);
+  m = await summaryText();
   assert.match(m.subject, /1 to approve/);
   assert.match(m.text, /do=approve[\s\S]*do=skip/);
   assert.doesNotMatch(m.text, /STUCK/);
-  assert.match(m.text, /Approve all 1 and send: https:\/\/example\.test\/r\/all\?exp=/);
-  assert.match(m.html, /Approve all 1 and send/);
+  assert.match(m.text, /Approve all 1: https:\/\/example\.test\/r\/all\?exp=/);
+  assert.match(m.html, /Approve all 1/);
 });
 
-test("the brief matches the dashboard: ready samples without an email and new leads are never 'nothing today' (Muse, Dec 22)", async () => {
+test("the brief matches the dashboard: ready samples without an email and new leads are never 'nothing to do' (Muse, Dec 22)", async () => {
   const { run, all } = await import("../lib/db");
   const { insertBusiness } = await import("../lib/businesses");
   const { summaryText } = await import("../lib/autopilot");
@@ -58,8 +58,8 @@ test("the brief matches the dashboard: ready samples without an email and new le
   const [nj] = await all<{ id: number }>("SELECT id FROM businesses WHERE name='NJ Cleaning'");
   await saveEmail(nj.id, null, "their site has a contact form but no email address (checked 3 pages)");
 
-  let m = await summaryText([]);
-  assert.doesNotMatch(m.text, /Nothing today/);
+  let m = await summaryText();
+  assert.doesNotMatch(m.text, /Nothing this week/);
   assert.match(m.text, /3 good samples are left out because of the address/);
   assert.match(m.text, /NJ Cleaning: no email address \(their site has a contact form but no email address/);
   assert.match(m.text, /4 new leads are in Recommended \(0 with an email address\)/);
@@ -69,13 +69,13 @@ test("the brief matches the dashboard: ready samples without an email and new le
   // Found later: the sample becomes an Approve/Skip item, and the report shows only the domain.
   await saveEmail(nj.id, "Info@NJCleaning.example", "on their website, at their own domain");
   await saveEmail(nj.id, "other@else.example", "on their website"); // never replaces an address
-  m = await summaryText([]);
+  m = await summaryText();
   assert.match(m.subject, /1 to approve/);
   assert.match(m.text, /NJ Cleaning, .*\(to info@njcleaning\.example\)/);
   // An address at an unrelated business's domain keeps the sample out, with the reason.
   const [bud] = await all<{ id: number }>("SELECT id FROM businesses WHERE name=?", ["Bud's Outboard Marine"]);
   await saveEmail(bud.id, "orders@centennialwineandspirits.example", "on their website");
-  m = await summaryText([]);
+  m = await summaryText();
   assert.match(m.text, /Bud's Outboard Marine: centennialwineandspirits\.example looks like another business's address, not Bud's Outboard Marine's/);
   assert.match(m.html, /Left out \(2, not part of Approve all\)/);
   assert.doesNotMatch(m.text, /\(to orders@/);
@@ -99,9 +99,9 @@ test("one address on two leads is not saved twice, and the brief keeps both out"
   const rows = await all<{ email: string | null; email_note: string }>("SELECT email, email_note FROM businesses ORDER BY id");
   assert.deepEqual(rows.map((r) => r.email), ["someone@gmail.com", null]);
   assert.match(rows[1].email_note, /already on another lead \(Corner Deli\)/);
-  assert.match((await summaryText([])).text, /to someone@gmail\.com/);
+  assert.match((await summaryText()).text, /to someone@gmail\.com/);
   await run("UPDATE businesses SET email='someone@gmail.com' WHERE id=?", [b]); // saved before this check existed
-  const t = (await summaryText([])).text;
+  const t = (await summaryText()).text;
   assert.match(t, /Harbor Diner: (Corner Deli has the same address|it's a personal gmail)/);
   assert.match(t, /Corner Deli: Harbor Diner has the same address/);
   assert.doesNotMatch(t, /Approve:/);

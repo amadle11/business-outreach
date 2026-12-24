@@ -11,6 +11,7 @@ import {
 } from "../actions";
 import type { Review } from "@/lib/types";
 import { Icon, ICONS } from "@/components/icons";
+import SampleReview from "@/components/SampleReview";
 
 export type BoardLead = {
   id: number;
@@ -41,6 +42,9 @@ export type BoardLead = {
   qa: string | null;
   qaScore: number | null;
   qaNotes: string | null;
+  approved: boolean;
+  note: string | null;
+  redone: { note: string; changed: string | null } | null;
 };
 
 type Stage = "recommended" | "building" | "ready";
@@ -229,6 +233,8 @@ function LeadCard({
             <span className="muted">{l.qa === "failed" ? l.qaNotes?.slice(0, 220) : l.brief}</span>
           </div>
         )}
+        {l.redone && l.status === "approved" && <div className="small"><b>You asked:</b> {l.redone.note}<br /><b>What changed:</b> {l.redone.changed}</div>}
+        {l.status === "queued" && l.note && <div className="small"><b>Being redesigned from your note:</b> {l.note}</div>}
         {l.status === "queued" && l.buildError && <div className="small err">Last try: {l.buildError}</div>}
       </div>
 
@@ -250,7 +256,7 @@ function LeadCard({
           <>
             {l.custom && <a className="btn primary" href={`/p/${l.slug}`} target="_blank" rel="noreferrer"><Icon d={ICONS.eye} size={14} /> See the sample</a>}
             <Link className="btn" href={`/leads/${l.id}`}>Preview message</Link>
-            {!l.isSample && <button className="btn ghost" disabled={busy} onClick={() => start(() => rebuildSites([l.id]))}><Icon d={ICONS.refresh} size={14} /> Rebuild</button>}
+            {!l.isSample && l.custom && <SampleReview id={l.id} name={l.name} approved={l.approved} canApprove={l.qa === "passed"} />}
           </>
         )}
       </div>

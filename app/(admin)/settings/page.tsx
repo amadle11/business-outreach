@@ -140,9 +140,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <label className="row gap check">
           <input type="checkbox" name="autopilot" defaultChecked={s.autopilot === "1"} />
           <span>
-            <b>Autopilot.</b> Each weekday morning it picks the best new leads and builds their homepages. The next weekday
-            at about 9:15 AM it sends them, after your 8 AM summary email lists them. Replies are checked every hour and
-            you get an email the moment someone writes back.
+            <b>Autopilot.</b> Each weekday morning it picks the best new leads and builds their samples. Every Monday at
+            about 7 AM you get one brief with all the samples that are ready: approve, redesign or skip each one. Only approved
+            samples are sent, weekdays 9 AM to 5 PM. Replies are checked every hour and you get an email the moment someone writes back.
           </span>
         </label>
         <label>Homepages to build per weekday
