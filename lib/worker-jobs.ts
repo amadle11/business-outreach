@@ -1,11 +1,12 @@
 import { emailOwner } from "./audit";
 import { checkEmail, cleanEmail, SEEN_ON_SITE } from "./email-gate";
-import { PASS_SCORE, readySplit } from "./ready";
+import { LEAN, PASS_SCORE, readySplit } from "./ready";
 import { randomToken, slugify } from "./ids";
 import type { Print } from "./uniqueness";
 import { emailTakenBy } from "./businesses";
 import { ensurePhotos } from "./places";
-import { all, logEvent, one, run } from "./db";
+import { all, batch, eventStmt, logEvent, one, run } from "./db";
+import { currentRules } from "./redesigns";
 import type { Business } from "./types";
 
 // Database side of the GitHub worker. The worker calls these through /api/worker so it only needs CRON_SECRET.
@@ -45,6 +46,14 @@ export async function pendingJobs(onlyId: number | null, buildLimit: number) {
 }
 
 export const EMAIL_LIMIT = 30;
+
+/** What a sample looked like before it was sent back, and its page. */
+export async function before(id: number) {
+  const rows = await all<{ kind: string; data: string }>("SELECT kind, data FROM shots WHERE business_id=? AND kind LIKE 'before_%'", [id]);
+  const get = (k: string) => rows.find((r) => r.kind === k)?.data ?? null;
+  return { desktop: get("before_desktop"), phone: get("before_mobile"), html: get("before_html") };
+}
+export { currentRules };
 
 /** Every built sample, with what the uniqueness check needs. */
 export async function samplePrints(): Promise<{ id: number; name: string; brief: string | null; print: Print | null }[]> {
@@ -87,8 +96,8 @@ export async function saveBuild(id: number, html: string, notes: string, brief: 
   const res = await run(
     `UPDATE businesses SET custom_html=?, custom_built_at=strftime('%Y-%m-%d %H:%M:%f','now'), build_notes=?, design_brief=?, design_print=NULL, build_error=NULL,
        build_attempts=CASE WHEN ? THEN ${MAX_BUILD_ATTEMPTS} ELSE build_attempts END,
-       qa_status=NULL, qa_notes=NULL, qa_score=NULL, ok_to_send=0, status='approved', updated_at=datetime('now') WHERE id=? AND ${from}`,
-    [html, notes, brief, seed ? 1 : 0, id],
+       qa_status=NULL, qa_notes=NULL, qa_score=NULL, ok_to_send=0, status='approved', redesign_note=CASE WHEN ? THEN NULL ELSE redesign_note END, updated_at=datetime('now') WHERE id=? AND ${from}`,
+    [html, notes, brief, seed ? 1 : 0, seed ? 1 : 0, id],
   );
   if (res.rowsAffected) await logEvent(id, "status", "Sample built, waiting for the quality check");
   return res.rowsAffected > 0;
@@ -122,13 +131,12 @@ export async function requeueHeld() {
   const rows = await all<{ id: number; name: string }>(
     "SELECT id, name FROM businesses WHERE status='approved' AND qa_status='failed' AND is_sample=0 AND email IS NOT NULL",
   );
-  for (const b of rows) {
-    await run(
-      "UPDATE businesses SET status='queued', qa_status=NULL, qa_score=NULL, custom_html=NULL, design_print=NULL, build_attempts=0, build_error=NULL, updated_at=datetime('now') WHERE id=? AND status='approved'",
-      [b.id],
-    );
-    await logEvent(b.id, "status", "Held-back sample queued to be built again");
-  }
+  await batch(
+    rows.flatMap((b) => [
+      { sql: "UPDATE businesses SET status='queued', qa_status=NULL, qa_score=NULL, custom_html=NULL, design_print=NULL, build_attempts=0, build_error=NULL, updated_at=datetime('now') WHERE id=? AND status='approved'", args: [b.id] },
+      eventStmt(b.id, "status", "Held-back sample queued to be built again"),
+    ]),
+  );
   return rows.map((b) => b.name);
 }
 
@@ -143,29 +151,29 @@ export async function resetSamples() {
   const built = await all<{ id: number; name: string }>(
     `SELECT id, name FROM businesses WHERE ${open} AND (custom_html IS NOT NULL OR custom_built_at IS NOT NULL OR status IN ('queued','approved')) ORDER BY id`,
   );
-  await run(`DELETE FROM shots WHERE kind IN ('sample_desktop','sample_mobile') AND business_id IN (SELECT id FROM businesses WHERE ${open})`);
+  const stmts = [{ sql: `DELETE FROM shots WHERE (kind LIKE 'sample_%' OR kind LIKE 'before_%') AND business_id IN (SELECT id FROM businesses WHERE ${open})`, args: [] as (string | number | null)[] }];
   for (const b of await all<{ id: number; name: string }>(`SELECT id, name FROM businesses WHERE ${open}`))
-    await run("UPDATE businesses SET slug=?, token=? WHERE id=?", [`${slugify(b.name) || "business"}-${randomToken(5)}`, randomToken(10), b.id]);
-  await run(
-    `UPDATE businesses SET custom_html=NULL, custom_built_at=NULL, build_notes=NULL, build_error=NULL, build_attempts=0, design_brief=NULL, design_print=NULL,
-       qa_status=NULL, qa_notes=NULL, qa_at=NULL, qa_score=NULL, ok_to_send=0, status='new', updated_at=datetime('now') WHERE ${open}`,
-  );
-  for (const b of built) await logEvent(b.id, "status", "Sample deleted in the full reset; it gets rebuilt from scratch");
+    stmts.push({ sql: "UPDATE businesses SET slug=?, token=? WHERE id=?", args: [`${slugify(b.name) || "business"}-${randomToken(5)}`, randomToken(10), b.id] });
+  stmts.push({ sql: `UPDATE businesses SET custom_html=NULL, custom_built_at=NULL, build_notes=NULL, build_error=NULL, build_attempts=0, design_brief=NULL, design_print=NULL,
+       qa_status=NULL, qa_notes=NULL, qa_at=NULL, qa_score=NULL, ok_to_send=0, redesign_note=NULL, status='new', updated_at=datetime('now') WHERE ${open}`, args: [] });
+  for (const b of built) stmts.push(eventStmt(b.id, "status", "Sample deleted in the full reset; it gets rebuilt from scratch") as (typeof stmts)[number]);
+  // One call, all or nothing: a half-finished reset can't happen.
+  await batch(stmts);
   const after = Number((await one<{ n: number }>("SELECT count(*) AS n FROM businesses WHERE is_sample=0"))?.n ?? 0);
   return { deleted: built, leadsBefore: before, leadsAfter: after };
 }
 
 /** Queue chosen leads for a build. */
 export async function queueBuilds(ids: number[]) {
-  const names: string[] = [];
-  for (const id of ids) {
-    const b = await one<{ name: string }>("SELECT name FROM businesses WHERE id=? AND status='new' AND is_sample=0", [id]);
-    if (!b) continue;
-    await run("UPDATE businesses SET status='queued', build_attempts=0, build_error=NULL, updated_at=datetime('now') WHERE id=?", [id]);
-    await logEvent(id, "status", "Queued to be rebuilt from scratch");
-    names.push(b.name);
-  }
-  return names;
+  if (!ids.length) return [];
+  const rows = await all<{ id: number; name: string }>(`SELECT id, name FROM businesses WHERE status='new' AND is_sample=0 AND id IN (${ids.map(() => "?").join(",")})`, ids);
+  await batch(
+    rows.flatMap((b) => [
+      { sql: "UPDATE businesses SET status='queued', build_attempts=0, build_error=NULL, updated_at=datetime('now') WHERE id=?", args: [b.id] },
+      eventStmt(b.id, "status", "Queued to be rebuilt from scratch"),
+    ]),
+  );
+  return rows.map((b) => b.name);
 }
 
 /** Where every lead stands and why samples were held back. No contact details: this gets printed in GitHub's logs. */
@@ -186,7 +194,7 @@ export async function report(names: string[] = []) {
   const counts = Object.fromEntries(
     (await all<{ status: string; n: number }>("SELECT status, count(*) AS n FROM businesses GROUP BY status")).map((r) => [r.status, Number(r.n)]),
   );
-  const ready = await all<Business>("SELECT * FROM businesses WHERE status='approved' ORDER BY id");
+  const ready = await all<Business>(`SELECT ${LEAN}, email_checked_at FROM businesses WHERE status='approved' ORDER BY id`);
   const split = await readySplit();
   const found = names.length
     ? await all<Business>(`SELECT * FROM businesses WHERE ${names.map(() => "lower(name) LIKE ?").join(" OR ")} ORDER BY id`, names.map((n) => `%${n.toLowerCase()}%`))
@@ -195,7 +203,9 @@ export async function report(names: string[] = []) {
     // The same numbers the dashboard shows (it counts every row, sample leads included).
     dashboard: { counts, ready: ready.map((b) => ({ id: b.id, name: b.name, isSample: !!b.is_sample, qa: b.qa_status, okToSend: b.ok_to_send, hasEmail: !!b.email, ...emailInfo(b) })) },
     // Never the address itself, here either.
-    approveAll: { go: split.go.map((b) => b.name), leftOut: split.out.map(({ b, issue }) => ({ name: b.name, reason: issue.reason })) },
+    approveAll: { go: split.go.map((b) => b.name), leftOut: split.out.map(({ b, issue }) => ({ name: b.name, reason: issue.reason })), held: split.held.map(({ b, reason }) => ({ name: b.name, reason })) },
+    redesigns: await all("SELECT b.name, r.note, r.created_at, r.done_at, r.changed FROM redesigns r JOIN businesses b ON b.id=r.business_id ORDER BY r.id DESC LIMIT 20"),
+    learnedRules: await currentRules(),
     noEmailReasons: await all(
       `SELECT status, coalesce(email_note, CASE WHEN listed_website IS NULL THEN 'no website on their Google listing' ELSE 'not checked by the email finder yet' END) AS reason, count(*) AS n
          FROM businesses WHERE email IS NULL AND is_sample=0 AND status IN ('new','queued','approved') GROUP BY 1, 2 ORDER BY status, n DESC`,
@@ -222,7 +232,7 @@ export async function report(names: string[] = []) {
 }
 
 /** Result of the quality check. A pass needs the score and no hard failure; anything else is rebuilt once more, then held back. */
-export async function saveQa(id: number, pass: boolean, notes: string, score: number | null = null, print: Print | null = null) {
+export async function saveQa(id: number, pass: boolean, notes: string, score: number | null = null, print: Print | null = null, changed: string | null = null) {
   const b = await one<Business>("SELECT * FROM businesses WHERE id=?", [id]);
   if (!b) return;
   const ok = pass && (score ?? 0) >= PASS_SCORE;
@@ -245,6 +255,15 @@ export async function saveQa(id: number, pass: boolean, notes: string, score: nu
     id,
   ]);
   await logEvent(id, "qa", ok ? `Passed the quality check. ${notes.slice(0, 1500)}` : `Held back: failed the quality check (${notes.slice(0, 1500)})`);
+  if (ok && b.redesign_note) {
+    const what = (changed || "Rebuilt around your note").slice(0, 600);
+    await batch([
+      { sql: "UPDATE redesigns SET done_at=datetime('now'), changed=? WHERE business_id=? AND done_at IS NULL", args: [what, id] },
+      { sql: "UPDATE businesses SET redesign_note=NULL WHERE id=?", args: [id] },
+      { sql: "DELETE FROM shots WHERE business_id=? AND kind LIKE 'before_%'", args: [id] },
+      eventStmt(id, "redesign", `Redesign done. You asked: ${b.redesign_note}. What changed: ${what}`),
+    ]);
+  }
   const issue = ok ? await checkEmail(b) : null;
   if (issue) await logEvent(id, "qa", `Can't be sent yet: ${issue.reason}`);
 }

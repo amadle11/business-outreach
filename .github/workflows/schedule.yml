@@ -1,5 +1,5 @@
 # Runs the app's scheduled jobs by calling its cron URLs.
-# Needs repository secrets APP_URL (e.g. https://your-site.netlify.app) and CRON_SECRET.
+# Needs repository secrets APP_URL (where the live app is) and CRON_SECRET.
 # The worker job (screenshots + building homepages) also needs ANTHROPIC_API_KEY (and optionally UNSPLASH_ACCESS_KEY).
 name: Scheduled jobs
 
@@ -8,8 +8,8 @@ on:
     # GitHub runs schedules late (sometimes hours) and busy top-of-hour slots get dropped, so these use
     # odd minutes, and Monday gets hourly tries from 6 AM Eastern. Only the first one searches (?auto=1).
     - cron: "17 10-20 * * 1-5" # Weekdays, hourly from 5:17 AM Eastern: find new leads (first success that day wins)
-    - cron: "43 12 * * *" # Daily 12:43 UTC = 7:43 AM Eastern: check Gmail, autopilot picks, morning summary, follow-ups
-    - cron: "13 14 * * 1-5" # Weekdays 14:13 UTC = 9:13 AM Eastern: autopilot sends what was built before today
+    - cron: "43 12 * * *" # Daily 12:43 UTC = 7:43 AM Eastern: check Gmail, the day's picks, follow-ups, and on Mondays the brief
+    - cron: "13 14 * * 1-5" # Weekdays 14:13 UTC = 9:13 AM Eastern: send what you approved (the app sends nothing before Jan 5, 2027)
     - cron: "29 11-23,0-3 * * *" # Hourly 7 AM-11 PM Eastern: screenshots + build approved homepages (skips fast if nothing to do)
   workflow_dispatch:
     inputs:
@@ -48,14 +48,15 @@ jobs:
             curl -sS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/weekly?recheck=1"; echo
             q=""
           fi
-          for i in $(seq 1 60); do
+          # One website per step, to stay inside the free host's limit per request.
+          for i in $(seq 1 200); do
             out=$(curl -sS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/weekly$q")
             echo "$out"
             q=""
             echo "$out" | grep -q '"done":true' && exit 0
-            sleep 2
+            sleep 1
           done
-          echo "Stopped after 60 steps"; exit 1
+          echo "Stopped after 200 steps"; exit 1
 
   daily:
     if: github.event.schedule == '43 12 * * *' || inputs.job == 'daily'
@@ -106,7 +107,7 @@ jobs:
           curl -sS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/daily?part=replies"; echo
 
   resend-brief:
-    # Sends today's brief to you again with the numbers as they are now.
+    # Sends the brief to you now, whatever the day.
     if: inputs.job == 'resend-brief'
     runs-on: ubuntu-latest
     timeout-minutes: 5

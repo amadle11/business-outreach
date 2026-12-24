@@ -8,7 +8,7 @@ import { parseJson, STATUS_LABEL, type Business, type Review } from "@/lib/types
 import { PageHead } from "@/components/Nav";
 import { Icon, ICONS } from "@/components/icons";
 import ApproveAll from "@/components/ApproveAll";
-import { approveAllProps } from "@/lib/ready";
+import { approveAllProps, LEAN } from "@/lib/ready";
 import Board, { type BoardLead } from "./Board";
 
 export default async function Pipeline({ searchParams }: { searchParams: Promise<{ stage?: string; q?: string }> }) {
@@ -31,7 +31,7 @@ export default async function Pipeline({ searchParams }: { searchParams: Promise
   }
   const early = stage.key === "recommended" || stage.key === "building" || stage.key === "ready";
   const rows = await all<Business>(
-    `SELECT * FROM businesses WHERE ${where.join(" AND ")} ORDER BY ${
+    `SELECT ${early ? `${LEAN}, socials, hours, reviews, rating, review_count, street, state, zip, maps_url, site_score, build_attempts` : "*"} FROM businesses WHERE ${where.join(" AND ")} ORDER BY ${
       early
         ? "lead_type = 'outdated' DESC, site_score DESC, rating IS NULL, review_count DESC, id"
         : "needs_response DESC, coalesce(last_reply_at, contacted_at, updated_at) DESC"
@@ -43,6 +43,11 @@ export default async function Pipeline({ searchParams }: { searchParams: Promise
   if (early) {
     const shotIds = new Set(
       (await all<{ business_id: number }>("SELECT business_id FROM shots WHERE kind='desktop'")).map((r) => Number(r.business_id)),
+    );
+    const redone = new Map(
+      stage.key === "ready"
+        ? (await all<{ business_id: number; note: string; changed: string | null }>("SELECT business_id, note, changed FROM redesigns WHERE done_at IS NOT NULL ORDER BY id")).map((r) => [Number(r.business_id), { note: r.note, changed: r.changed }])
+        : [],
     );
     const leads: BoardLead[] = rows.map((b) => ({
       id: b.id,
@@ -73,6 +78,9 @@ export default async function Pipeline({ searchParams }: { searchParams: Promise
       qa: b.qa_status,
       qaScore: b.qa_score,
       qaNotes: b.qa_notes,
+      approved: !!b.ok_to_send,
+      note: b.redesign_note,
+      redone: redone.get(b.id) ?? null,
     }));
     board = (
       <>

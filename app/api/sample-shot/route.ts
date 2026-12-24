@@ -1,6 +1,6 @@
 import { one } from "@/lib/db";
 
-// Preview of a finished sample for your daily email. Public, but needs the lead's private token.
+// Preview of a finished sample for the Monday brief. Public, but needs the lead's private token.
 export async function GET(req: Request) {
   const u = new URL(req.url);
   const t = u.searchParams.get("t") || "";

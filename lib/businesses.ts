@@ -110,6 +110,12 @@ export async function emailTakenBy(email: string, id: number): Promise<string | 
   return r?.name ?? null;
 }
 
+/** The same question for a whole list, with one database call. */
+export async function emailOwners() {
+  const rows = await all<{ id: number; name: string; email: string }>("SELECT id, name, lower(email) AS email FROM businesses WHERE email IS NOT NULL AND is_sample=0 ORDER BY id");
+  return (email: string, id: number) => rows.find((r) => r.email === email.toLowerCase() && r.id !== id)?.name ?? null;
+}
+
 export async function isSuppressed(b: Pick<Business, "email" | "place_id">) {
   const vals = [b.email?.toLowerCase(), b.place_id].filter(Boolean) as string[];
   if (!vals.length) return false;

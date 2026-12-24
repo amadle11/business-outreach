@@ -7,7 +7,9 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*",
-    "db:init": "tsx scripts/init-db.ts"
+    "db:init": "tsx scripts/init-db.ts",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:size": "wrangler deploy --dry-run"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",
@@ -24,6 +26,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "^1.21.2",
     "@types/mailparser": "^3.9.0",
     "@types/node": "^26.6.10",
     "@types/nodemailer": "^8.0.2",
@@ -32,7 +35,8 @@
     "@types/react-dom": "^19.3.0",
     "puppeteer-core": "^25.19.0",
     "tsx": "^4.23.15",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "wrangler": "^4.177.0"
   },
   "private": true
 }

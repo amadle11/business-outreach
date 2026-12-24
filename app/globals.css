@@ -532,3 +532,26 @@ a.cpill:hover { border-color: #d6d6df; color: var(--ink); }
 .aa-out summary { cursor: pointer; font-size: 14px; padding: 4px 0; }
 .aa-out .aa-list { margin-top: 6px; }
 @media (max-width: 760px) { .approveall .btn.big { width: 100%; justify-content: center; min-height: 48px; } }
+
+/* Approve, Redesign or Skip one sample */
+.review { display: grid; gap: 8px; min-width: 0; }
+.review-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.review-row .btn { flex: 1 1 auto; justify-content: center; }
+.review form { display: grid; gap: 8px; }
+.review label { font-size: 14px; font-weight: 600; }
+.review textarea { font-family: inherit; font-size: 15px; }
+.review p { margin: 0; overflow-wrap: anywhere; }
+.lead-actions .review .btn { width: auto; }
+.review-row .pill, .aa-list li .review-row .pill { flex: 0 0 auto; }
+.lead-actions .review { max-width: 230px; }
+.aa-list .review { flex: 1 1 100%; max-width: 420px; }
+.nextstep .review { color: #fff; }
+.nextstep .review p, .nextstep .review p b { display: inline; color: #e4e4ea; font-size: 13.5px; }
+.nextstep .review .btn.primary { background: #fff; color: #111; }
+@media (max-width: 760px) {
+  .lead-actions { flex-wrap: wrap; }
+  .lead-actions .review { flex: 1 1 100%; max-width: none; }
+  .review textarea { font-size: 16px; }
+  .review .btn { min-height: 44px; }
+  .nextstep > .row > .review { grid-column: 1 / -1; }
+}

@@ -16,13 +16,14 @@ import {
   logCall,
   markHandled,
   markStatus,
-  rebuildSites,
   removeLeads,
   saveLead,
   sendOne,
   unreviewLeads,
 } from "../../actions";
 import ActionButton from "@/components/ActionButton";
+import SampleReview from "@/components/SampleReview";
+import { onHold } from "@/lib/clock";
 import { EventIcon, Icon, ICONS } from "@/components/icons";
 
 export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
@@ -31,6 +32,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const s = await getSettings();
   const issue = await checkEmail(b);
   const events = await all<EventRow>("SELECT * FROM events WHERE business_id=? ORDER BY id DESC", [b.id]);
+  const redesigns = await all<{ id: number; note: string; changed: string | null; created_at: string }>("SELECT * FROM redesigns WHERE business_id=? ORDER BY id DESC", [b.id]);
   const hasShots = !!(await one("SELECT 1 FROM shots WHERE business_id=? AND kind='desktop'", [b.id]));
   const reviews = parseJson<Review[]>(b.reviews, []);
   const hours = parseJson<string[]>(b.hours, []);
@@ -63,8 +65,8 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
       case "queued":
         return {
           k: "Step 2 · Building",
-          t: "Their homepage is being built",
-          d: b.build_error ? `Last try hit a snag (${b.build_error}). It retries automatically.` : "Researching the business and designing the page. Check back in a bit.",
+          t: b.redesign_note ? "Being redesigned from your note" : "Their homepage is being built",
+          d: b.build_error ? `Last try hit a snag (${b.build_error}). It retries automatically.` : b.redesign_note ? `Your note: ${b.redesign_note}` : "Researching the business and designing the page. Check back in a bit.",
           a: (
             <>
               <ActionButton className="btn" action={unreviewLeads.bind(null, [b.id])} label="Cancel" />
@@ -74,12 +76,12 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
       case "approved":
         return {
           k: "Step 3 · Ready",
-          t: ch === "email" ? "Check the homepage, then send the email" : ch === "call" ? "Check the homepage, then add to your call list" : "Ready to send",
-          d: ch === "none" ? "No email or phone yet. Add one under Details." : s.live_sending === "1" ? "Live mode: this goes to the business." : "Practice mode: the email comes to you instead.",
+          t: ch === "email" ? "Look over the sample, then make the call" : ch === "call" ? "Check the homepage, then add to your call list" : "Ready to send",
+          d: ch === "email" && onHold() ? "Holiday hold: nothing is sent before Tuesday, January 5. Approve now and it goes out then." : ch === "none" ? "No email or phone yet. Add one under Details." : s.live_sending === "1" ? "Live mode: this goes to the business." : "Practice mode: the email comes to you instead.",
           a: (
             <>
-              {!b.is_sample && <ActionButton className="btn" action={rebuildSites.bind(null, [b.id])} label="Rebuild" />}
-              <ActionButton className="btn accent" action={sendOne.bind(null, b.id)} label={ch === "call" ? "Add to call list" : "Send now"} busyLabel="Sending…" />
+              {!b.is_sample && b.custom_html && <SampleReview id={b.id} name={b.name} approved={!!b.ok_to_send} canApprove={b.qa_status === "passed"} />}
+              {(ch === "call" || !onHold()) && <ActionButton className="btn accent" action={sendOne.bind(null, b.id)} label={ch === "call" ? "Add to call list" : "Send now"} busyLabel="Sending…" />}
             </>
           ),
         };
@@ -328,6 +330,15 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               <button className="btn primary">Save</button>
             </form>
           </details>
+
+          {redesigns.length > 0 && (
+            <div className="card">
+              <h3>Redesigns</h3>
+              {redesigns.map((r) => (
+                <p key={r.id} className="small"><b>You asked:</b> {r.note}<br /><b>What changed:</b> {r.changed ?? "being rebuilt now"} <span className="muted">({fmtDate(r.created_at)})</span></p>
+              ))}
+            </div>
+          )}
 
           {b.design_brief && (
             <div className="card">

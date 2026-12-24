@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { cronAuthorized } from "@/lib/cron";
-import { failBuild, pendingJobs, queueBuilds, report, requeueHeld, resetSamples, samplePrints, saveBuild, saveEmail, saveQa, saveRevision, saveShot, WORKER_API } from "@/lib/worker-jobs";
+import { before, currentRules, failBuild, pendingJobs, queueBuilds, report, requeueHeld, resetSamples, samplePrints, saveBuild, saveEmail, saveQa, saveRevision, saveShot, WORKER_API } from "@/lib/worker-jobs";
 
 import type { Print } from "@/lib/uniqueness";
 
@@ -12,7 +12,8 @@ export async function GET(req: Request) {
   const u = new URL(req.url);
   if (u.searchParams.get("report") === "1")
     return NextResponse.json(await report((u.searchParams.get("names") || "").split("|").map((s) => s.trim()).filter(Boolean).slice(0, 20)));
-  if (u.searchParams.get("prints") === "1") return NextResponse.json({ api: WORKER_API, samples: await samplePrints() });
+  if (u.searchParams.get("prints") === "1") return NextResponse.json({ api: WORKER_API, samples: await samplePrints(), rules: await currentRules() });
+  if (u.searchParams.get("before")) return NextResponse.json(await before(Number(u.searchParams.get("before"))));
   const only = u.searchParams.get("only");
   return NextResponse.json(await pendingJobs(only ? Number(only) : null, Number(u.searchParams.get("limit") || 6)));
 }
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
     | { type: "requeue_held" }
     | { type: "reset_samples"; confirm: "delete every sample" }
     | { type: "queue"; ids: number[] }
-    | { type: "qa"; id: number; pass: boolean; notes: string; score?: number | null; print?: Print | null }
+    | { type: "qa"; id: number; pass: boolean; notes: string; score?: number | null; print?: Print | null; changed?: string | null }
     | { type: "email"; id: number; email: string | null; note: string };
   if (body.type === "requeue_held") return NextResponse.json({ queued: await requeueHeld() });
   if (body.type === "queue") return NextResponse.json({ queued: await queueBuilds(body.ids) });
@@ -42,7 +43,7 @@ export async function POST(req: Request) {
   }
   else if (body.type === "failed") await failBuild(body.id, body.attempts, body.error);
   else if (body.type === "revised") await saveRevision(body.id, body.html, body.notes);
-  else if (body.type === "qa") await saveQa(body.id, body.pass, body.notes, body.score ?? null, body.print ?? null);
+  else if (body.type === "qa") await saveQa(body.id, body.pass, body.notes, body.score ?? null, body.print ?? null, body.changed ?? null);
   else if (body.type === "email") await saveEmail(body.id, body.email, body.note);
   else return NextResponse.json({ error: "bad type" }, { status: 400 });
   return NextResponse.json({ ok: true });
