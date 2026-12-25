@@ -127,7 +127,7 @@ jobs:
     steps:
       - name: Print the numbers
         env:
-          APP_URL: https://deploy-preview-12--anthony-builds.netlify.app
+          APP_URL: ${{ secrets.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           NAMES: ${{ inputs.names }}
         run: |
@@ -163,7 +163,7 @@ jobs:
     steps:
       - name: Reset
         env:
-          APP_URL: https://deploy-preview-12--anthony-builds.netlify.app
+          APP_URL: ${{ secrets.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           CONFIRM: ${{ inputs.confirm }}
         run: |
