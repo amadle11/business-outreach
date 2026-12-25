@@ -24,11 +24,14 @@ import {
 import ActionButton from "@/components/ActionButton";
 import SampleReview from "@/components/SampleReview";
 import { onHold } from "@/lib/clock";
+import { isShown } from "@/lib/ready";
 import { EventIcon, Icon, ICONS } from "@/components/icons";
 
 export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
-  const b = await getBusiness(Number((await params).id));
-  if (!b) notFound();
+  const found = await getBusiness(Number((await params).id));
+  if (!found) notFound();
+  // A sample that hasn't passed the quality check isn't shown: to you it's still being built.
+  const b = found.status === "approved" && !isShown(found) ? { ...found, status: "queued" as const, custom_html: null, qa_status: null, qa_notes: null, build_error: null } : found;
   const s = await getSettings();
   const issue = await checkEmail(b);
   const events = await all<EventRow>("SELECT * FROM events WHERE business_id=? ORDER BY id DESC", [b.id]);

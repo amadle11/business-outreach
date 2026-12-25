@@ -8,7 +8,7 @@ on:
     # GitHub runs schedules late (sometimes hours) and busy top-of-hour slots get dropped, so these use
     # odd minutes, and Monday gets hourly tries from 6 AM Eastern. Only the first one searches (?auto=1).
     - cron: "17 10-20 * * 1-5" # Weekdays, hourly from 5:17 AM Eastern: find new leads (first success that day wins)
-    - cron: "43 12 * * *" # Daily 12:43 UTC = 7:43 AM Eastern: check Gmail, the day's picks, follow-ups, and on Mondays the brief
+    - cron: "43 12 * * *" # Daily 12:43 UTC = 7:43 AM Eastern: check Gmail, the week's batch, follow-ups
     - cron: "13 14 * * 1-5" # Weekdays 14:13 UTC = 9:13 AM Eastern: send what you approved (the app sends nothing before Jan 5, 2027)
     - cron: "29 11-23,0-3 * * *" # Hourly 7 AM-11 PM Eastern: screenshots + build approved homepages (skips fast if nothing to do)
   workflow_dispatch:

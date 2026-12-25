@@ -5,7 +5,7 @@ import { fmtDate } from "@/lib/format";
 import ActionButton from "@/components/ActionButton";
 import FindLeadsButton from "@/components/FindLeadsButton";
 import ApproveAll from "@/components/ApproveAll";
-import { approveAllProps } from "@/lib/ready";
+import { approveAllProps, shownCounts } from "@/lib/ready";
 import { PageHead } from "@/components/Nav";
 import { EventIcon, Icon, ICONS } from "@/components/icons";
 import { STAGES } from "@/lib/stages";
@@ -24,12 +24,7 @@ export default async function Today() {
   const probs = setupProblems(s);
   const today = new Date().toISOString().slice(0, 10);
 
-  const counts = new Map(
-    (await all<{ status: string; n: number }>("SELECT status, count(*) AS n FROM businesses GROUP BY status")).map((r) => [
-      r.status,
-      Number(r.n),
-    ]),
-  );
+  const counts = await shownCounts();
   const inStage = (k: string) =>
     (STAGES.find((x) => x.key === k)?.statuses ?? []).reduce((n, st) => n + (counts.get(st) ?? 0), 0);
   const callsToday = Number(

@@ -10,7 +10,7 @@ import type { Business } from "@/lib/types";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Website Sales", robots: { index: false } };
 
-const FROM = "the Monday brief";
+const FROM = "the brief";
 const EXPIRED: Decision = {
   ok: false,
   title: "This link has expired",

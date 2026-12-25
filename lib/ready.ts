@@ -13,6 +13,20 @@ export const LEAN = `id, is_sample, name, category, city, address, phone, email,
   qa_status, qa_notes, qa_score, ok_to_send, email_note, email_confirmed, build_error, design_brief, redesign_note, custom_built_at,
   CASE WHEN custom_html IS NULL THEN NULL ELSE '1' END AS custom_html, updated_at`;
 
+/** SQL: a sample Anthony may see. Anything else that's built is still being worked on, and counts as Building. */
+export const SHOWN = `(is_sample=1 OR (coalesce(qa_status,'')='passed' AND coalesce(qa_score,0)>=${PASS_SCORE} AND custom_html IS NOT NULL))`;
+export function isShown(b: Pick<Business, "is_sample" | "qa_status" | "qa_score" | "custom_html">) {
+  return !!b.is_sample || (b.qa_status === "passed" && (b.qa_score ?? 0) >= PASS_SCORE && !!b.custom_html);
+}
+
+/** How many leads are in each status, with samples that haven't passed the quality check counted as still building. */
+export async function shownCounts() {
+  const rows = await all<{ status: string; n: number }>(
+    `SELECT CASE WHEN status='approved' AND NOT ${SHOWN} THEN 'queued' ELSE status END AS status, count(*) AS n FROM businesses GROUP BY 1`,
+  );
+  return new Map(rows.map((r) => [r.status, Number(r.n)]));
+}
+
 export type Ready = {
   /** Passed the quality check and the address is verified: what Approve all takes. */
   go: Business[];
@@ -67,15 +81,13 @@ export async function approveAll(from: string, perCall = 4): Promise<ApproveAllR
 
 /** What the Approve all card shows. */
 export async function approveAllProps(live: boolean) {
-  const { go, out, held } = await readySplit();
+  const { go, out } = await readySplit();
   return {
     live,
     open: inSendWindow(),
     when: whenItSends(),
     go: go.map((b) => ({ id: b.id, name: b.name, email: b.email!, slug: b.slug, score: b.qa_score ?? 0, approved: !!b.ok_to_send })),
-    out: [
-      ...out.map(({ b, issue }) => ({ id: b.id, name: b.name, email: b.email, ...issue })),
-      ...held.map(({ b, reason }) => ({ id: b.id, name: b.name, email: null, reason: reason.slice(0, 220), canConfirm: false })),
-    ],
+    // Samples under the quality bar aren't mentioned here: Anthony never sees those (Dec 24, 2026).
+    out: out.map(({ b, issue }) => ({ id: b.id, name: b.name, email: b.email, ...issue })),
   };
 }

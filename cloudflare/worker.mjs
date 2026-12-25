@@ -1,5 +1,5 @@
 // The app on Cloudflare: Next.js through OpenNext, plus the hourly tick that Netlify's scheduled function did
-// (the brief on Mondays from 7 AM New York time, the picks, the reply check and sends).
+// (the week's batch, the reply check and sends).
 import app from "../.open-next/worker.js";
 
 export default {

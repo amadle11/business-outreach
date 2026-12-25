@@ -12,7 +12,7 @@ export function nyDate(d = new Date()) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(d);
 }
 
-/** Holiday hold (Anthony, Dec 24 2026): no outreach of any kind before this day. The first Monday brief before it is Jan 4. */
+/** Holiday hold (Anthony, Dec 24 2026): no outreach of any kind before this day. */
 export const FIRST_SEND = "2027-01-05";
 export function onHold(d = new Date()) {
   return nyDate(d) < FIRST_SEND;

@@ -8,15 +8,13 @@ import { parseJson, STATUS_LABEL, type Business, type Review } from "@/lib/types
 import { PageHead } from "@/components/Nav";
 import { Icon, ICONS } from "@/components/icons";
 import ApproveAll from "@/components/ApproveAll";
-import { approveAllProps, LEAN } from "@/lib/ready";
+import { approveAllProps, isShown, LEAN, SHOWN, shownCounts } from "@/lib/ready";
 import Board, { type BoardLead } from "./Board";
 
 export default async function Pipeline({ searchParams }: { searchParams: Promise<{ stage?: string; q?: string }> }) {
   const sp = await searchParams;
   const s = await getSettings();
-  const counts = new Map(
-    (await all<{ status: string; n: number }>("SELECT status, count(*) AS n FROM businesses GROUP BY status")).map((r) => [r.status, Number(r.n)]),
-  );
+  const counts = await shownCounts();
   const n = (k: StageKey) => (STAGES.find((x) => x.key === k)!.statuses as readonly string[]).reduce((a, st) => a + (counts.get(st) ?? 0), 0);
   // Default to the earliest stage that needs attention.
   const fallback = (["recommended", "ready", "building", "reached"] as StageKey[]).find((k) => n(k) > 0) ?? "recommended";
@@ -25,6 +23,9 @@ export default async function Pipeline({ searchParams }: { searchParams: Promise
 
   const where = [`status IN (${stage.statuses.map(() => "?").join(",")})`];
   const args: string[] = [...stage.statuses];
+  // Only samples that passed the quality check reach Ready; the rest are still Building.
+  if (stage.key === "ready") where.push(SHOWN);
+  if (stage.key === "building") where[0] = `(${where[0]} OR (status='approved' AND NOT ${SHOWN}))`;
   if (q) {
     where.push("(name LIKE ? OR city LIKE ? OR email LIKE ? OR phone LIKE ?)");
     args.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
@@ -52,7 +53,7 @@ export default async function Pipeline({ searchParams }: { searchParams: Promise
     const leads: BoardLead[] = rows.map((b) => ({
       id: b.id,
       name: b.name,
-      status: b.status,
+      status: b.status === "approved" && !isShown(b) ? "queued" : b.status,
       isSample: !!b.is_sample,
       category: b.category,
       town: b.city,
@@ -71,13 +72,13 @@ export default async function Pipeline({ searchParams }: { searchParams: Promise
       currentSite: b.lead_type === "outdated" ? b.listed_website : null,
       siteIssues: parseJson<string[]>(b.site_issues, []),
       hasShots: shotIds.has(b.id),
-      custom: !!b.custom_html,
-      buildError: b.build_error,
+      custom: !!b.custom_html && isShown(b),
+      buildError: b.status === "queued" ? b.build_error : null,
       buildAttempts: b.build_attempts ?? 0,
       brief: b.design_brief,
-      qa: b.qa_status,
-      qaScore: b.qa_score,
-      qaNotes: b.qa_notes,
+      qa: isShown(b) ? b.qa_status : null,
+      qaScore: isShown(b) ? b.qa_score : null,
+      qaNotes: isShown(b) ? b.qa_notes : null,
       approved: !!b.ok_to_send,
       note: b.redesign_note,
       redone: redone.get(b.id) ?? null,

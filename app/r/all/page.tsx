@@ -58,7 +58,7 @@ export default async function ApproveAllPage({ searchParams }: { searchParams: P
       </>,
     );
 
-  const { go, out, held } = await readySplit();
+  const { go, out } = await readySplit();
   const live = (await getSettings()).live_sending === "1";
   return wrap(
     <>
@@ -89,10 +89,10 @@ export default async function ApproveAllPage({ searchParams }: { searchParams: P
           </form>
         </>
       )}
-      {out.length + held.length > 0 && (
+      {out.length > 0 && (
         <section style={{ marginTop: 34 }}>
-          <h2 style={{ fontSize: 17, margin: "0 0 4px" }}>Not included ({out.length + held.length})</h2>
-          {[...out.map(({ b, issue }) => ({ b, reason: `${issue.reason}.` })), ...held.map(({ b, reason }) => ({ b, reason: reason.length > 240 ? `${reason.slice(0, 240)}…` : reason }))].map(({ b, reason }) => (
+          <h2 style={{ fontSize: 17, margin: "0 0 4px" }}>Not included ({out.length})</h2>
+          {[...out.map(({ b, issue }) => ({ b, reason: `${issue.reason}.` }))].map(({ b, reason }) => (
             <p key={b.id} style={{ margin: "10px 0 0", fontSize: 15, lineHeight: 1.45, color: "#555" }}>
               <b style={{ color: "#111" }}>{b.name}</b>: {reason}
             </p>
