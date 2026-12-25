@@ -5,14 +5,16 @@ import { checkEmail } from "./email-gate";
 import { LEAN, readySplit } from "./ready";
 import { notifySelf, sendApproved, type SendSummary } from "./send";
 import { appUrl, getSettings, setSetting, setupProblems } from "./settings";
+import { BATCH, MAX_WEEK, weekBatch } from "./batch";
 import { previewUrl, escapeHtml } from "./template";
 import { approveAllLink, decisionLink } from "./sign";
 import { parseJson, type Business } from "./types";
 
 // Autopilot runs outreach for you. Email only, and nothing goes out without your OK.
 //   ~5 AM weekdays   search for new leads (only ones with an email address can be picked)
-//   mornings         pick the day's leads (weekdays); samples get built and quality-checked through the day
-//   Mondays, 7 AM    the week's one brief: every Ready sample with Approve, Redesign and Skip, and Approve all
+//   Mondays          pick the week's batch of 5; samples get built and quality-checked, and one that keeps failing is
+//                    replaced by the next lead. The morning check puts one line in the shared log when the batch is ready,
+//                    and you review it in the app. No brief email goes out by itself (Anthony, Dec 24 2026).
 //   hourly           check Gmail and ping you about replies; send the samples you approved (weekdays 9 AM to 5 PM)
 // Nothing at all is sent to a business before Jan 5, 2027 (lib/clock.ts).
 
@@ -22,17 +24,15 @@ export async function autopilotOn() {
   return (await getSettings()).autopilot === "1";
 }
 
-/** Queue today's builds. Outreach is email only, so only leads with an email address, most outdated first. */
+/** Queue the week's batch, or the replacements it still needs. Outreach is email only, so only leads with an email address, most outdated first. */
 export async function autoPick(): Promise<{ picked: string[] }> {
   const s = await getSettings();
   // Once a day is enough, and this runs hourly.
   if (s.autopilot !== "1" || !isWeekday() || nyParts().hour < 5 || s.last_pick_date === nyDate()) return { picked: [] };
   await setSetting("last_pick_date", nyDate());
-  const want = Math.max(0, Math.min(25, Number(s.daily_builds) || 5));
-  const already = (await one<{ n: number }>(
-    "SELECT count(*) AS n FROM events WHERE type='autopilot_pick' AND date(created_at)=date('now')",
-  ))?.n ?? 0;
-  const n = want - Number(already);
+  const w = await weekBatch();
+  // Held-back samples get a replacement, up to MAX_WEEK builds, so a bad week can't run up the bill.
+  const n = Math.min(BATCH - (w.picked - w.held), MAX_WEEK - w.picked);
   if (n <= 0) return { picked: [] };
   const pool = await all<Business>(
     `SELECT ${LEAN} FROM businesses WHERE status='new' AND is_sample=0 AND email IS NOT NULL
@@ -69,7 +69,7 @@ const btn = (href: string, label: string, dark: boolean) =>
     dark ? "background:#111;color:#fff" : "background:#fff;color:#111;border:1px solid #ccc"
   }">${label}</a>`;
 
-/** The Monday brief. */
+/** The brief, sent only when it's asked for (the resend-brief job). */
 export async function sendBrief() {
   const m = await summaryText();
   try {

@@ -1,3 +1,4 @@
+import { weekBatch } from "./batch";
 import { emailOwner } from "./audit";
 import { checkEmail, cleanEmail, SEEN_ON_SITE } from "./email-gate";
 import { LEAN, PASS_SCORE, readySplit } from "./ready";
@@ -100,6 +101,8 @@ export async function saveBuild(id: number, html: string, notes: string, brief: 
     [html, notes, brief, seed ? 1 : 0, seed ? 1 : 0, id],
   );
   if (res.rowsAffected) await logEvent(id, "status", "Sample built, waiting for the quality check");
+  // Hand-made designs count toward the week's batch, so no five extra are built on top of them.
+  if (res.rowsAffected && seed) await logEvent(id, "autopilot_pick", "In this week's batch (designed by hand)");
   return res.rowsAffected > 0;
 }
 
@@ -204,6 +207,8 @@ export async function report(names: string[] = []) {
     dashboard: { counts, ready: ready.map((b) => ({ id: b.id, name: b.name, isSample: !!b.is_sample, qa: b.qa_status, okToSend: b.ok_to_send, hasEmail: !!b.email, ...emailInfo(b) })) },
     // Never the address itself, here either.
     approveAll: { go: split.go.map((b) => b.name), leftOut: split.out.map(({ b, issue }) => ({ name: b.name, reason: issue.reason })), held: split.held.map(({ b, reason }) => ({ name: b.name, reason })) },
+    // One line in the shared log says when it's ready; the morning check writes it.
+    batch: await weekBatch(),
     redesigns: await all("SELECT b.name, r.note, r.created_at, r.done_at, r.changed FROM redesigns r JOIN businesses b ON b.id=r.business_id ORDER BY r.id DESC LIMIT 20"),
     learnedRules: await currentRules(),
     noEmailReasons: await all(

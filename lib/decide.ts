@@ -44,5 +44,5 @@ export async function redesignSample(id: number, raw: string, from: string): Pro
   if (!b) return no;
   if (b.is_sample) return { ok: false, title: "Practice businesses aren't rebuilt", body: "Nothing changed." };
   await sendBack(b, note, from);
-  return { ok: true, title: `Sent back: ${b.name}`, body: "It's being redesigned around your note. The new version comes back to Ready once it passes the quality check, and it's in the next Monday brief." };
+  return { ok: true, title: `Sent back: ${b.name}`, body: "It's being redesigned around your note. The new version comes back to Ready once it passes the quality check." };
 }
