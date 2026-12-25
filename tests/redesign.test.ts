@@ -85,3 +85,9 @@ test("a theme becomes a design rule once two different businesses were sent back
   assert.equal(r.length, 1);
   assert.match(r[0], /Photos are where samples get sent back[\s\S]*Sent back 2 times[\s\S]*blurry/);
 });
+
+test("opening a brief link never changes anything by itself; only its button does", () => {
+  const page = fs.readFileSync("app/r/page.tsx", "utf8");
+  const render = page.slice(page.indexOf("export default async function"));
+  assert.doesNotMatch(render, /approveSample|skipSample|redesignSample|approveAll\(/);
+});

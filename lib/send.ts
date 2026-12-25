@@ -1,6 +1,6 @@
 import { all, logEvent, run } from "./db";
 import { channelFor, isSuppressed, setStatus } from "./businesses";
-import { HOLD_REASON, onHold } from "./clock";
+import { FIRST_SEND, HOLD_REASON, onHold } from "./clock";
 import { checkEmail } from "./email-gate";
 import { composeEmail, unsubscribeUrl } from "./outreach";
 import { gmailConfigured, sendMail } from "./mail";
@@ -169,8 +169,9 @@ export async function sendDueFollowups(limit = 5): Promise<{ sent: number; more:
   const today = new Date().toISOString().slice(0, 10);
   const due = await all<Business>(
     `SELECT * FROM businesses WHERE status='contacted' AND channel='email' AND followups_sent=0
-       AND follow_up_at IS NOT NULL AND follow_up_at <= ? AND last_reply_at IS NULL LIMIT ?`,
-    [today, limit + 1],
+       AND follow_up_at IS NOT NULL AND follow_up_at <= ? AND last_reply_at IS NULL AND contacted_at >= ? LIMIT ?`,
+    // Anyone emailed before the launch got an old sample, so no automatic nudge about it.
+    [today, FIRST_SEND, limit + 1],
   );
   const more = due.length > limit;
   due.splice(limit);
