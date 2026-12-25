@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { checkDecision, sign } from "@/lib/sign";
 import { one } from "@/lib/db";
 import { appUrl } from "@/lib/settings";
+import { whenItSends } from "@/lib/clock";
 import { approveSample, redesignSample, skipSample, type Decision } from "@/lib/decide";
 import { NOTE_MAX } from "@/lib/redesigns";
 import type { Business } from "@/lib/types";
@@ -17,6 +18,20 @@ const EXPIRED: Decision = {
 };
 const find = (id: number) => (id ? one<Business>("SELECT * FROM businesses WHERE id=?", [id]) : null);
 
+const answer = (r: Decision): never => {
+  const said = JSON.stringify([r.title, r.body]);
+  redirect(`/r?${new URLSearchParams({ said, ok: sign(`said:${said}`) })}`);
+};
+
+/** The Approve or Skip button. The signed link is checked again here, since this is what changes something. */
+async function decide(form: FormData) {
+  "use server";
+  const id = Number(form.get("id"));
+  const act = String(form.get("act") || "");
+  if ((act !== "approve" && act !== "skip") || !checkDecision(await find(id), act, Number(form.get("exp")), String(form.get("sig") || ""))) return answer(EXPIRED);
+  answer(act === "approve" ? await approveSample(id, FROM) : await skipSample(id, FROM));
+}
+
 /** The feedback box. The signed link is checked again here, since this is what changes something. */
 async function redesign(form: FormData) {
   "use server";
@@ -27,11 +42,11 @@ async function redesign(form: FormData) {
   const r = ok ? await redesignSample(id, String(form.get("note") || ""), FROM) : EXPIRED;
   // Too short: back to the box. Otherwise the link just died with the old sample, so the answer travels signed.
   if (!r.ok && ok && String(form.get("note") || "").trim().length < 3) redirect(`/r?${new URLSearchParams({ id: String(id), do: "redesign", exp, sig, short: "1" })}`);
-  const said = JSON.stringify([r.title, r.body]);
-  redirect(`/r?${new URLSearchParams({ said, ok: sign(`said:${said}`) })}`);
+  answer(r);
 }
 
-// Approve, Redesign and Skip from the Monday brief. The link is signed, so no login is needed.
+// Approve, Redesign and Skip from the Monday brief. The link is signed, so no login is needed. Opening it changes
+// nothing: mail apps and link scanners open links on their own, and on Dec 24, 2026 that may have sent an email.
 export default async function Decide({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const q = await searchParams;
   const page = (title: string, body: string, more?: React.ReactNode) => (
@@ -72,6 +87,20 @@ export default async function Decide({ searchParams }: { searchParams: Promise<R
       </form>,
     );
 
-  const r = q.do === "approve" ? await approveSample(id, FROM) : q.do === "skip" ? await skipSample(id, FROM) : { title: `${b.name} was already handled`, body: "Nothing changed." };
-  return page(r.title, r.body);
+  if (b.status !== "approved" || (q.do !== "approve" && q.do !== "skip")) return page(`${b.name} was already handled`, "Nothing changed.");
+  if (q.do === "approve" && b.ok_to_send) return page(`${b.name} is already approved`, `It goes to ${b.email} ${whenItSends()}.`);
+  const yes = q.do === "approve";
+  return page(
+    `${yes ? "Approve" : "Skip"} ${b.name}?`,
+    yes ? `Its sample goes to ${b.email} ${whenItSends()}.` : "It won't be sent.",
+    <form action={decide} style={{ margin: "0 0 28px" }}>
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="act" value={q.do} />
+      <input type="hidden" name="exp" value={q.exp} />
+      <input type="hidden" name="sig" value={q.sig} />
+      <button style={{ width: "100%", minHeight: 54, border: 0, borderRadius: 12, background: "#111", color: "#fff", fontSize: 17, fontWeight: 650, cursor: "pointer" }}>
+        {yes ? "Approve" : "Skip"}
+      </button>
+    </form>,
+  );
 }
