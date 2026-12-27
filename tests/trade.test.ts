@@ -51,3 +51,9 @@ test("landscape lighting is an electrician's own work, but landscaping still isn
   assert.match(wrongTrade("Panels and outlets. We do landscape design. Landscape crews and mulch every spring.", b) ?? "", /landscaping/);
   assert.match(wrongTrade("Mulch, lawn care and landscape lighting.", b) ?? "", /landscaping/);
 });
+
+test("an electrician who fits roof deicing cable can say shingles, but not sell roofing", () => {
+  const b = { name: "Wilder Electrical Contracting", category: "Electrician" };
+  assert.equal(wrongTrade("Water backs up under your shingles. We fasten cable to the shingles.", b), null);
+  assert.match(String(wrongTrade("New shingles, and roofing repairs. Our roofers replace shingles.", b)), /roofing/);
+});

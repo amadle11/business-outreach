@@ -16,6 +16,19 @@ export const MAX_BUILD_ATTEMPTS = 3;
 /** The worker on GitHub checks this first, so it never builds against an older app that handles samples differently. */
 export const WORKER_API = 2;
 
+/**
+ * Two leads with one phone number are one place under an old and a new name: Surfside West Diner became Crestwood
+ * Diner in 2025 and Google still lists both. A build costs real money, so the second one waits for a person.
+ */
+export async function holdTwins(onlyId: number | null = null) {
+  const twins = await all<{ id: number; other: string }>(
+    `SELECT b.id, o.name AS other FROM businesses b JOIN businesses o ON o.phone=b.phone AND o.id<>b.id
+      WHERE b.status='queued' AND b.phone IS NOT NULL AND b.phone<>'' AND o.custom_html IS NOT NULL AND o.is_sample=0 ${onlyId ? "AND b.id=" + Number(onlyId) : ""} GROUP BY b.id`,
+  );
+  for (const t of twins) await failBuild(t.id, MAX_BUILD_ATTEMPTS, `same phone number as ${t.other}, which already has a sample. Probably the same place under an old name`);
+  return twins.length;
+}
+
 export async function pendingJobs(onlyId: number | null, buildLimit: number) {
   const only = onlyId ? "AND id=" + Number(onlyId) : "";
   const shots = await all<Business>(
@@ -23,6 +36,7 @@ export async function pendingJobs(onlyId: number | null, buildLimit: number) {
        AND status IN ('new','queued','approved') ${only}
        AND NOT EXISTS (SELECT 1 FROM shots s WHERE s.business_id=b.id) ORDER BY id LIMIT 25`,
   );
+  if (buildLimit > 0) await holdTwins(onlyId);
   const builds = await all<Business>(
     `SELECT * FROM businesses WHERE status='queued' ${only} ORDER BY updated_at, id LIMIT ?`,
     [buildLimit],

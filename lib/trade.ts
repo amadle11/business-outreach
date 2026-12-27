@@ -147,6 +147,10 @@ export function wrongTrade(text: string, b: { name: string; category?: string | 
         note(t, m[0]);
       }
   }
+  // Materials turn up in other trades' real work: an electrician who fits roof deicing cable writes "shingles". They
+  // only count beside a word for the trade itself ("roofer", "lawn care").
+  const material = /^(?:shingles|mulch(?:ing)?|boilers?|furnaces?|boats?|transmissions?)$/i;
+  for (const [t, words] of found) if (!strong.has(t) && [...words].every((w) => material.test(w))) found.delete(t);
   // With no trade in its name or category (a diner, a shop), only the unmistakable signs count:
   // a beach-town diner may well mention boats twice.
   const bad = [...found.keys()].filter((t) => strong.has(t) || (own.length > 0 && (counts.get(t) ?? 0) >= 2));

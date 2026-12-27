@@ -543,7 +543,8 @@ async function buildWithClaude(client: Anthropic, b: Business, r: Research, brie
   if (final.stop_reason === "max_tokens") throw new Error("Response ran out of room before the page was finished");
 
   const text = final.content.filter((c): c is Anthropic.TextBlock => c.type === "text").map((c) => c.text).join("");
-  const html = text.match(/<homepage>\s*([\s\S]*?)\s*<\/homepage>/)?.[1]?.trim() ?? "";
+  // A stray comment or code fence around a finished page isn't a reason to throw the page away.
+  const html = (text.match(/<homepage>\s*([\s\S]*?)\s*<\/homepage>/)?.[1] ?? "").replace(/^[\s\S]*?(?=<!DOCTYPE html>)/i, "").replace(/(<\/html>)[\s\S]*$/i, "$1").trim();
   const notes = text.match(/<notes>\s*([\s\S]*?)\s*<\/notes>/)?.[1]?.trim() ?? "";
   const supplied = [...photos.map((p) => p.url), ...r.photos.map((p) => p.url), ...r.siteImages.map((i) => i.url), ...(r.logo ? [r.logo] : []), ...(old?.html ? imagesIn(old.html) : [])];
   const problem = checkHtml(html, b, supplied);
