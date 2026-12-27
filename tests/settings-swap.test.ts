@@ -27,3 +27,16 @@ test("crash notes never carry contact details", async () => {
   const s = scrub("no row for joe@biz.com, call (609) 555-0123, libsql://db-name.turso.io/x token abcdefghijklmnopqrstuvwxyz0123456789");
   assert.doesNotMatch(s, /joe|555|turso|abcdefgh/);
 });
+
+test("a read that drops on the way is tried again, a write or a real mistake is not", async () => {
+  const { again } = await import("../lib/db");
+  const flaky = (fails: number, msg: string) => { let n = 0; return Object.assign(async () => { if (n++ < fails) throw new Error(msg); return "ok"; }, { tries: () => n }); };
+  assert.equal(await again("SELECT 1", flaky(2, "Network connection lost."), 1), "ok");
+  await assert.rejects(again("SELECT 1", flaky(3, "Network connection lost."), 1));
+  const write = flaky(1, "Network connection lost.");
+  await assert.rejects(again("INSERT INTO t VALUES (1)", write, 1));
+  assert.equal(write.tries(), 1);
+  const wrong = flaky(1, "no such column: x");
+  await assert.rejects(again("SELECT x", wrong, 1));
+  assert.equal(wrong.tries(), 1);
+});
