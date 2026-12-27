@@ -166,11 +166,28 @@ export async function db(): Promise<Client> {
   return c;
 }
 
+/**
+ * The database is reached over the internet, and one dropped call used to take the whole page down with it.
+ * Reading twice is always safe, so a read that failed on the way there gets two more tries. Writes never do.
+ */
+const DROPPED = /network connection lost|fetch failed|socket|ECONNRESET|ETIMEDOUT|EAI_AGAIN|terminated|timed? ?out|HTTP status (?:429|50[0234])|status code 50[0234]/i;
+export async function again<T>(sql: string, go: () => Promise<T>, wait = 150): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await go();
+    } catch (e) {
+      const said = `${(e as Error)?.message} ${((e as Error)?.cause as Error)?.message ?? ""}`;
+      if (i >= 2 || !/^\s*(?:select|with|pragma)\b/i.test(sql) || !DROPPED.test(said)) throw e;
+      await new Promise((r) => setTimeout(r, wait * (i + 1)));
+    }
+  }
+}
+
 export type Row = Record<string, unknown>;
 
 export async function all<T = Row>(sql: string, args: InValue[] = []): Promise<T[]> {
   const c = await db();
-  const r = await c.execute({ sql, args });
+  const r = await again(sql, () => c.execute({ sql, args }));
   return r.rows.map((row) => ({ ...row }) as T);
 }
 
