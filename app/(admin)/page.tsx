@@ -24,7 +24,7 @@ export default async function ThisWeek() {
   const counts = await trackCounts();
   const replies = await all<Business>("SELECT * FROM businesses WHERE needs_response=1 ORDER BY last_reply_at DESC");
   const sent = await all<Business>(`SELECT ${LEAN} FROM businesses WHERE status IN ('contacted','replied','talking') AND needs_response=0 ORDER BY contacted_at DESC LIMIT 40`);
-  const building = Number((await one<{ n: number }>(`SELECT count(*) AS n FROM businesses WHERE is_sample=0 AND email IS NOT NULL AND (status='queued' OR (status='approved' AND NOT ${SHOWN}))`))?.n ?? 0);
+  const building = Number((await one<{ n: number }>(`SELECT count(*) AS n FROM businesses WHERE is_sample=0 AND email IS NOT NULL AND (status='queued' OR (status='approved' AND NOT ${SHOWN} AND coalesce(qa_status,'')<>'failed'))`))?.n ?? 0);
   const redone = new Map((await all<{ business_id: number; note: string; changed: string | null }>("SELECT business_id, note, changed FROM redesigns WHERE done_at IS NOT NULL ORDER BY id")).map((r) => [Number(r.business_id), r]));
   const notes = await all<{ id: number; name: string; redesign_note: string }>("SELECT id, name, redesign_note FROM businesses WHERE status='queued' AND redesign_note IS NOT NULL ORDER BY id");
   const problems = setupProblems(s);
