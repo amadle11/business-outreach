@@ -44,3 +44,10 @@ test("trades come from the name and category", () => {
   assert.deepEqual(tradesOf({ name: "Bud's Outboard Marine Inc.", category: "Suppliers" }), ["marine"]);
   assert.deepEqual(tradesOf({ name: "Sweeney & Son HVAC", category: "HVAC contractor" }), ["hvac"]);
 });
+
+test("landscape lighting is an electrician's own work, but landscaping still isn't", () => {
+  const b = { name: "Wilder Electrical Contracting", category: "Electrician" };
+  assert.equal(wrongTrade("Panels and outlets. Landscape lighting for the front walk. We bury landscape lights and landscape and security lighting.", b), null);
+  assert.match(wrongTrade("Panels and outlets. We do landscape design. Landscape crews and mulch every spring.", b) ?? "", /landscaping/);
+  assert.match(wrongTrade("Mulch, lawn care and landscape lighting.", b) ?? "", /landscaping/);
+});

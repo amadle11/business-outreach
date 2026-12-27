@@ -112,7 +112,9 @@ export function wrongTrade(text: string, b: { name: string; category?: string | 
   const own = tradesOf(b);
   const ok = new Set<Trade>([...own, ...own.flatMap((t) => NEIGHBORS[t] ?? [])]);
   // The business's own name never counts against it ("NJ Cleaning" is not a cleaning competitor).
-  const body = text.split(b.name).join(" ");
+  let body = text.split(b.name).join(" ");
+  // An electrician puts in landscape lighting. That is their own trade, not a landscaper's.
+  if (own.includes("electrical")) body = body.replace(/\blandscape(?:\s+(?:and|&)\s+\w+)?\s+(?:lighting|lights?|wiring|fixtures?|transformers?)\b/gi, " ");
   const found = new Map<Trade, Set<string>>();
   const note = (t: Trade, s: string) => {
     if (ok.has(t)) return;
