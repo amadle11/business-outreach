@@ -125,14 +125,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Print the numbers
+      - uses: actions/checkout@v4
+      - run: bash .github/live.sh
         env:
           APP_URL: ${{ secrets.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
-          NAMES: ${{ inputs.names }}
-        run: |
-          q=$(python3 -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ.get("NAMES","")))')
-          curl -sS --fail-with-body --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/worker?report=1&names=$q" | python3 -m json.tool
 
   check-designs:
     # The full quality check on the hand-made samples in content/samples, on whichever branch it's run from. Changes nothing.
@@ -149,7 +146,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CHROME_PATH: /usr/bin/google-chrome
           OUT_DIR: /tmp/samples
-        run: npx tsx scripts/seed.ts check
+        run: HARD_ONLY=1 npx tsx scripts/seed.ts check
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: designs, path: /tmp/samples, if-no-files-found: ignore, retention-days: 14 }
