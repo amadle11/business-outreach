@@ -37,23 +37,25 @@ input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:line
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:44px;margin-top:-18px;border-radius:5px;border:1px solid #9b7429;background:linear-gradient(90deg,#b98a35,#f3d590 45%,#c4943d);box-shadow:0 4px 10px rgba(46,26,18,.4)}
 input[type=range]::-moz-range-thumb{width:26px;height:44px;border-radius:5px;border:1px solid #9b7429;background:linear-gradient(90deg,#b98a35,#f3d590 45%,#c4943d)}
 
-/* three jobs */
-.jobs{background:var(--chalk);padding:clamp(72px,8vw,124px) 0}
-.jobs>.w>h2{font-size:clamp(38px,4.6vw,70px);max-width:17ch;margin-bottom:clamp(44px,5vw,76px)}
-.job{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:0 28px;align-items:center}
-.job+.job{margin-top:clamp(60px,7vw,104px)}
-.job figure{margin:0;grid-column:1/8;grid-row:1}.job div{grid-column:8/13;grid-row:1;padding-left:20px}
-.job:nth-of-type(even) figure{grid-column:6/13}.job:nth-of-type(even) div{grid-column:1/6;padding:0 20px 0 0}
-.job img{aspect-ratio:3/2;object-fit:cover;border-radius:4px}
-.job h3{font-size:clamp(30px,3vw,46px);margin-bottom:16px}.job p+p{margin-top:14px}
-.eave{background:#b9cbd3;border-radius:4px;overflow:hidden}.eave svg{display:block;width:100%;height:auto}
+/* three jobs, one house */
+.jobs{background:var(--chalk);padding:clamp(64px,7vw,104px) 0 clamp(64px,7vw,104px)}
+.jobs h2{font-size:clamp(38px,5.2vw,82px);margin-bottom:clamp(28px,3.4vw,48px)}
+.scene{display:block;width:100%;height:clamp(360px,41vw,640px)}
+.wall{fill:#cdb494;transition:fill .6s}.pane{fill:#ffd98f;transition:fill .6s}.hood rect{fill:#ffd98f;transition:fill .35s}
+.s-dark,.s-out,.s-ice,.nite{opacity:0;transition:opacity .6s}
+[data-job=dark] .s-dark,[data-job=dark] .nite,[data-job=out] .s-out,[data-job=ice] .s-ice{opacity:1}
+[data-job=out] .hood rect{fill:#171a24}[data-job=out] .wall{fill:#8d8078}[data-job=ice] .hood rect,[data-job=ice] .pane{fill:#8fa6b0}[data-job=ice] .wall{fill:#e3d3bb}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 40px}
+.tabs h3{font-size:clamp(25px,2.3vw,34px)}
+.tabs button{display:block;width:100%;min-height:92px;padding:26px 0 18px;border:0;border-top:5px solid rgba(33,26,23,.16);background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:left;cursor:pointer;transition:border-color .25s,color .15s}
+.tabs button:hover{color:var(--mahog)}.tabs [aria-pressed=true]{border-color:var(--mahog);color:var(--mahog)}
 
 /* rooms */
 .rooms{padding:clamp(72px,8vw,120px) 0 clamp(64px,7vw,104px)}
 .rooms .w{display:flex;justify-content:space-between;align-items:flex-end;gap:24px 60px;flex-wrap:wrap;margin-bottom:36px}
-.rooms h2{font-size:clamp(42px,5.4vw,84px)}.rooms .w p{max-width:40ch}
-.strip{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x proximity;padding:0 max(36px,calc(50vw - 640px)) 14px;scrollbar-color:var(--mahog) transparent;scrollbar-width:thin}
-.strip figure{margin:0;flex:none;scroll-snap-align:center}.strip img{height:min(58vw,500px);width:auto;border-radius:4px}
+.rooms h2{font-size:clamp(42px,5.4vw,84px)}.rooms .w p{max-width:36ch;margin-right:auto}.go{display:flex;gap:10px}.go button{width:58px;height:58px;border:0;border-radius:4px;background:var(--mahog);color:#fff;cursor:pointer;transition:background-color .15s}.go button:hover{background:#8f4120}.go button:active{background:#642810}.go svg{width:24px;height:24px;display:block;margin:auto}
+.strip{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 max(36px,calc(50vw - 640px)) 14px;scroll-padding-inline:max(36px,calc(50vw - 640px));scrollbar-color:var(--mahog) transparent;scrollbar-width:thin}
+.strip figure{margin:0;flex:none;scroll-snap-align:start}.strip img{height:min(58vw,500px);width:auto;border-radius:4px}
 figcaption{font-size:16px;padding-top:12px}
 
 /* the same two people */
@@ -75,7 +77,6 @@ blockquote footer{margin-top:16px;font-size:16px;opacity:.85}blockquote+blockquo
 .end h2{font-size:clamp(40px,5vw,76px)}.end p{font-size:19px;margin-top:20px;max-width:48ch}
 .end .num{display:block;font:400 clamp(40px,4.3vw,64px)/1 "Hedvig Letters Serif",Georgia,serif;text-decoration:none;white-space:nowrap;padding:14px 0}.end .num:hover{color:#f6d998}
 .end small{display:block;font-size:17px;margin-top:8px}
-.foot{background:var(--walnut);color:#efe3d6;font-size:16px}.foot .w{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px 32px;padding:24px 0}
 .stick{display:none}
 @media (max-width:900px){
  .w{width:calc(100% - 40px)}
@@ -83,11 +84,11 @@ blockquote footer{margin-top:16px;font-size:16px;opacity:.85}blockquote+blockquo
  .glow{background:radial-gradient(40% 24% at 50% 24%,rgba(255,206,120,.6),transparent 72%)}
  .hero .t{padding:24px 20px 44px}.logo{width:150px}.hero h1{margin:0;padding-top:24px;font-size:clamp(46px,13.4vw,66px)}.hero .t p{margin:18px 0 26px;font-size:18px}.hero .btn{width:100%}
  .dim{left:12px;right:12px;bottom:12px;padding:12px 16px 6px;grid-template-columns:1fr auto;gap:0 12px}.dim input{grid-column:1/-1;grid-row:2}.dim output{font-size:20px}
- .job{display:block}.job div,.job:nth-of-type(even) div{padding:24px 0 0}
- .strip{padding-inline:20px;gap:12px}.strip img{height:74vw}
+ .scene{height:64vw;position:sticky;top:0;z-index:1}.tabs{grid-template-columns:minmax(0,1fr);gap:18px}.tabs button{min-height:0;padding:20px 0 12px}
+ .strip{padding-inline:20px;scroll-padding-inline:20px;gap:14px}.strip figure{width:76vw}.strip img{width:100%;height:92vw;object-fit:cover}.go{display:none}
  .who .w,.end .w,.more .g{grid-template-columns:minmax(0,1fr)}
  .end .num{font-size:11.4vw}
- .foot .w{flex-direction:column;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+ .end{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
  .stick{display:block;position:fixed;inset:auto 0 0;z-index:9;background:var(--chalk);padding:10px 12px calc(12px + env(safe-area-inset-bottom));transition:transform .25s}.stick .btn{width:100%}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -109,36 +110,32 @@ blockquote footer{margin-top:16px;font-size:16px;opacity:.85}blockquote+blockquo
  </div>
 </section>
 
-<section class="jobs"><div class="w">
- <h2>The three jobs he specializes in</h2>
- <article class="job">
-  <figure class="eave"><svg viewBox="0 0 720 480" role="img" aria-label="Drawing of a house at dusk with light on its peaks, its trees and the front path">
-   <defs><linearGradient id="dusk" x2="0" y2="1"><stop stop-color="#33405f"/><stop offset=".62" stop-color="#8a6f7d"/><stop offset="1" stop-color="#d79b72"/></linearGradient><linearGradient id="wall" x2="0" y2="1"><stop stop-color="#7d6a5f"/><stop offset="1" stop-color="#d8bb93"/></linearGradient><linearGradient id="leaf" x2="0" y2="1"><stop stop-color="#2b3532"/><stop offset="1" stop-color="#8a8a4c"/></linearGradient><linearGradient id="beam" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#ffdf9e" stop-opacity=".85"/><stop offset="1" stop-color="#ffdf9e" stop-opacity="0"/></linearGradient></defs>
-   <rect width="720" height="400" fill="url(#dusk)"/><path d="M0 330c120-40 240-30 360-14s240-30 360 0v90H0z" fill="#3a3440"/>
-   <rect x="61" y="366" width="10" height="26" fill="#241a20"/><path d="M66 142c58 70 58 155 12 226h-23c-46-60-46-155 12-226z" fill="url(#leaf)"/><rect x="645" y="366" width="10" height="26" fill="#241a20"/><path d="M650 112c64 78 64 174 13 256h-26c-51-67-51-174 13-256z" fill="url(#leaf)"/>
-   <path d="M132 210h456v182H132z" fill="url(#wall)"/><path d="M110 214 160 128h400l50 86z" fill="#2c232b"/><path d="M186 214v178h118V214l-59-82z" fill="url(#wall)"/><path d="M172 222l73-104 73 104-12 8-61-86-61 86z" fill="#2c232b"/><path d="M416 214v178h118V214l-59-82z" fill="url(#wall)"/><path d="M402 222l73-104 73 104-12 8-61-86-61 86z" fill="#2c232b"/><rect x="500" y="84" width="30" height="62" fill="#4a3a38"/>
-   <path d="M195 392L170 172h60L205 392z" fill="url(#beam)"/><path d="M285 392L260 172h60L295 392z" fill="url(#beam)"/><path d="M425 392L400 172h60L435 392z" fill="url(#beam)"/><path d="M515 392L490 172h60L525 392z" fill="url(#beam)"/><path d="M61 392L22 162h88L71 392z" fill="url(#beam)"/><path d="M645 392L602 142h96L655 392z" fill="url(#beam)"/>
-   <rect x="222" y="236" width="46" height="60" fill="#ffd994"/><path d="M245.0 236v60M222 266.0h46" stroke="#6b4a30" stroke-width="4"/><rect x="222" y="322" width="46" height="56" fill="#ffd994"/><path d="M245.0 322v56M222 350.0h46" stroke="#6b4a30" stroke-width="4"/><rect x="452" y="236" width="46" height="60" fill="#ffd994"/><path d="M475.0 236v60M452 266.0h46" stroke="#6b4a30" stroke-width="4"/><rect x="452" y="322" width="46" height="56" fill="#ffd994"/><path d="M475.0 322v56M452 350.0h46" stroke="#6b4a30" stroke-width="4"/><rect x="338" y="300" width="46" height="92" fill="#7b3416"/><rect x="332" y="284" width="58" height="12" fill="#ffd994"/>
-   <path d="M0 390h720v90H0z" fill="#3b4336"/><path d="M340 390h42l74 90H266z" fill="#a08a72"/><ellipse cx="318" cy="402" rx="27" ry="7" fill="#ffd994" opacity=".5"/><path d="M318 398v-19" stroke="#d9a84a" stroke-width="3.2"/><path d="M311 379h14l-4-6h-6z" fill="#d9a84a"/><ellipse cx="420" cy="402" rx="27" ry="7" fill="#ffd994" opacity=".5"/><path d="M420 398v-19" stroke="#d9a84a" stroke-width="3.2"/><path d="M413 379h14l-4-6h-6z" fill="#d9a84a"/><ellipse cx="292" cy="432" rx="34" ry="9" fill="#ffd994" opacity=".5"/><path d="M292 428v-24" stroke="#d9a84a" stroke-width="4.0"/><path d="M283 404h18l-5-7h-8z" fill="#d9a84a"/><ellipse cx="450" cy="432" rx="34" ry="9" fill="#ffd994" opacity=".5"/><path d="M450 428v-24" stroke="#d9a84a" stroke-width="4.0"/><path d="M441 404h18l-5-7h-8z" fill="#d9a84a"/><ellipse cx="256" cy="468" rx="42" ry="11" fill="#ffd994" opacity=".5"/><path d="M256 464v-30" stroke="#d9a84a" stroke-width="5.0"/><path d="M245 434h22l-6-9h-10z" fill="#d9a84a"/><ellipse cx="490" cy="468" rx="42" ry="11" fill="#ffd994" opacity=".5"/><path d="M490 464v-30" stroke="#d9a84a" stroke-width="5.0"/><path d="M479 434h22l-6-9h-10z" fill="#d9a84a"/></svg></figure>
-  <div><h3>Your house, after dark</h3><p>Light on the peaks, the trees and the front path, from solid brass fixtures with LED bulbs.</p><p>Timers follow the seasons, so you don’t have to reset them when the clocks change or the power blinks.</p></div>
- </article>
- <article class="job">
-  <figure><img src="/samples/wilder/generator.jpg" alt="A standby generator on a pad beside a house" loading="lazy"></figure>
-  <div><h3>The next time the street goes dark</h3><p>A standby generator on your gas line takes over within seconds, and tests itself every week.</p><p>Already own a portable? Ethan can wire one plug to your panel for the heat, sump pump, fridge and lights. No extension cords.</p></div>
- </article>
- <article class="job">
-  <figure class="eave"><svg viewBox="0 0 720 480" role="img" aria-label="Drawing of a roof edge: a warm cable zigzags along the eave and runs down the gutter so melting snow can drain">
-   <rect width="720" height="480" fill="#b9cbd3"/><path d="M0 366h470V480H0z" fill="#efe9df"/><path d="M0 402h470M0 438h470" stroke="#d3cabc" stroke-width="3"/>
-   <path d="M0 60 560 330v36H0z" fill="#4b3a33"/><path d="M0 100 500 341M0 150 396 341M0 200 292 341M0 250 188 341" stroke="#5f4a41" stroke-width="4"/>
-   <path d="M0 0v66l300 145c34-4 40-26 24-46C250 92 130 40 0 0z" fill="#fff"/><path d="M0 40c110 40 220 90 304 160" stroke="#dbe6ea" stroke-width="6" fill="none"/>
-   <path d="M530 318h96v30c0 26-18 40-46 40h-50z" fill="#8a949a"/><path d="M590 388h30v92h-30z" fill="#7b858b"/>
-   <path class="cable" d="M316 212l-10 62 62-32-8 60 62-32-8 60 62-32-8 56 62-28 14 20h52v136" fill="none" stroke="#d9a84a" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" pathLength="100"/>
-   <g fill="#3f8fb5"><path d="M605 420c8 12 11 18 11 24a11 11 0 0 1-22 0c0-6 3-12 11-24z"/><path d="M640 446c6 9 8 13 8 18a8 8 0 0 1-16 0c0-5 2-9 8-18z"/></g></svg></figure>
-  <div><h3>Before the gutters freeze</h3><p>Ice in a gutter sends melting snow back up under the roof and into your ceilings.</p><p>Deicing cable gives the water a way down and out. He fastens it to stay put through wind and rain.</p></div>
- </article>
-</div></section>
+<section class="jobs" data-job="dark">
+ <h2 class="w">The three jobs he specializes in</h2>
+ <svg class="scene" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Drawing of a house. It changes to show landscape lighting at dusk, a generator during an outage, and deicing cable along a snowy roof">
+ <defs><radialGradient id="door"><stop stop-color="#ffe2a6" stop-opacity=".8"/><stop offset="1" stop-color="#ffe2a6" stop-opacity="0"/></radialGradient><linearGradient id="dusk" x2="0" y2="1"><stop stop-color="#33405f"/><stop offset=".6" stop-color="#8a6f7d"/><stop offset="1" stop-color="#dca27a"/></linearGradient><linearGradient id="storm" x2="0" y2="1"><stop stop-color="#1d2536"/><stop offset="1" stop-color="#4b566b"/></linearGradient><linearGradient id="cold" x2="0" y2="1"><stop stop-color="#a9c0cb"/><stop offset="1" stop-color="#e4ebec"/></linearGradient><linearGradient id="leaf" x2="0" y2="1"><stop stop-color="#34423d" stop-opacity="0"/><stop offset="1" stop-color="#c9b45e"/></linearGradient><linearGradient id="beam" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#ffe2a6" stop-opacity=".9"/><stop offset="1" stop-color="#ffe2a6" stop-opacity="0"/></linearGradient></defs>
+ <rect width="1200" height="520" fill="url(#dusk)"/><rect class="s-out" width="1200" height="520" fill="url(#storm)"/><rect class="s-ice" width="1200" height="520" fill="url(#cold)"/>
+ <path d="M0 370c160-60 340-40 520-20s420-50 680-4v174H0z" fill="#3a3440" opacity=".55"/>
+ <g fill="#2a2733"><path d="M24 430V318l62-50 62 50v112zM1062 430V322l58-46 58 46v108z"/></g><g class="hood"><rect x="58" y="340" width="26" height="34"/><rect x="100" y="340" width="26" height="34"/><rect x="1094" y="342" width="24" height="32"/><rect x="1132" y="342" width="24" height="32"/></g>
+ <g class="tree"><path d="M216 400h12v30h-12z" fill="#241a20"/><path d="M222 160c66 76 66 167 13 246h-26c-53-65-53-167 13-246z" fill="#34423d"/><path class="nite" d="M222 160c66 76 66 167 13 246h-26c-53-65-53-167 13-246z" fill="url(#leaf)"/></g><g class="tree"><path d="M994 400h12v30h-12z" fill="#241a20"/><path d="M1000 130c70 84 70 186 14 276h-28c-56-72-56-186 14-276z" fill="#34423d"/><path class="nite" d="M1000 130c70 84 70 186 14 276h-28c-56-72-56-186 14-276z" fill="url(#leaf)"/></g>
+ <path d="M330 232h560v198H330z" class="wall"/><path d="M296 244 356 140h508l60 104z" fill="#3b2a28"/><rect x="800" y="92" width="38" height="76" fill="#5a4440"/>
+ <path d="M446 238v192h130V238l-65-92z" class="wall"/><path d="M430 248l81-116 81 116-12 9-69-98-69 98z" fill="#3b2a28"/><path d="M762 238v192h130V238l-65-92z" class="wall"/><path d="M746 248l81-116 81 116-12 9-69-98-69 98z" fill="#3b2a28"/>
+ <rect class="pane" x="362" y="268" width="48" height="62"/><path d="M386.0 268v62M362 299.0h48M362 268h48v62h-48z" stroke="#f3ece0" stroke-width="4" fill="none"/><rect class="pane" x="362" y="356" width="48" height="56"/><path d="M386.0 356v56M362 384.0h48M362 356h48v56h-48z" stroke="#f3ece0" stroke-width="4" fill="none"/><rect class="pane" x="487" y="262" width="48" height="66"/><path d="M511.0 262v66M487 295.0h48M487 262h48v66h-48z" stroke="#f3ece0" stroke-width="4" fill="none"/><rect class="pane" x="487" y="354" width="48" height="58"/><path d="M511.0 354v58M487 383.0h48M487 354h48v58h-48z" stroke="#f3ece0" stroke-width="4" fill="none"/><rect class="pane" x="700" y="268" width="40" height="62"/><path d="M720.0 268v62M700 299.0h40M700 268h40v62h-40z" stroke="#f3ece0" stroke-width="4" fill="none"/><rect class="pane" x="700" y="356" width="40" height="56"/><path d="M720.0 356v56M700 384.0h40M700 356h40v56h-40z" stroke="#f3ece0" stroke-width="4" fill="none"/><rect class="pane" x="803" y="262" width="48" height="66"/><path d="M827.0 262v66M803 295.0h48M803 262h48v66h-48z" stroke="#f3ece0" stroke-width="4" fill="none"/><rect class="pane" x="803" y="354" width="48" height="58"/><path d="M827.0 354v58M803 383.0h48M803 354h48v58h-48z" stroke="#f3ece0" stroke-width="4" fill="none"/>
+ <rect x="614" y="318" width="60" height="112" fill="#7b3416"/><path d="M602 318h84l-10-20h-64z" fill="#f3ece0"/>
+ <g class="s-dark"><path d="M431 430L402 200h68L441 430z" fill="url(#beam)"/><path d="M581 430L552 200h68L591 430z" fill="url(#beam)"/><path d="M747 430L718 200h68L757 430z" fill="url(#beam)"/><path d="M895 430L866 200h68L905 430z" fill="url(#beam)"/><path d="M217 430L170 180h104L227 430z" fill="url(#beam)"/><path d="M995 430L944 160h112L1005 430z" fill="url(#beam)"/><circle cx="644" cy="330" r="96" fill="url(#door)"/></g>
+ <path d="M0 430h1200v90H0z" fill="#414a3c"/><path d="M612 430h64l66 90H546z" fill="#b09a82"/>
+ <g class="s-dark" fill="#d9a84a"><ellipse cx="586" cy="461" rx="36" ry="9" fill="#ffe2a6" opacity=".5"/><path d="M584 456v-23h4v23z"/><path d="M576 433h20l-5-8h-9z"/><ellipse cx="702" cy="461" rx="36" ry="9" fill="#ffe2a6" opacity=".5"/><path d="M700 456v-23h4v23z"/><path d="M692 433h20l-5-8h-9z"/><ellipse cx="552" cy="495" rx="48" ry="12" fill="#ffe2a6" opacity=".5"/><path d="M550 490v-31h4v31z"/><path d="M539 459h26l-7-11h-12z"/><ellipse cx="736" cy="495" rx="48" ry="12" fill="#ffe2a6" opacity=".5"/><path d="M734 490v-31h4v31z"/><path d="M723 459h26l-7-11h-12z"/></g>
+ <g class="s-out"><path d="M904 424V300" stroke="#d9a84a" stroke-width="6"/><path d="M890 268h28v40h-28z" fill="#8d959b"/><path d="M900 430h92v-54c0-8-6-12-14-12h-64c-8 0-14 4-14 12z" fill="#c9cdc8"/><path d="M910 392h72M910 404h72M910 416h72" stroke="#7d8587" stroke-width="4"/><circle cx="972" cy="378" r="4" fill="#d9a84a"/><path d="M892 430h108v8H892z" fill="#8d8c85"/></g>
+ <g class="s-ice"><path d="M284 246 352 128h516l68 118c-10 12-26 8-34-4l-18-30H342l-22 34c-8 12-26 14-36 0z" fill="#fff"/><path d="M330 208h560v36H330z" fill="#3b2a28"/><path d="M426 240l85-122 85 122c-8 10-20 8-26-2l-59-84-59 84c-6 10-18 12-26 2z" fill="#fff"/><path d="M742 240l85-122 85 122c-8 10-20 8-26-2l-59-84-59 84c-6 10-18 12-26 2z" fill="#fff"/><path d="M322 240h110v10H322zM590 240h162v10H590zM876 240h22v10h-22zM878 250h10v178h-10z" fill="#8a949a"/><g fill="#eaf4f7" class="melt"><path d="M372 242l5 26 5-26z"/><path d="M392 242l5 40 5-40z"/><path d="M412 242l5 22 5-22z"/><path d="M432 242l5 34 5-34z"/><path d="M634 242l5 30 5-30z"/><path d="M656 242l5 44 5-44z"/><path d="M678 242l5 24 5-24z"/><path d="M700 242l5 38 5-38z"/><path d="M722 242l5 28 5-28z"/><path d="M744 242l5 42 5-42z"/><path d="M766 242l5 24 5-24z"/></g><path class="cable" d="M362 236l14-34 14 34l14-34 14 34l14-34 14 34M620 236l14-34 14 34l14-34 14 34l14-34 14 34l14-34 14 34l14-34 14 34M883 244v184" pathLength="100" fill="none" stroke="#e09a2d" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/><path d="M0 430c200-14 420 6 600-2s420-10 600 2v90H0z" fill="#f4f8f8"/><path d="M612 430h64l66 90H546z" fill="#cfd8d9"/><path d="M798 92h42v14h-42z" fill="#fff"/></g>
+</svg>
+ <div class="w tabs">
+  <article><h3><button type="button" data-set="dark" aria-pressed="true">Your house, after dark</button></h3><p>Light on the peaks, the trees and the front path, from solid brass fixtures with LED bulbs. Timers follow the seasons, so you don’t reset them when the power blinks.</p></article>
+  <article><h3><button type="button" data-set="out" aria-pressed="false">When the street goes dark</button></h3><p>A standby generator on your gas line takes over within seconds and tests itself every week. Already own a portable? He can wire one plug to your panel. No extension cords.</p></article>
+  <article><h3><button type="button" data-set="ice" aria-pressed="false">Before the gutters freeze</button></h3><p>Ice in a gutter sends melting snow back under the roof and into your ceilings. Deicing cable gives the water a way out, and he fastens it to stay put in wind and rain.</p></article>
+ </div>
+</section>
 
-<section class="rooms"><div class="w"><h2>Rooms he has lit</h2><p>Recessed, cove, cabinet and decorative light, often worked out with the architect or designer.</p></div>
+<section class="rooms"><div class="w"><h2>Rooms he has lit</h2><p>Recessed, cove, cabinet and decorative light, often worked out with the architect or designer.</p><div class="go"><button type="button" data-go="-1" aria-label="Previous rooms"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg></button><button type="button" data-go="1" aria-label="More rooms"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg></button></div></div>
  <div class="strip" tabindex="0" aria-label="Photos of finished rooms">
   <figure><img src="/samples/wilder/library.jpg" alt="Wood-paneled library with lights inside the bookshelves" loading="lazy"><figcaption>Library, lit from inside the shelves</figcaption></figure>
   <figure><img src="/samples/wilder/mudroom.jpg" alt="White mudroom with two glass globe lights under a beamed ceiling" loading="lazy"><figcaption>Mudroom, two glass globes</figcaption></figure>
@@ -165,13 +162,12 @@ blockquote footer{margin-top:16px;font-size:16px;opacity:.85}blockquote+blockquo
 
 <section class="end"><div class="w">
  <div><h2>Walk him through the house.</h2><p>The first consultation is free, and so are estimates. Ethan works in Livingston, Short Hills, Essex Fells, Summit, Chatham, Florham Park, Millburn, Madison, South Orange, Maplewood and the rest of Essex and Morris counties.</p></div>
- <div><a class="num" href="tel:+19732142497" target="_top">973.214.2497</a><small>Licensed and insured. NJ electrical license 34EB01158600.</small></div>
+ <div><a class="num" href="tel:+19732142497" target="_top">973.214.2497</a><small>Wilder Electrical Contracting, Inc., Livingston, New Jersey. Licensed and insured, NJ electrical license 34EB01158600.</small></div>
 </div></section>
 </main>
-<div class="foot"><div class="w"><span>Wilder Electrical Contracting, Inc.</span><span>Livingston, New Jersey</span><span>Since 1992</span></div></div>
+
 <div class="stick" data-callbar><a class="btn" href="tel:+19732142497" target="_top">Call (973) 214-2497</a></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
 <script src="https://unpkg.com/lenis@1/dist/lenis.min.js"></script>
 <script>
 (function(){
@@ -180,12 +176,17 @@ blockquote footer{margin-top:16px;font-size:16px;opacity:.85}blockquote+blockquo
  d.addEventListener('input',function(){touched=true;set(+d.value)});
  var bar=document.querySelector('[data-callbar]'),top=document.querySelector('.hero .btn');
  if(window.IntersectionObserver)new IntersectionObserver(function(e){bar.style.transform=e[0].isIntersecting?'translateY(110%)':''}).observe(top);
+ var jobs=document.querySelector('.jobs'),tabs=[].slice.call(document.querySelectorAll('[data-set]'));
+ tabs.forEach(function(t){t.addEventListener('click',function(){
+  jobs.dataset.job=t.dataset.set;tabs.forEach(function(x){x.setAttribute('aria-pressed',x===t)});
+  if(g&&t.dataset.set==='ice'){g.fromTo('.cable',{strokeDasharray:100,strokeDashoffset:100},{strokeDashoffset:0,duration:1.8,ease:'power1.inOut'});g.fromTo('.melt',{opacity:1},{opacity:.35,duration:1.4,delay:1.2})}
+ })});
+ var strip=document.querySelector('.strip');
+ document.querySelectorAll('[data-go]').forEach(function(b){b.addEventListener('click',function(){strip.scrollBy({left:b.dataset.go*strip.clientWidth*.6,behavior:calm?'auto':'smooth'})})});
  if(!g)return;
  var s={v:4};set(4);d.value=4;
  g.to(s,{v:62,duration:2.1,delay:.35,ease:'power2.inOut',onUpdate:function(){if(!touched){set(s.v);d.value=s.v}}});
- if(window.ScrollTrigger){g.registerPlugin(ScrollTrigger);
-  g.fromTo('.cable',{strokeDasharray:100,strokeDashoffset:100},{strokeDashoffset:0,duration:2.2,ease:'power1.inOut',scrollTrigger:{trigger:'.cable',start:'top 82%'}})}
- if(window.Lenis&&matchMedia('(pointer: fine)').matches){var L=new Lenis();if(window.ScrollTrigger)L.on('scroll',ScrollTrigger.update);g.ticker.add(function(t){L.raf(t*1000)});g.ticker.lagSmoothing(0)}
+ if(window.Lenis&&matchMedia('(pointer: fine)').matches){var L=new Lenis();g.ticker.add(function(t){L.raf(t*1000)});g.ticker.lagSmoothing(0)}
 })();
 </script>
 </body>
