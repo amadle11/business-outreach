@@ -11,7 +11,8 @@
  *
  * Env: APP_URL, CRON_SECRET, ANTHROPIC_API_KEY, CHROME_PATH (path to Chrome). It reaches the database only through the app.
  * Optional: UNSPLASH_ACCESS_KEY (more photos; Wikimedia Commons needs no key), SKIP_EMAILS=1, REBUILD_HELD=1 (try
- * held-back samples again), ONLY_ID (one lead), BUILD_LIMIT (default 6), SKIP_SHOTS=1, SKIP_BUILDS=1, OUT_DIR.
+ * held-back samples again), ONLY_ID (one lead), BUILD_LIMIT (default 6), SKIP_SHOTS=1, SKIP_BUILDS=1,
+ * MAX_FIXES=0 (score only, no paid corrections), OUT_DIR.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -626,7 +627,7 @@ async function buildOne(browser: Browser, client: Anthropic, b: Business) {
 
 // ---------- 3. quality check ----------
 
-const MAX_FIXES = 2;
+const MAX_FIXES = Number(process.env.MAX_FIXES ?? 2);
 
 /** Sends a design that failed the check back to the designer with the exact problems and what the checker saw. */
 async function fixWithClaude(client: Anthropic, b: Business, html: string, notes: string, d: Capture, m: Capture) {
