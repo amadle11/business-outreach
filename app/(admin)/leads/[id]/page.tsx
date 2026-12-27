@@ -38,13 +38,16 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const theirs = b.listed_website;
   const canSee = site ? !!b.custom_html : ["approved", "contacted", "replied", "talking", "won"].includes(b.status);
 
+  const drop = <ActionButton className="btn" action={markStatus.bind(null, b.id, "removed")} label="Not a fit, skip" />;
   const next = ((): { t: string; d: string; a?: React.ReactNode } => {
     switch (b.status) {
       case "new":
         return b.email && !issue
-          ? { t: "Waiting for a weekly batch", d: site ? "When it's picked, a website sample gets built and checked first." : `When it's picked, it goes in the batch with the ${track.name} demo.` }
-          : { t: "Parked", d: issue ? `${issue.reason[0].toUpperCase()}${issue.reason.slice(1)}. Nothing gets built or sent until there's an address that works.` : "No email address." };
+          ? { t: "Waiting for a weekly batch", d: site ? "When it's picked, a website sample gets built and checked first." : `When it's picked, it goes in the batch with the ${track.name} demo.`, a: drop }
+          : { t: "Parked", d: issue ? `${issue.reason[0].toUpperCase()}${issue.reason.slice(1)}. Nothing gets built or sent until there's an address that works.` : "No email address.", a: drop };
       case "queued":
+        if (found.qa_status === "failed" && found.status === "approved")
+          return { t: "Held back", d: `Its sample didn't make it, so Anthony never sees it. ${(found.qa_notes ?? "").slice(0, 200)}`, a: drop };
         return {
           t: b.redesign_note ? "Being redone from your note" : "The sample is being built",
           d: b.redesign_note ? `Your note: ${b.redesign_note}` : "It shows up on This week once it passes the quality check.",
