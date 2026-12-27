@@ -3,21 +3,19 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { inSendWindow, isBriefDay, onHold, whenItSends } from "../lib/clock";
+import { inSendWindow, onHold, whenItSends } from "../lib/clock";
 import { learnedRules } from "../lib/redesigns";
 
 process.env.DATABASE_URL = `file:${fs.mkdtempSync(path.join(os.tmpdir(), "redesign-"))}/t.db`;
 Object.assign(process.env, { CRON_SECRET: "x", APP_URL: "https://example.test", GMAIL_ADDRESS: "", GMAIL_APP_PASSWORD: "" });
 type B = import("../lib/types").Business;
 
-test("nothing is sent before Tuesday January 5, and the brief is Mondays only", async () => {
+test("nothing is sent before Tuesday January 5", async () => {
   assert.equal(onHold(new Date("2026-12-28T15:00:00Z")), true);
   assert.equal(inSendWindow(new Date("2027-01-04T15:00:00Z")), false, "Monday Jan 4, 10 AM");
   assert.equal(onHold(new Date("2027-01-05T04:59:00Z")), true, "still Jan 4 in New York");
   assert.equal(inSendWindow(new Date("2027-01-05T14:05:00Z")), true, "Tuesday Jan 5, 9:05 AM");
   assert.match(whenItSends(new Date("2027-01-04T15:00:00Z")), /Tuesday, January 5/);
-  assert.equal(isBriefDay(new Date("2027-01-04T12:30:00Z")), true);
-  assert.equal(isBriefDay(new Date("2027-01-05T12:30:00Z")), false);
 });
 
 test("the hold stops every way of sending, even the Send button", { skip: !onHold() }, async () => {
@@ -37,9 +35,7 @@ test("Redesign: note goes to the builder, old links die, it comes back as a new 
   const { run, one, all } = await import("../lib/db");
   const { insertBusiness } = await import("../lib/businesses");
   const w = await import("../lib/worker-jobs");
-  const { decisionLink, checkDecision } = await import("../lib/sign");
   const { redesignSample, approveSample } = await import("../lib/decide");
-  const { summaryText } = await import("../lib/autopilot");
   await run("DELETE FROM businesses");
   const get = async (id: number) => (await one<B>("SELECT * FROM businesses WHERE id=?", [id]))!;
   const id = await insertBusiness({ name: "Corner Diner", profile: "food", email: "hi@cornerdiner.example", status: "queued" });
@@ -49,20 +45,13 @@ test("Redesign: note goes to the builder, old links die, it comes back as a new 
   await w.saveQa(id, true, "Score 8/10", 8);
   assert.equal((await approveSample(id, "test")).ok, true);
 
-  const link = new URL(decisionLink("https://example.test", await get(id), "redesign"));
-  const works = async (act = "redesign") => checkDecision(await get(id), act, Number(link.searchParams.get("exp")), link.searchParams.get("sig")!);
-  assert.equal(await works(), true);
-  assert.equal(await works("approve"), false, "a redesign link can't approve");
-
   assert.equal((await redesignSample(id, "  ", "test")).ok, false);
   assert.equal((await get(id)).custom_html, "<first>", "an empty note changes nothing");
   assert.equal((await redesignSample(id, "Photos look like stock.\n Make the menu bigger", "test")).ok, true);
   let b = await get(id);
   assert.deepEqual([b.status, b.custom_html, b.ok_to_send, b.redesign_note], ["queued", null, 0, "Photos look like stock. Make the menu bigger"]);
-  assert.equal(await works(), false);
   assert.deepEqual(await w.before(id), { desktop: "D", phone: "M", html: "<first>" });
   assert.equal((await redesignSample(id, "again please", "test")).ok, false, "already being rebuilt");
-  assert.match((await summaryText()).text, /Being redesigned from your notes: Corner Diner/);
 
   // A rebuild that doesn't follow the note is thrown out and keeps the note for the next try.
   await w.saveBuild(id, "<second>", "n", "second brief");
@@ -73,8 +62,8 @@ test("Redesign: note goes to the builder, old links die, it comes back as a new 
   await w.saveQa(id, true, "Score 9/10", 9, null, "Real photos of the diner, and the menu fills the first screen.");
   b = await get(id);
   assert.deepEqual([b.qa_status, b.redesign_note, b.ok_to_send], ["passed", null, 0], "needs a new yes");
-  const m = await summaryText();
-  assert.match(m.text, /You asked: Photos look like stock\. Make the menu bigger[\s\S]*What changed: Real photos of the diner[\s\S]*Approve: [\s\S]*Redesign: [\s\S]*Skip: /);
+  const [r] = await all<{ note: string; changed: string }>("SELECT note, changed FROM redesigns");
+  assert.deepEqual([r.note, r.changed], ["Photos look like stock. Make the menu bigger", "Real photos of the diner, and the menu fills the first screen."]);
   assert.equal((await all("SELECT 1 FROM shots WHERE kind LIKE 'before_%'")).length, 0);
 });
 
@@ -86,8 +75,18 @@ test("a theme becomes a design rule once two different businesses were sent back
   assert.match(r[0], /Photos are where samples get sent back[\s\S]*Sent back 2 times[\s\S]*blurry/);
 });
 
-test("opening a brief link never changes anything by itself; only its button does", () => {
-  const page = fs.readFileSync("app/r/page.tsx", "utf8");
-  const render = page.slice(page.indexOf("export default async function"));
-  assert.doesNotMatch(render, /approveSample|skipSample|redesignSample|approveAll\(/);
+test("a demo sent back is never built as a website, and comes back needing a new yes", async () => {
+  const { run, one } = await import("../lib/db");
+  const { insertBusiness } = await import("../lib/businesses");
+  const w = await import("../lib/worker-jobs");
+  const { approveSample, redesignSample } = await import("../lib/decide");
+  await run("DELETE FROM businesses");
+  const id = await insertBusiness({ name: "Tilton Supply", profile: "retail", email: "hi@tiltonsupply.example", listed_website: "https://tiltonsupply.example", tracks: "systems", status: "approved" });
+  const get = async () => (await one<B>("SELECT * FROM businesses WHERE id=?", [id]))!;
+  assert.equal((await approveSample(id, "test")).ok, true);
+  assert.equal((await redesignSample(id, "Show deliveries first", "test")).ok, true);
+  assert.deepEqual([(await get()).status, (await get()).ok_to_send], ["queued", 0]);
+  assert.equal((await w.pendingJobs(null, 6)).builds.length, 0);
+  assert.equal(await w.demoReady(id, "Deliveries lead the first screen"), true);
+  assert.deepEqual([(await get()).status, (await get()).ok_to_send, (await get()).redesign_note], ["approved", 0, null]);
 });

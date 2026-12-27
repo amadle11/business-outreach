@@ -2,10 +2,9 @@
 
 import { useId, useState, useTransition } from "react";
 import { reviewSample } from "@/app/(admin)/actions";
-import type { Decision } from "@/lib/decide";
-import type { Act } from "@/lib/sign";
+import type { Act, Decision } from "@/lib/decide";
 
-/** Approve, Redesign or Skip one finished sample. Used on the cards, the Approve all list and the lead page. */
+/** Approve, Redesign or Skip one finished sample or demo. Used on the home page and the lead page. */
 export default function SampleReview({ id, name, approved, canApprove }: { id: number; name: string; approved: boolean; canApprove: boolean }) {
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState("");

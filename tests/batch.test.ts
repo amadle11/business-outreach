@@ -21,8 +21,9 @@ test("5 samples a week; one that keeps failing is replaced and never shown; then
   const { autoPick } = await import("../lib/autopilot");
   const { weekBatch } = await import("../lib/batch");
   const { saveBuild, saveQa } = await import("../lib/worker-jobs");
-  const { approveAllProps, shownCounts } = await import("../lib/ready");
-  await run("INSERT INTO settings (key,value) VALUES ('autopilot','1'),('daily_builds','20')");
+  const { readySplit } = await import("../lib/ready");
+  const { trackCounts } = await import("../lib/flow");
+  await run("INSERT INTO settings (key,value) VALUES ('autopilot','1')");
   for (let i = 0; i < 12; i++) await insertBusiness({ name: `Lead ${i}`, profile: "home", email: `hi@lead${i}.example`, listed_website: `https://lead${i}.example`, status: "new" });
   // Events are stamped by the database's own clock, so put them in the pretend week.
   const pick = async () => {
@@ -42,11 +43,11 @@ test("5 samples a week; one that keeps failing is replaced and never shown; then
   assert.equal((await weekBatch()).ready, false, "one still in the check");
   await saveQa(ids[4], false, "Score 6/10", 6);
 
-  // Under the floor: not in Ready, not in the list of samples left out, counted as still building.
-  const p = await approveAllProps(false);
-  assert.equal(p.go.length, 4);
-  assert.doesNotMatch(JSON.stringify(p), new RegExp(`"id":${ids[4]}\\b|6/10`));
-  assert.deepEqual([(await shownCounts()).get("approved"), (await shownCounts()).get("queued")], [4, 1]);
+  // Under the floor: nothing Anthony can approve, and not counted as ready.
+  const p = await readySplit();
+  assert.deepEqual(p.go.map((b) => b.id), ids.slice(0, 4));
+  assert.equal(p.out.length, 0);
+  assert.equal((await trackCounts()).sites.ready, 4);
   assert.equal((await weekBatch()).ready, false, "a replacement is still to come");
 
   t.mock.timers.setTime(new Date("2027-01-06T15:00:00Z").getTime());
@@ -58,8 +59,19 @@ test("5 samples a week; one that keeps failing is replaced and never shown; then
   assert.deepEqual([w.ready, w.passed.length, w.held, w.picked], [true, 5, 1, 6]);
 });
 
-test("no brief email goes out by itself", () => {
-  const src = fs.readFileSync("app/api/cron/daily/route.ts", "utf8");
-  assert.equal(src.match(/sendBrief\(\)/g)?.length, 1);
-  assert.match(src, /part === "resend"[\s\S]*await sendBrief\(\)/);
+test("the week leans on Systems and Automations, skips anyone without an address, and only websites cost a build", async () => {
+  const { run, all } = await import("../lib/db");
+  const { insertBusiness } = await import("../lib/businesses");
+  const { autoPick } = await import("../lib/autopilot");
+  const { pendingJobs } = await import("../lib/worker-jobs");
+  await run("DELETE FROM businesses"); await run("DELETE FROM events");
+  const add = (name: string, tracks: string, email = true) => insertBusiness({ name, profile: "home", tracks, lead_type: tracks === "sites" ? "outdated" : "has_site", listed_website: `https://${name.toLowerCase()}.example`, email: email ? `hi@${name.toLowerCase()}.example` : null });
+  for (const [n, t, e] of [["Sa", "systems,automations", 1], ["Sb", "systems", 1], ["Sc", "systems", 1], ["Aa", "automations", 1], ["Ab", "automations,systems", 0], ["Wa", "sites", 1], ["Wb", "sites", 1]] as const) await add(n, t, !!e);
+  // Started by hand, so Autopilot being off doesn't matter.
+  await run("UPDATE settings SET value='0' WHERE key='autopilot'");
+  assert.deepEqual((await autoPick()).picked, []);
+  assert.deepEqual((await autoPick(true)).picked.sort(), ["Aa", "Sa", "Sb", "Sc", "Wa"]);
+  const st = Object.fromEntries((await all<{ name: string; status: string }>("SELECT name, status FROM businesses")).map((r) => [r.name, r.status]));
+  assert.deepEqual([st.Sa, st.Aa, st.Wa, st.Wb, st.Ab], ["approved", "approved", "queued", "new", "new"]);
+  assert.deepEqual((await pendingJobs(null, 9)).builds.map((b) => b.name), ["Wa"]);
 });

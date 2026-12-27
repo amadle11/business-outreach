@@ -3,14 +3,13 @@ import { cronAuthorized } from "@/lib/cron";
 import { run } from "@/lib/db";
 import { weeklyStep } from "@/lib/weekly";
 import { notifySelf } from "@/lib/send";
-import { appUrl, getSettings, setSetting } from "@/lib/settings";
+import { getSettings, setSetting } from "@/lib/settings";
 
 export const maxDuration = 26;
 
 /**
- * Weekly lead run, one short step per request (a Google search, or a few website checks), so each
- * request fits hosting time limits. The scheduler calls it with ?fresh=1 first, then again until
- * it answers { done: true }. When done, it emails you a link to review the new leads.
+ * Lead search, one short step per request (a Google search, or a few website checks), so each request fits hosting
+ * time limits. The scheduler calls it with ?fresh=1 first, then again until it answers { done: true }.
  */
 export async function GET(req: Request) {
   if (!cronAuthorized(req)) return new NextResponse("Unauthorized", { status: 401 });
@@ -32,15 +31,11 @@ export async function GET(req: Request) {
     const r = await weeklyStep(fresh);
     if (r.done) {
       await setSetting("last_weekly_done", new Date().toISOString());
-      // With autopilot on, the morning summary covers new leads; only write if something broke.
-      if ((await getSettings()).autopilot !== "1" || r.error) await notifySelf(
-        r.error ? "Weekly lead search hit a problem" : `${r.ready} new leads ready for review`,
-        `This week's search found ${r.ready} local businesses to pitch.\n\nReview and approve them here: ${appUrl()}/pipeline?stage=recommended\n${r.error ? "\nError:\n" + r.error : ""}`,
-      ).catch(() => {});
+      if (r.error) await notifySelf("The lead search hit a problem", r.error).catch(() => {});
     }
     return NextResponse.json(r);
   } catch (e) {
-    await notifySelf("Weekly lead search failed", String(e)).catch(() => {});
+    await notifySelf("The lead search failed", String(e)).catch(() => {});
     return NextResponse.json({ done: true, error: String(e) }, { status: 500 });
   }
 }

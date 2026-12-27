@@ -2,6 +2,7 @@ import { all, logEvent, run } from "./db";
 import { insertBusiness } from "./businesses";
 import { profileFor } from "./profiles";
 import { getSettings, lines, setSetting } from "./settings";
+import { opsTracks } from "./tracks";
 import type { Review } from "./types";
 import { addressPart, type AddressComponent } from "./address";
 
@@ -28,6 +29,9 @@ const FIELD_MASK = [
 /** Listing "websites" that are really just social/listing pages. These count as having no site. */
 const NOT_A_WEBSITE =
   /(facebook\.com|fb\.me|instagram\.com|yelp\.com|linktr\.ee|business\.site|tiktok\.com|twitter\.com|x\.com|nextdoor\.com|google\.com|g\.page|square\.site|toasttab\.com|doordash\.com|grubhub\.com|ubereats\.com|seamless\.com|booksy\.com|vagaro\.com|styleseat\.com|schedulicity\.com)/i;
+
+/** Never pitched: teams, venues and public offices. */
+const NOT_OURS = /\b(arena|stadium|sports? (?:team|club|league)|athletic|township of|city of|county of|board of education|public school)\b/i;
 
 type PlaceApi = {
   id: string;
@@ -100,6 +104,7 @@ export async function findLeadsChunk(opts: { fresh?: boolean; maxSearches?: numb
   // Sites still need checking, and many will turn out fine, so collect more candidates than the cap.
   const limit = mode === "no_site" ? cap : cap * 2;
   const pairs = towns.flatMap((t) => cats.map((c) => `${c} in ${t}`));
+  const opsPairs = s.ops_lane === "1" ? lines(s.ops_towns).flatMap((t) => lines(s.ops_categories).map((c) => `${c} in ${t}`)) : [];
   if (!pairs.length) throw new Error("Add at least one town and one category in Settings");
 
   let batchId = Number(s.run_batch) || 0;
@@ -120,16 +125,19 @@ export async function findLeadsChunk(opts: { fresh?: boolean; maxSearches?: numb
   const suppressed = new Set((await all<{ value: string }>("SELECT value FROM suppression")).map((r) => r.value));
 
   let cursor = Number(s.search_cursor) || 0;
+  let opsCursor = Number(s.ops_cursor) || 0;
   let added = 0;
   let skipped = 0;
   const searched: string[] = [];
   const errors: string[] = [];
   const maxSearches = opts.maxSearches ?? 3;
 
-  // Walk through town×category pairs, continuing from where the last search stopped.
+  // Each lane walks through its own town and business type pairs, continuing from where it last stopped. Two of every
+  // three searches look for Systems and Automations leads, the third for a website lead.
   while (searched.length < maxSearches && runSearches < pairs.length && runAdded + added < limit) {
-    const query = pairs[cursor % pairs.length];
-    cursor++;
+    const ops = opsPairs.length > 0 && runSearches % 3 < 2;
+    // A step of 7 mixes the kinds of business instead of finding twenty printers in a row.
+    const query = ops ? opsPairs[(opsCursor++ * (opsPairs.length % 7 ? 7 : 1)) % opsPairs.length] : pairs[cursor++ % pairs.length];
     runSearches++;
     searched.push(query);
     let places: PlaceApi[] = [];
@@ -151,11 +159,12 @@ export async function findLeadsChunk(opts: { fresh?: boolean; maxSearches?: numb
       const wrapped = site?.match(/google\.[a-z.]+\/url\?(?:.*&)?q=([^&]+)/i)?.[1];
       if (wrapped) site = decodeURIComponent(wrapped);
       const hasRealSite = !!site && !NOT_A_WEBSITE.test(site);
-      if (hasRealSite && mode === "no_site") {
+      if (ops && (!hasRealSite || NOT_OURS.test(p.displayName?.text ?? ""))) continue;
+      if (!ops && hasRealSite && mode === "no_site") {
         skipped++;
         continue;
       }
-      if (!hasRealSite && mode === "outdated") continue;
+      if (!ops && !hasRealSite && mode === "outdated") continue;
       if ((p.userRatingCount ?? 0) < minReviews) continue;
       if (!p.nationalPhoneNumber && !p.formattedAddress) continue;
 
@@ -198,7 +207,8 @@ export async function findLeadsChunk(opts: { fresh?: boolean; maxSearches?: numb
         lng: p.location?.longitude ?? null,
         business_status: p.businessStatus ?? null,
         search_query: query,
-        lead_type: hasRealSite ? "outdated" : "no_site",
+        lead_type: ops ? "has_site" : hasRealSite ? "outdated" : "no_site",
+        tracks: ops ? opsTracks(query) : "sites",
         // Everyone stays hidden until checked: real sites get audited, "no site" ones get a search
         // for a website Google doesn't know about.
         status: "checking",
@@ -211,6 +221,7 @@ export async function findLeadsChunk(opts: { fresh?: boolean; maxSearches?: numb
   const done = errors.length > 0 || runAdded >= limit || runSearches >= pairs.length;
   await setSetting("last_batch", String(batchId));
   await setSetting("search_cursor", String(cursor % pairs.length));
+  if (opsPairs.length) await setSetting("ops_cursor", String(opsCursor % opsPairs.length));
   await setSetting("run_batch", done ? "" : String(batchId));
   await setSetting("run_added", String(runAdded));
   await setSetting("run_searches", String(runSearches));
@@ -256,4 +267,10 @@ export async function ensurePhotos<T extends { id: number; place_id: string | nu
   } catch {
     return b;
   }
+}
+
+/** The reviews on Google right now, as saved JSON; the saved ones if Google can't be asked. */
+export async function freshReviews(b: { id: number; place_id: string | null; reviews: string | null }): Promise<string | null> {
+  if (!b.place_id) return b.reviews;
+  return (await ensurePhotos({ id: b.id, place_id: b.place_id, photos: "[ ]", reviews: null })).reviews ?? b.reviews;
 }

@@ -1,10 +1,10 @@
-// The app on Cloudflare: Next.js through OpenNext, plus the hourly tick that Netlify's scheduled function did
+// The app on Cloudflare: Next.js through OpenNext, plus an hourly tick
 // (the week's batch, the reply check and sends).
 import app from "../.open-next/worker.js";
 
-// GET /api/cron/health?page=/pipeline with the cron secret: opens one signed-in page the way a browser would and says only
+// GET /api/cron/health?page=/leads with the cron secret: opens one signed-in page the way a browser would and says only
 // whether it loaded. The page itself is never sent back.
-const PAGES = /^\/(?:|pipeline(?:\?stage=[a-z]+)?|calls|settings|batch|leads\/\d+)$/;
+const PAGES = /^\/(?:|settings|leads(?:\?show=[a-z]+)?|leads\/\d+)$/;
 async function health(request, env, ctx) {
   const url = new URL(request.url), page = url.searchParams.get("page") ?? "/";
   if (!env.CRON_SECRET || request.headers.get("authorization") !== `Bearer ${env.CRON_SECRET}`) return Response.json({ error: "unauthorized" }, { status: 401 });

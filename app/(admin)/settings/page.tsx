@@ -1,6 +1,5 @@
 import { appUrl, getSettings, setupProblems } from "@/lib/settings";
 import { PLACEHOLDERS } from "@/lib/template";
-import { lobMode } from "@/lib/postcard";
 import { gmailConfigured } from "@/lib/mail";
 import { clearSamples, loadSampleLeads, saveSettings } from "../actions";
 import { PageHead } from "@/components/Nav";
@@ -17,10 +16,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const probs = setupProblems(s);
   const env = [
     ["Google Places (lead search)", !!process.env.GOOGLE_PLACES_API_KEY],
-    ["Gmail (send + reply tracking)", gmailConfigured()],
-    [`Lob (postcards, ${lobMode()} key)`, lobMode() !== "none"],
-    ["Cron secret (weekly/daily automation)", !!process.env.CRON_SECRET],
-    ["Public app URL", appUrl().startsWith("https://")],
+    ["Gmail (sending and replies)", gmailConfigured()],
+    ["Scheduled jobs", !!process.env.CRON_SECRET],
+    ["App address", appUrl().startsWith("https://")],
   ] as const;
 
   return (
@@ -60,35 +58,23 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <label>Shore towns (one per line; businesses here get the shore line)
           <textarea name="shore_towns" rows={4} defaultValue={s.shore_towns} />
         </label>
-        <label>Email shown on postcards (leave blank to use your Gmail) <input name="my_email" defaultValue={s.my_email} /></label>
         <button className="btn primary">Save</button>
       </form>
 
       <form action={saveSettings} className="card form" id="templates">
         <input type="hidden" name="_section" value="templates" />
         <input type="hidden" name="_checkboxes" value="followup_enabled" />
-        <h3>Email, call script, text &amp; postcard wording <Saved on={saved === "templates"} /></h3>
+        <h3>Email wording <Saved on={saved === "templates"} /></h3>
         <p className="muted small">
           Use these placeholders and they&apos;ll be filled in for each business:{" "}
           {PLACEHOLDERS.map(([k, d]) => (
             <code key={k} title={d}>{`{{${k}}}`} </code>
           ))}
-          . Nothing else is added to the email.
+          . Leave out dashes, prices and promises.
         </p>
         <TemplateEditor
-          initial={{
-            email_subject: s.email_subject,
-            email_body: s.email_body,
-            followup_subject: s.followup_subject,
-            followup_body: s.followup_body,
-            postcard_message: s.postcard_message,
-            call_script: s.call_script,
-            email_subject_outdated: s.email_subject_outdated,
-            email_body_outdated: s.email_body_outdated,
-            call_script_outdated: s.call_script_outdated,
-            sms_message: s.sms_message,
-          }}
-          settings={{ my_name: s.my_name, my_phone: s.my_phone, my_area: s.my_area, site_price: s.site_price, hosting_price: s.hosting_price }}
+          initial={Object.fromEntries(["email_subject_systems", "email_body_systems", "email_subject_automations", "email_body_automations", "followup_subject_ops", "followup_body_ops", "email_subject_outdated", "email_body_outdated", "email_subject", "email_body", "followup_subject", "followup_body"].map((k) => [k, s[k]]))}
+          settings={{ my_name: s.my_name, my_phone: s.my_phone, my_area: s.my_area }}
           followupEnabled={s.followup_enabled === "1"}
           followupDays={s.followup_days}
         />
@@ -97,7 +83,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
       <form action={saveSettings} className="card form" id="search">
         <input type="hidden" name="_section" value="search" />
+        <input type="hidden" name="_checkboxes" value="ops_lane" />
         <h3>Lead search <Saved on={saved === "search"} /></h3>
+        <label className="row gap check"><input type="checkbox" name="ops_lane" defaultChecked={s.ops_lane === "1"} />
+          <span><b>Systems and Automations.</b> Two of every three searches look for businesses big enough to have office work: distributors, printers, clinics, contractors, property managers.</span></label>
+        <div className="row gap">
+          <label style={{ flex: 1 }}>Towns for that search<textarea name="ops_towns" rows={6} defaultValue={s.ops_towns} /></label>
+          <label style={{ flex: 1 }}>Business types for that search<textarea name="ops_categories" rows={6} defaultValue={s.ops_categories} /></label>
+        </div>
+        <p style={{ margin: 0 }}><b>Sites.</b> Every third search looks for a local business that needs a website.</p>
         <div className="row gap">
           <label style={{ flex: 1 }}>Towns (one per line)
             <textarea name="towns" rows={8} defaultValue={s.towns} />
@@ -136,16 +130,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <label className="row gap check">
           <input type="checkbox" name="autopilot" defaultChecked={s.autopilot === "1"} />
           <span>
-            <b>Autopilot.</b> Every week it builds samples for the 5 best new leads. Only samples that score 8 out of 10 or better
-            reach Ready, where you approve, redesign or skip each one. Only approved samples are sent, weekdays 9 AM to 5 PM.
-            Replies are checked every hour and you get an email the moment someone writes back.
+            <b>Autopilot.</b> Picks about five leads a week by itself, Systems and Automations first, and emails the ones you approved on weekdays
+            from 9 to 5. Off means the batch is started by hand and approved ones wait.
           </span>
         </label>
         <label className="row gap check">
           <input type="checkbox" name="email_optout_line" defaultChecked={s.email_optout_line === "1"} />
           <span>
-            Add a small line at the end of emails: Not for you? Just reply &quot;stop&quot; and I won&apos;t email again, with
-            the mailing address below. Cold sales emails in the US are expected to include both.
+            Add a line at the end of every email: Not for you? Just reply &quot;stop&quot; and I won&apos;t email again, with the mailing address
+            below. Cold sales emails in the US have to include both.
           </span>
         </label>
         <label>Mailing address (street, or a PO box)
@@ -156,22 +149,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <label style={{ flex: 1 }}>State<input name="mailing_state" defaultValue={s.mailing_state} /></label>
           <label style={{ flex: 1 }}>ZIP<input name="mailing_zip" defaultValue={s.mailing_zip} /></label>
         </div>
-        <label>How to reach businesses
-          <select name="outreach_mode" defaultValue={s.outreach_mode}>
-            <option value="call">Email if we found one, otherwise put them on my call list</option>
-            <option value="call_all">Put everyone on my call list (no emails)</option>
-            <option value="postcard">Email if we found one, otherwise mail a postcard</option>
-          </select>
-        </label>
         <label className="row gap check">
           <input type="checkbox" name="live_sending" defaultChecked={s.live_sending === "1"} />
           <span>
-            <b>Live.</b> When off (practice mode), no business is contacted: every email comes to you instead, and postcards are skipped. Lead search runs either way.
+            <b>Live.</b> When off (practice mode), no business is contacted: nothing is emailed to anyone but you. Lead search runs either way.
           </span>
         </label>
-        {s.live_sending !== "1" && (probs.email.length > 0 || probs.postcard.length > 0) && (
-          <p className="small err">Before going live: {[...probs.email, ...probs.postcard].join("; ")}.</p>
-        )}
+        {s.live_sending !== "1" && probs.length > 0 && <p className="small err">Before going live: {probs.join("; ")}.</p>}
         <button className="btn primary">Save</button>
       </form>
 
@@ -179,8 +163,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <h3>Practice data</h3>
         <p className="muted small" style={{ marginTop: 0 }}>Made-up businesses for trying the flow. Sending to them is always simulated.</p>
         <div className="row gap wrap">
-          <ActionButton action={loadSampleLeads} label="Add sample businesses" />
-          <ActionButton className="btn ghost danger" action={async () => { "use server"; await clearSamples(); return "Sample businesses removed."; }} label="Remove them" />
+          <ActionButton action={loadSampleLeads} label="Add practice businesses" />
+          <ActionButton className="btn ghost danger" action={async () => { "use server"; await clearSamples(); return "Practice businesses removed."; }} label="Remove them" />
         </div>
       </div>
     </div>

@@ -6,6 +6,7 @@ import type { Business } from "@/lib/types";
 import { logEvent, run } from "@/lib/db";
 import { COOKIE, sessionValue } from "@/lib/auth";
 import { offerLook } from "@/lib/offer";
+import { leadTrack } from "@/lib/tracks";
 import Sample from "./Offer";
 
 export const dynamic = "force-dynamic";
@@ -25,18 +26,19 @@ export default async function Preview({
   const { slug } = await params;
   const { src } = await searchParams;
   const found = await getBySlug(slug);
-  // No sample, no page: there are no stand-in designs.
-  if (!found?.custom_html || found.status === "opted_out") notFound();
-  const b = found;
+  if (!found || found.status === "opted_out") notFound();
+  const b = found, track = leadTrack(b);
+  // No sample, no page: there are no stand-in designs. A demo page exists only while its lead is in the batch or after.
+  if (track.demo ? ["new", "queued", "checking", "modern_site", "removed"].includes(b.status) : !b.custom_html) notFound();
   const s = await getSettings();
 
-  // Count a view only when it's the business (not you, logged in) and not already counted as a QR scan.
+  // Count a view only when it's the business (not you, logged in).
   const isMe = (await cookies()).get(COOKIE)?.value === (await sessionValue());
-  if (!isMe && src !== "qr" && !["new", "queued", "approved"].includes(b.status)) {
+  if (!isMe && !["new", "queued", "approved"].includes(b.status)) {
     await run("UPDATE businesses SET views = views + 1 WHERE id = ?", [b.id]);
-    await logEvent(b.id, "view", `Sample site opened${src ? ` (from ${src})` : ""}`);
+    await logEvent(b.id, "view", `${track.demo ? "Demo" : "Sample"} opened${src ? ` (from ${src})` : ""}`);
   }
-  return <CustomSite b={b} s={s} />;
+  return track.demo ? <Demo b={b} s={s} src={`${track.demo}?for=${encodeURIComponent(b.name)}`} /> : <CustomSite b={b} s={s} />;
 }
 
 /** A homepage built for this business, under a one-line note saying it's a sample, with what comes with it below. */
@@ -52,5 +54,19 @@ function CustomSite({ b, s }: { b: Business; s: Settings }) {
       phone={s.my_phone}
       me={s.my_name}
     />
+  );
+}
+
+/** The finished demo for a Systems or Automations lead, under one line that says what it is. */
+function Demo({ b, s, src }: { b: Business; s: Settings; src: string }) {
+  const tel = s.my_phone.replace(/[^\d+]/g, "");
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100dvh", background: "#e9edf8", font: "15px/1.35 system-ui, -apple-system, sans-serif" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: "2px 20px", padding: "8px 16px", background: "#fff", color: "#17245e", textAlign: "center" }}>
+        <span>A demo {s.my_name} made for {b.name}. {tel ? <>Like it? Call or text <a href={`tel:${tel}`} style={{ color: "inherit", fontWeight: 600, whiteSpace: "nowrap" }}>{s.my_phone}</a></> : "Like it? Reply to my email."}</span>
+        <a href="/offer/" target="_blank" rel="noreferrer" style={{ color: "inherit", fontWeight: 600, padding: "6px 0" }}>How I work</a>
+      </div>
+      <iframe src={src} title={`Demo for ${b.name}`} style={{ flex: 1, width: "100%", border: 0, minHeight: 0 }} />
+    </div>
   );
 }

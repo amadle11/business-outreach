@@ -52,6 +52,10 @@ export type Business = {
   scans: number;
   views: number;
   lead_type: string;
+  /** Which kinds of work fit, first one leads: see lib/tracks.ts. */
+  tracks: string;
+  /** Services, package and prices: see lib/offer.ts. */
+  offer: string | null;
   site_score: number | null;
   site_issues: string | null;
   site_checked_at: string | null;
@@ -89,7 +93,6 @@ export const STATUSES = [
   "queued",
   "approved",
   "removed",
-  "to_call",
   "contacted",
   "replied",
   "talking",
@@ -99,12 +102,11 @@ export const STATUSES = [
 ] as const;
 
 export const STATUS_LABEL: Record<string, string> = {
-  new: "Recommended",
+  new: "Not contacted",
   queued: "Being built",
-  approved: "Site built",
-  to_call: "To call",
-  removed: "Removed",
-  contacted: "Contacted",
+  approved: "Ready",
+  removed: "Skipped",
+  contacted: "Sent",
   replied: "Replied",
   talking: "In conversation",
   won: "Won",

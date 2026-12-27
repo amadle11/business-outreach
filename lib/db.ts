@@ -131,6 +131,23 @@ const MIGRATIONS = [
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (business_id, kind)
   )`,
+  // Dec 27: three tracks, services per business, review replies, and no calling. Every lead so far is a website lead.
+  "ALTER TABLE businesses ADD COLUMN tracks TEXT NOT NULL DEFAULT 'sites'",
+  "ALTER TABLE businesses ADD COLUMN offer TEXT",
+  `CREATE TABLE IF NOT EXISTS review_drafts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    business_id INTEGER NOT NULL,
+    key TEXT NOT NULL,
+    author TEXT NOT NULL,
+    rating INTEGER NOT NULL,
+    said TEXT NOT NULL,
+    draft TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'waiting',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    decided_at TEXT,
+    UNIQUE (business_id, key)
+  )`,
+  "UPDATE businesses SET status='new' WHERE status='to_call'",
 ];
 
 /**

@@ -1,0 +1,51 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>The weekly report, by hand and by itself</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap"><link rel="stylesheet" href="/demo/ab.css">
+<style>
+.w{max-width:1140px;margin:auto;padding:0 clamp(18px,4vw,40px)}
+.top{padding:clamp(40px,6vw,76px) 0 26px;display:flex;justify-content:space-between;align-items:end;gap:26px;flex-wrap:wrap}.top h1{font-size:clamp(38px,6vw,68px);max-width:12ch;font-weight:700}.top p{max-width:38ch;font-size:19px}
+.sw{display:inline-grid;grid-template-columns:1fr 1fr;background:#fff;border-radius:8px;padding:5px;margin-bottom:22px}.sw button{border:0;background:none;min-height:46px;padding:0 24px;border-radius:5px;font-weight:600}.sw [aria-pressed=true]{background:var(--ink);color:#fff}
+.desk{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(20px,4vw,56px);align-items:start}
+.slips{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.slip{border-radius:3px;padding:14px 16px 16px;box-shadow:0 2px 0 #17245e1f;transition:transform .7s cubic-bezier(.3,.9,.2,1),opacity .4s;min-height:158px}.slip:nth-child(1){background:#fff;transform:rotate(-1.6deg)}.slip:nth-child(2){background:var(--canary);transform:rotate(1.2deg)}.slip:nth-child(3){background:var(--pink);transform:rotate(1.4deg)}.slip:nth-child(4){background:#fff;transform:rotate(-1deg)}
+.slip h2{font-size:18px;margin-bottom:8px}.slip li{display:flex;justify-content:space-between;gap:8px;font-size:16px;font-variant-numeric:tabular-nums;padding:2px 0}.slip .hit{background:#2540c41f;box-shadow:0 0 0 3px #2540c41f}
+.slip.in{transform:translateX(12px) scale(.97);box-shadow:0 0 0 3px var(--blue)}
+ul,ol{list-style:none;margin:0;padding:0}
+.paper{background:#fff;border-radius:3px;padding:26px clamp(18px,3vw,34px) 30px;box-shadow:0 5px 0 -1px #ffeea2,0 6px 0 -1px #e8d878,0 10px 0 -2px #ffd9e2,0 11px 0 -2px #ecbccb;min-height:392px}
+.paper h2{font-size:27px}.paper>p{color:var(--soft);margin:4px 0 12px}
+.paper dl{margin:0;display:grid;grid-template-columns:1fr auto}.paper dt,.paper dd{margin:0;padding:11px 0;border-top:1px solid var(--line);min-height:49px}.paper dd{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}.paper .sum{font-weight:700;font-size:21px}
+.paper dd span{animation:pop .35s cubic-bezier(.2,1.5,.4,1)}@keyframes pop{from{transform:scale(.6);opacity:0}}
+.paper .bad{background:var(--pink);padding:1px 7px;border-radius:3px}
+.flag{margin-top:16px;padding:13px 15px;background:var(--canary);border-radius:3px}
+.do{grid-column:1/-1;display:flex;gap:16px 22px;align-items:center;flex-wrap:wrap;min-height:96px}.do p{flex:1 1 300px;font-size:19px;max-width:56ch}
+.more{background:#fff;margin-top:clamp(48px,7vw,90px);padding:clamp(48px,7vw,84px) 0}.more h2{font-size:clamp(28px,4vw,42px);max-width:20ch;margin-bottom:26px}
+.pairs li{display:grid;grid-template-columns:1fr 1fr;gap:8px 40px;padding:18px 0;border-top:1px solid var(--line)}.pairs span{color:var(--soft)}.pairs b{font-weight:600}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:20px 56px;margin-top:clamp(44px,6vw,72px)}.pick h3{font-size:23px;margin-bottom:8px}.pick p{max-width:46ch}
+.end{margin-top:40px;display:flex;gap:12px;flex-wrap:wrap}
+@media(max-width:820px){.desk{grid-template-columns:minmax(0,1fr)}.do{order:-1;position:sticky;top:0;background:var(--desk);z-index:3;padding:10px 0;min-height:0}.do p{flex-basis:100%;font-size:17px;min-height:52px}.do .btn{width:100%}.slips{gap:12px}.slip{min-height:0;padding:12px}.slip h2{font-size:16px}.slip li{font-size:15px}.pairs li,.pick{grid-template-columns:1fr}.sw{display:grid}.top{padding-top:32px}}
+</style></head><body>
+<div class="w"><header class="top"><h1>Every Friday, someone makes this report.</h1><p>Try it the way it gets done now. Then let it make itself. The business and the numbers are made up.</p></header>
+<div class="sw" role="group" aria-label="How the report gets made"><button id="hand" aria-pressed="true">By hand</button><button id="auto" aria-pressed="false">By itself</button></div>
+<section class="desk"><div class="slips" id="slips"></div><div class="paper" id="paper"></div><div class="do"><p id="say" role="status"></p><button class="btn" id="go"></button></div></section></div>
+<section class="more"><div class="w"><h2>The report is one example. These are the same kind of work.</h2><ul class="pairs">
+<li><span>Someone downloads print orders and drops each file in the right folder.</span><b>Orders go to the right printer with the right settings.</b></li>
+<li><span>Someone types the same customer into three systems.</span><b>Type it once. The other two already have it.</b></li>
+<li><span>Someone checks who hasn't paid and writes each reminder.</span><b>Reminders are written and waiting for a yes.</b></li>
+<li><span>Someone compares two spreadsheets line by line.</span><b>You only see the lines that don't match.</b></li></ul>
+<div class="pick"><div><h3>With AI, where it helps</h3><p>Reading messy PDFs, sorting emails, writing a first draft. Things that used to need a person to look at them.</p></div><div><h3>Or without it</h3><p>Most of this is plain programming. The report on this page doesn't use AI at all. If you want none of it, that's fine with me.</p></div></div>
+<div class="end"><a class="btn" href="/offer/">How I work and what I build</a><a class="btn plain" href="/demo/systems/">See the tool demo</a></div></div></section>
+<script>
+const $=i=>document.getElementById(i),usd=n=>'$'+n.toLocaleString('en-US');
+const SL=[['Bank download',[['Deposits','$8,420'],['Supplies','$1,265'],['Rent','$2,100']]],['Invoice program',[['Sent','$9,870'],['Not paid yet','$1,450']]],['Time sheets',[['Hours','164'],['Payroll','$3,280']]],['Card reader',[['Sales','$2,615'],['Fees','$71']]]];
+const ROWS=[['Deposits',8420],['Card sales after fees',2544],['Payroll',-3280],['Supplies and rent',-3365]],TOTAL=4319;
+const STEPS=[['Log in to the bank and download the file.',0],['Copy the deposits into the report.',0,'0',8420],['Open the card reader site. New password again.',3],['Take the fees off the sales, then type it in.',3,'1',2544],['Ask Luis for the time sheets. Wait.',2],['Copy payroll over.',2,'2',-3280],['Add supplies and rent from the bank file.',0,'3',-3356],['Add it all up.',null,'t'],['The total looks off. Find out why.',0,'x'],['Fix it, save it, email it. Same time next Friday.',null,'done']];
+let mode='hand',i=0,val={},tot='',bad=false,timer=[];
+const num=(k,n)=>val[k]===undefined?'':`<span class="${bad&&k==='3'?'bad':''}">${val[k]<0?'minus ':''}${usd(Math.abs(val[k]))}</span>`;
+function draw(hit){$('slips').innerHTML=SL.map(([h,r],n)=>`<div class="slip ${hit===n?(mode==='auto'?'in':'hit'):hit==='all'?'in':''}"><h2>${h}</h2><ul>${r.map(([a,b])=>`<li><span>${a}</span><span>${b}</span></li>`).join('')}</ul></div>`).join('');
+$('paper').innerHTML=`<h2>Week in numbers</h2><p>${mode==='auto'&&tot!==''?'Made Friday at 5:00 PM. Nobody was there.':'For the Friday meeting'}</p><dl>${ROWS.map(([a],n)=>`<dt>${a}</dt><dd>${num(String(n))}</dd>`).join('')}<dt class="sum">Left over this week</dt><dd class="sum">${tot===''?'':`<span>${usd(tot)}</span>`}</dd></dl>${mode==='auto'&&tot!==''?'<p class="flag">One thing to look at: $1,450 in invoices is still not paid.</p>':''}`}
+function hand(){const s=STEPS[i];$('say').textContent=i<STEPS.length?`Step ${i+1} of ${STEPS.length}. ${s[0]}`:'Done. Ten steps, three places, and one typo you caught this time.';$('go').textContent=i<STEPS.length?(i===8?'Find the typo':'Do it'):'Now let it make itself';draw(s?s[1]:null)}
+function step(){if(mode==='auto')return run();if(i>=STEPS.length)return set('auto');const s=STEPS[i];if(s[3]!==undefined)val[s[2]]=s[3];if(s[2]==='t')tot=val[0]+val[1]+val[2]+val[3];if(s[2]==='x'){bad=true}if(s[2]==='done'){bad=false;val[3]=-3365;tot=TOTAL}i++;hand()}
+function run(){timer.forEach(clearTimeout);val={};tot='';bad=false;$('go').disabled=true;$('say').textContent='Reading all four places.';draw();const at=(ms,f)=>timer.push(setTimeout(f,matchMedia('(prefers-reduced-motion: reduce)').matches?0:ms));
+at(350,()=>{val[0]=8420;draw(0)});at(850,()=>{val[1]=2544;draw(3)});at(1350,()=>{val[2]=-3280;draw(2)});at(1850,()=>{val[3]=-3365;draw(0)});at(2400,()=>{tot=TOTAL;draw('all');$('say').textContent='That was all of it. Nobody copied anything, so nobody typed 3,356 when it was 3,365.';$('go').textContent='Run it again';$('go').disabled=false})}
+function set(m){timer.forEach(clearTimeout);mode=m;i=0;val={};tot='';bad=false;$('go').disabled=false;$('hand').setAttribute('aria-pressed',m==='hand');$('auto').setAttribute('aria-pressed',m==='auto');if(m==='hand')hand();else{$('go').textContent='Make it Friday, 5:00 PM';$('say').textContent='The four places are connected once. After that there is nothing to do.';draw()}}
+$('hand').onclick=()=>set('hand');$('auto').onclick=()=>set('auto');$('go').onclick=step;set('hand');
+</script></body></html>

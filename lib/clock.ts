@@ -1,4 +1,4 @@
-// New York time, for the brief and the send window.
+// New York time, for the weekly batch and the send window.
 export function nyParts(d = new Date()) {
   const f = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", hour12: false });
   const p = Object.fromEntries(f.formatToParts(d).map((x) => [x.type, x.value]));
@@ -28,14 +28,4 @@ export function inSendWindow(d = new Date()) {
 export function whenItSends(d = new Date()) {
   if (onHold(d)) return "from Tuesday, January 5 at 9 AM (nothing is sent over the holidays)";
   return inSendWindow(d) ? "within the hour" : "the next weekday, starting at 9 AM";
-}
-
-/** The brief goes out once a week, on Mondays between 7 AM and 9 PM New York time. */
-export function isBriefDay(d = new Date()) {
-  return nyParts(d).day === "Mon";
-}
-/** Never in the middle of the night (a late run once sent it at 1 AM). */
-export function inBriefWindow(d = new Date()) {
-  const { hour } = nyParts(d);
-  return hour >= 7 && hour < 21;
 }

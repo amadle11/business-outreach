@@ -3,7 +3,7 @@ import type { Business } from "./types";
 
 /**
  * Redesign: Anthony sends a sample back with a note. The old page and its pictures are kept only so the builder and the
- * quality check can see what the note was about; the old links stop working at once.
+ * quality check can see what the note was about; and the old page is taken down at once.
  */
 export const NOTE_MAX = 1000;
 

@@ -5,31 +5,27 @@ import { Icon, ICONS } from "./icons";
 
 export { Icon, ICONS };
 
-type Counts = { today: number; pipeline: number; calls: number };
-
-export default function Nav({ counts, live }: { counts: Counts; live: boolean }) {
+export default function Nav({ replies, live }: { replies: number; live: boolean }) {
   const path = usePathname();
   const items = [
-    { href: "/", label: "Today", icon: ICONS.today, n: counts.today, hot: true },
-    { href: "/pipeline", label: "Pipeline", icon: ICONS.pipeline, n: counts.pipeline, hot: false },
-    { href: "/calls", label: "Calls", icon: ICONS.calls, n: counts.calls, hot: false },
-    { href: "/settings", label: "Settings", icon: ICONS.settings, n: 0, hot: false },
+    { href: "/", label: "This week", icon: ICONS.today, n: replies },
+    { href: "/leads", label: "Leads", icon: ICONS.pipeline, n: 0 },
+    { href: "/settings", label: "Settings", icon: ICONS.settings, n: 0 },
   ];
-  const on = (h: string) =>
-    h === "/" ? path === "/" : h === "/pipeline" ? path.startsWith("/pipeline") || path.startsWith("/leads") : path.startsWith(h);
+  const on = (h: string) => (h === "/" ? path === "/" : path.startsWith(h));
   return (
     <>
       <header className="topbar">
         <div className="topbar-in">
           <Link href="/" className="brand">
-            <span className="mark">W</span>
-            <span>Website Sales</span>
+            <span className="mark">A</span>
+            <span>Anthony Builds</span>
           </Link>
           <nav className="mainnav">
             {items.map((it) => (
               <Link key={it.href} href={it.href} className={on(it.href) ? "on" : ""}>
                 {it.label}
-                {it.n > 0 && <span className={it.hot ? "badge hot" : "badge"}>{it.n}</span>}
+                {it.n > 0 && <span className="badge hot">{it.n}</span>}
               </Link>
             ))}
           </nav>
@@ -46,7 +42,7 @@ export default function Nav({ counts, live }: { counts: Counts; live: boolean })
           <Link key={it.href} href={it.href} className={on(it.href) ? "on" : ""}>
             <Icon d={it.icon} size={21} />
             {it.label}
-            {it.n > 0 && <span className={it.hot ? "badge hot" : "badge"}>{it.n}</span>}
+            {it.n > 0 && <span className="badge hot">{it.n}</span>}
           </Link>
         ))}
       </nav>
