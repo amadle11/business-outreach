@@ -327,6 +327,7 @@ Craft (what a design studio charges for in 2026):
 - Type carries it: a real headline that says something only this business would say, a deliberate scale, generous space, body text 16px or larger.
 - One clear call to action per screen, usually Call. On phones a pinned bar with it, marked data-callbar, padded for the safe area. Buttons 44px or taller with obvious pressed and focus states.
 - Phone first: design at 390px, then compose the desktop layout separately. Nothing cut off, no sideways scrolling, no oversized empty areas, no empty boxes.
+- Menus, price lists and hours: a section never splits across columns. Each heading stays with all of its items (break-inside: avoid on the whole section, or a separate grid cell for each one), and the columns end close to the same height. If they can't, use one column. Sections share the same few widths, and a headline never leaves one word alone on its last line (text-wrap: balance).
 - Avoid the tells of generated pages: cream with a serif and terracotta; near-black with one neon accent; rows of identical rounded cards with soft shadows; gradient blobs, glass, glows; all-caps tracked labels above headings; one accented word in a headline; dots or slashes between bits of text; arrows on links; numbered markers on things that are not a sequence; every section fading up the same way; count-up numbers.
 - Write like a person who knows the shop. No "welcome to", "look no further", "for all your needs", "quality service", "we pride ourselves", "trusted experts", "no job too big". No em dashes.
 
@@ -518,7 +519,7 @@ async function buildWithClaude(client: Anthropic, b: Business, r: Research, brie
   }
   content.push({
     type: "text",
-    text: `The design brief:\n${JSON.stringify(brief, null, 1)}\n\nResearch on the business:\n\n${businessFacts(b, r)}\n\nTown and trade photos (credit if used):\n${photos.map((p, i) => `- photo ${i + 1}: ${p.url} (${p.what}; credit "${p.credit}", ${p.page})`).join("\n") || "none"}${sentBack(b, old)}${old?.html ? `\n\nThe page they sent back:\n${old.html}` : ""}${rulesText()}\n\nFirst, search the web for "${b.name}" in ${b.city ?? "their town"}, NJ to learn what they're known for. Use only results that are clearly this business. Then design and write the website.`,
+    text: `The design brief:\n${JSON.stringify(brief, null, 1)}\n\nResearch on the business:\n\n${businessFacts(b, r)}\n\nTown and trade photos (credit if used):\n${photos.map((p, i) => `- photo ${i + 1}: ${p.url} (${p.what}; credit "${p.credit}", ${p.page})`).join("\n") || "none"}${sentBack(b, old)}${old?.html ? `\n\nThe page they sent back:\n${old.html}` : ""}${b.qa_notes ? `\n\nThe last design for this business failed the final check. Check your page for each of these problems before you answer, and repeat none of them:\n${b.qa_notes}` : ""}${rulesText()}\n\nFirst, search the web for "${b.name}" in ${b.city ?? "their town"}, NJ to learn what they're known for. Use only results that are clearly this business. Then design and write the website.`,
   });
 
   const messages: Anthropic.MessageParam[] = [{ role: "user", content }];
