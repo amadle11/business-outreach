@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wilder Electrical Contracting, Livingston NJ</title>
+<meta name="description" content="Ethan Wilder has lit and wired homes in Essex and Morris counties since 1992. Landscape lighting, generators and roof deicing. (973) 214-2497.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hedvig+Letters+Serif&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--mural:#dfe4e1;--chalk:#f6f7f5;--ink:#211a17;--mahog:#7b3416;--walnut:#2e1a12;--brass:#d9a84a;--k:.62}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--mural);color:var(--ink);font:400 18px/1.6 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.say{font-family:"Hedvig Letters Serif",Georgia,serif;font-weight:400;margin:0;line-height:1.04;letter-spacing:-.015em;text-wrap:balance}
+p{margin:0}ul,ol{margin:0;padding:0;list-style:none}img{display:block;width:100%}a{color:inherit}
+:focus-visible{outline:3px solid #1b7fb0;outline-offset:4px}
+.w{width:min(1280px,100% - 72px);margin-inline:auto}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:60px;padding:0 32px;border-radius:4px;background:var(--mahog);color:#fff;font-weight:600;font-size:20px;text-decoration:none;transition:background-color .15s,transform .12s}
+.btn:hover{background:#8f4120}.btn:active{transform:translateY(2px);background:#642810}
+
+/* the dimmer */
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);min-height:min(860px,100vh)}
+.hero .t{padding:36px clamp(28px,4vw,64px) 44px max(36px,calc(50vw - 640px));display:flex;flex-direction:column}
+.logo{width:184px;mix-blend-mode:multiply}
+.hero h1{font-size:clamp(42px,4.4vw,74px);margin:auto 0 0;padding-top:36px}.hero h1 span{display:block;white-space:nowrap}
+.hero .t p{font-size:20px;margin:24px 0 32px;max-width:34ch}
+.hero .btn{align-self:flex-start;margin-bottom:auto}
+.room{position:relative;overflow:hidden;background:#120d0a;min-height:560px}
+.room img{position:absolute;inset:0;height:100%;object-fit:cover;object-position:50% 30%;filter:brightness(calc(.16 + var(--k)*1.32)) saturate(calc(.55 + var(--k)*.55))}
+.glow{position:absolute;inset:0;mix-blend-mode:screen;opacity:calc(.25 + var(--k)*.75);background:radial-gradient(26% 24% at 50% 25%,rgba(255,206,120,.62),transparent 72%),radial-gradient(13% 17% at 24.5% 34%,rgba(255,190,96,.5),transparent 74%),radial-gradient(13% 17% at 71.5% 34%,rgba(255,190,96,.5),transparent 74%)}
+.dim{position:absolute;left:28px;right:28px;bottom:28px;background:var(--chalk);border-radius:6px;padding:16px 24px 14px;display:grid;grid-template-columns:auto minmax(0,1fr) 8.2em;gap:24px;align-items:center;max-width:640px;margin-left:auto}
+.dim label{font-weight:600}.dim output{font:400 23px/1.1 "Hedvig Letters Serif",Georgia,serif;text-align:right}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:48px;background:none;margin:0;cursor:grab}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,#3a2a21,var(--brass) 72%,#fff3d2)}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(90deg,#3a2a21,var(--brass) 72%,#fff3d2)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:44px;margin-top:-18px;border-radius:5px;border:1px solid #9b7429;background:linear-gradient(90deg,#b98a35,#f3d590 45%,#c4943d);box-shadow:0 4px 10px rgba(46,26,18,.4)}
+input[type=range]::-moz-range-thumb{width:26px;height:44px;border-radius:5px;border:1px solid #9b7429;background:linear-gradient(90deg,#b98a35,#f3d590 45%,#c4943d)}
+
+/* three jobs */
+.jobs{background:var(--chalk);padding:clamp(72px,8vw,124px) 0}
+.jobs>.w>h2{font-size:clamp(38px,4.6vw,70px);max-width:17ch;margin-bottom:clamp(44px,5vw,76px)}
+.job{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:0 28px;align-items:center}
+.job+.job{margin-top:clamp(60px,7vw,104px)}
+.job figure{margin:0;grid-column:1/8;grid-row:1}.job div{grid-column:8/13;grid-row:1;padding-left:20px}
+.job:nth-of-type(even) figure{grid-column:6/13}.job:nth-of-type(even) div{grid-column:1/6;padding:0 20px 0 0}
+.job img{aspect-ratio:3/2;object-fit:cover;border-radius:4px}
+.job h3{font-size:clamp(30px,3vw,46px);margin-bottom:16px}.job p+p{margin-top:14px}
+.eave{background:#b9cbd3;border-radius:4px;overflow:hidden}.eave svg{display:block;width:100%;height:auto}
+
+/* rooms */
+.rooms{padding:clamp(72px,8vw,120px) 0 clamp(64px,7vw,104px)}
+.rooms .w{display:flex;justify-content:space-between;align-items:flex-end;gap:24px 60px;flex-wrap:wrap;margin-bottom:36px}
+.rooms h2{font-size:clamp(42px,5.4vw,84px)}.rooms .w p{max-width:40ch}
+.strip{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x proximity;padding:0 max(36px,calc(50vw - 640px)) 14px;scrollbar-color:var(--mahog) transparent;scrollbar-width:thin}
+.strip figure{margin:0;flex:none;scroll-snap-align:center}.strip img{height:min(58vw,500px);width:auto;border-radius:4px}
+figcaption{font-size:16px;padding-top:12px}
+
+/* the same two people */
+.who{background:var(--walnut);color:#f7efe6;padding:clamp(76px,9vw,136px) 0}
+.who .w{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:56px clamp(40px,7vw,112px);align-items:start}
+.who h2{font-size:clamp(46px,6vw,94px);color:var(--brass)}
+.who .me{font-size:20px;margin-top:30px;max-width:46ch}.who .me+.me{margin-top:16px}
+blockquote{margin:0}.say{font-size:clamp(23px,2vw,29px);line-height:1.34;letter-spacing:0;text-wrap:pretty}
+blockquote footer{margin-top:16px;font-size:16px;opacity:.85}blockquote+blockquote{margin-top:40px;padding-top:40px;border-top:1px solid rgba(217,168,74,.45)}
+
+/* everything else */
+.more{padding:clamp(72px,8vw,116px) 0}
+.more h2{font-size:clamp(36px,4vw,60px);margin-bottom:44px;max-width:18ch}
+.more .g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px 48px}
+.more h3{font-size:27px;padding-bottom:14px;border-bottom:2px solid var(--mahog)}.more li{padding:12px 0;border-bottom:1px solid rgba(33,26,23,.18)}
+
+.end{background:var(--mahog);color:#fff;padding:clamp(64px,7vw,104px) 0}
+.end .w{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:30px clamp(40px,7vw,112px);align-items:center}
+.end h2{font-size:clamp(40px,5vw,76px)}.end p{font-size:19px;margin-top:20px;max-width:48ch}
+.end .num{display:block;font:400 clamp(40px,4.3vw,64px)/1 "Hedvig Letters Serif",Georgia,serif;text-decoration:none;white-space:nowrap;padding:14px 0}.end .num:hover{color:#f6d998}
+.end small{display:block;font-size:17px;margin-top:8px}
+.foot{background:var(--walnut);color:#efe3d6;font-size:16px}.foot .w{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px 32px;padding:24px 0}
+.stick{display:none}
+@media (max-width:900px){
+ .w{width:calc(100% - 40px)}
+ .hero{grid-template-columns:minmax(0,1fr);min-height:0}.room{order:-1;min-height:0;height:104vw;max-height:620px}.room img{object-position:48% 20%}
+ .glow{background:radial-gradient(40% 24% at 50% 24%,rgba(255,206,120,.6),transparent 72%)}
+ .hero .t{padding:24px 20px 44px}.logo{width:150px}.hero h1{margin:0;padding-top:24px;font-size:clamp(46px,13.4vw,66px)}.hero .t p{margin:18px 0 26px;font-size:18px}.hero .btn{width:100%}
+ .dim{left:12px;right:12px;bottom:12px;padding:12px 16px 6px;grid-template-columns:1fr auto;gap:0 12px}.dim input{grid-column:1/-1;grid-row:2}.dim output{font-size:20px}
+ .job{display:block}.job div,.job:nth-of-type(even) div{padding:24px 0 0}
+ .strip{padding-inline:20px;gap:12px}.strip img{height:74vw}
+ .who .w,.end .w,.more .g{grid-template-columns:minmax(0,1fr)}
+ .end .num{font-size:11.4vw}
+ .foot .w{flex-direction:column;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+ .stick{display:block;position:fixed;inset:auto 0 0;z-index:9;background:var(--chalk);padding:10px 12px calc(12px + env(safe-area-inset-bottom));transition:transform .25s}.stick .btn{width:100%}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<section class="hero">
+ <div class="t">
+  <img class="logo" src="/samples/wilder/logo.png" alt="Wilder Electrical Contracting, Inc." width="184" height="84">
+  <h1><span>Not too bright.</span> <span>Not too soft.</span></h1>
+  <p>Ethan Wilder has been lighting and wiring homes around Livingston since 1992. The design is free with every job.</p>
+  <a class="btn" href="tel:+19732142497" target="_top">Call (973) 214-2497</a>
+ </div>
+ <div class="room">
+  <img src="/samples/wilder/dining.jpg" alt="A dining room with a brass and crystal chandelier, two wall sconces and a painted mural, from Wilder's projects">
+  <div class="glow" aria-hidden="true"></div>
+  <div class="dim"><label for="d">Slide the dimmer</label><input id="d" type="range" min="0" max="100" value="62"><output id="o" for="d">Just right</output></div>
+ </div>
+</section>
+
+<section class="jobs"><div class="w">
+ <h2>The three jobs he specializes in</h2>
+ <article class="job">
+  <figure class="eave"><svg viewBox="0 0 720 480" role="img" aria-label="Drawing of a house at dusk with light on its peaks, its trees and the front path">
+   <defs><linearGradient id="dusk" x2="0" y2="1"><stop stop-color="#33405f"/><stop offset=".62" stop-color="#8a6f7d"/><stop offset="1" stop-color="#d79b72"/></linearGradient><linearGradient id="wall" x2="0" y2="1"><stop stop-color="#7d6a5f"/><stop offset="1" stop-color="#d8bb93"/></linearGradient><linearGradient id="leaf" x2="0" y2="1"><stop stop-color="#2b3532"/><stop offset="1" stop-color="#8a8a4c"/></linearGradient><linearGradient id="beam" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#ffdf9e" stop-opacity=".85"/><stop offset="1" stop-color="#ffdf9e" stop-opacity="0"/></linearGradient></defs>
+   <rect width="720" height="400" fill="url(#dusk)"/><path d="M0 330c120-40 240-30 360-14s240-30 360 0v90H0z" fill="#3a3440"/>
+   <rect x="61" y="366" width="10" height="26" fill="#241a20"/><path d="M66 142c58 70 58 155 12 226h-23c-46-60-46-155 12-226z" fill="url(#leaf)"/><rect x="645" y="366" width="10" height="26" fill="#241a20"/><path d="M650 112c64 78 64 174 13 256h-26c-51-67-51-174 13-256z" fill="url(#leaf)"/>
+   <path d="M132 210h456v182H132z" fill="url(#wall)"/><path d="M110 214 160 128h400l50 86z" fill="#2c232b"/><path d="M186 214v178h118V214l-59-82z" fill="url(#wall)"/><path d="M172 222l73-104 73 104-12 8-61-86-61 86z" fill="#2c232b"/><path d="M416 214v178h118V214l-59-82z" fill="url(#wall)"/><path d="M402 222l73-104 73 104-12 8-61-86-61 86z" fill="#2c232b"/><rect x="500" y="84" width="30" height="62" fill="#4a3a38"/>
+   <path d="M195 392L170 172h60L205 392z" fill="url(#beam)"/><path d="M285 392L260 172h60L295 392z" fill="url(#beam)"/><path d="M425 392L400 172h60L435 392z" fill="url(#beam)"/><path d="M515 392L490 172h60L525 392z" fill="url(#beam)"/><path d="M61 392L22 162h88L71 392z" fill="url(#beam)"/><path d="M645 392L602 142h96L655 392z" fill="url(#beam)"/>
+   <rect x="222" y="236" width="46" height="60" fill="#ffd994"/><path d="M245.0 236v60M222 266.0h46" stroke="#6b4a30" stroke-width="4"/><rect x="222" y="322" width="46" height="56" fill="#ffd994"/><path d="M245.0 322v56M222 350.0h46" stroke="#6b4a30" stroke-width="4"/><rect x="452" y="236" width="46" height="60" fill="#ffd994"/><path d="M475.0 236v60M452 266.0h46" stroke="#6b4a30" stroke-width="4"/><rect x="452" y="322" width="46" height="56" fill="#ffd994"/><path d="M475.0 322v56M452 350.0h46" stroke="#6b4a30" stroke-width="4"/><rect x="338" y="300" width="46" height="92" fill="#7b3416"/><rect x="332" y="284" width="58" height="12" fill="#ffd994"/>
+   <path d="M0 390h720v90H0z" fill="#3b4336"/><path d="M340 390h42l74 90H266z" fill="#a08a72"/><ellipse cx="318" cy="402" rx="27" ry="7" fill="#ffd994" opacity=".5"/><path d="M318 398v-19" stroke="#d9a84a" stroke-width="3.2"/><path d="M311 379h14l-4-6h-6z" fill="#d9a84a"/><ellipse cx="420" cy="402" rx="27" ry="7" fill="#ffd994" opacity=".5"/><path d="M420 398v-19" stroke="#d9a84a" stroke-width="3.2"/><path d="M413 379h14l-4-6h-6z" fill="#d9a84a"/><ellipse cx="292" cy="432" rx="34" ry="9" fill="#ffd994" opacity=".5"/><path d="M292 428v-24" stroke="#d9a84a" stroke-width="4.0"/><path d="M283 404h18l-5-7h-8z" fill="#d9a84a"/><ellipse cx="450" cy="432" rx="34" ry="9" fill="#ffd994" opacity=".5"/><path d="M450 428v-24" stroke="#d9a84a" stroke-width="4.0"/><path d="M441 404h18l-5-7h-8z" fill="#d9a84a"/><ellipse cx="256" cy="468" rx="42" ry="11" fill="#ffd994" opacity=".5"/><path d="M256 464v-30" stroke="#d9a84a" stroke-width="5.0"/><path d="M245 434h22l-6-9h-10z" fill="#d9a84a"/><ellipse cx="490" cy="468" rx="42" ry="11" fill="#ffd994" opacity=".5"/><path d="M490 464v-30" stroke="#d9a84a" stroke-width="5.0"/><path d="M479 434h22l-6-9h-10z" fill="#d9a84a"/></svg></figure>
+  <div><h3>Your house, after dark</h3><p>Light on the peaks, the trees and the front path, from solid brass fixtures with LED bulbs.</p><p>Timers follow the seasons, so you don’t have to reset them when the clocks change or the power blinks.</p></div>
+ </article>
+ <article class="job">
+  <figure><img src="/samples/wilder/generator.jpg" alt="A standby generator on a pad beside a house" loading="lazy"></figure>
+  <div><h3>The next time the street goes dark</h3><p>A standby generator on your gas line takes over within seconds, and tests itself every week.</p><p>Already own a portable? Ethan can wire one plug to your panel for the heat, sump pump, fridge and lights. No extension cords.</p></div>
+ </article>
+ <article class="job">
+  <figure class="eave"><svg viewBox="0 0 720 480" role="img" aria-label="Drawing of a roof edge: a warm cable zigzags along the eave and runs down the gutter so melting snow can drain">
+   <rect width="720" height="480" fill="#b9cbd3"/><path d="M0 366h470V480H0z" fill="#efe9df"/><path d="M0 402h470M0 438h470" stroke="#d3cabc" stroke-width="3"/>
+   <path d="M0 60 560 330v36H0z" fill="#4b3a33"/><path d="M0 100 500 341M0 150 396 341M0 200 292 341M0 250 188 341" stroke="#5f4a41" stroke-width="4"/>
+   <path d="M0 0v66l300 145c34-4 40-26 24-46C250 92 130 40 0 0z" fill="#fff"/><path d="M0 40c110 40 220 90 304 160" stroke="#dbe6ea" stroke-width="6" fill="none"/>
+   <path d="M530 318h96v30c0 26-18 40-46 40h-50z" fill="#8a949a"/><path d="M590 388h30v92h-30z" fill="#7b858b"/>
+   <path class="cable" d="M316 212l-10 62 62-32-8 60 62-32-8 60 62-32-8 56 62-28 14 20h52v136" fill="none" stroke="#d9a84a" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" pathLength="100"/>
+   <g fill="#3f8fb5"><path d="M605 420c8 12 11 18 11 24a11 11 0 0 1-22 0c0-6 3-12 11-24z"/><path d="M640 446c6 9 8 13 8 18a8 8 0 0 1-16 0c0-5 2-9 8-18z"/></g></svg></figure>
+  <div><h3>Before the gutters freeze</h3><p>Ice in a gutter sends melting snow back up under the roof and into your ceilings.</p><p>Deicing cable gives the water a way down and out. He fastens it to stay put through wind and rain.</p></div>
+ </article>
+</div></section>
+
+<section class="rooms"><div class="w"><h2>Rooms he has lit</h2><p>Recessed, cove, cabinet and decorative light, often worked out with the architect or designer.</p></div>
+ <div class="strip" tabindex="0" aria-label="Photos of finished rooms">
+  <figure><img src="/samples/wilder/library.jpg" alt="Wood-paneled library with lights inside the bookshelves" loading="lazy"><figcaption>Library, lit from inside the shelves</figcaption></figure>
+  <figure><img src="/samples/wilder/mudroom.jpg" alt="White mudroom with two glass globe lights under a beamed ceiling" loading="lazy"><figcaption>Mudroom, two glass globes</figcaption></figure>
+  <figure><img src="/samples/wilder/study.jpg" alt="Dark green paneled study with a drum pendant" loading="lazy"><figcaption>Green study, one warm pendant</figcaption></figure>
+  <figure><img src="/samples/wilder/hall.jpg" alt="Front hall with cove light around the ceiling and track lights on the art" loading="lazy"><figcaption>Front hall, cove light and track</figcaption></figure>
+  <figure><img src="/samples/wilder/porch.jpg" alt="Covered porch with a hanging lantern beside a pool" loading="lazy"><figcaption>Pool porch, lantern and ceiling lights</figcaption></figure>
+  <figure><img src="/samples/wilder/bath.jpg" alt="White paneled bath with light in the arch over the tub" loading="lazy"><figcaption>Bath, light tucked in the arch</figcaption></figure>
+ </div>
+</section>
+
+<section class="who"><div class="w">
+ <div><h2>Ethan or Hector. Not a stranger.</h2>
+  <p class="me">Ethan has been an electrician since he was 18. He worked for a residential shop, then a commercial one, and opened his own in Livingston in 1992.</p>
+  <p class="me">It is still a small company, and the same people come back year after year. They keep the work area clean while they’re there and after they leave.</p></div>
+ <div><blockquote><p class="say">“…when I called Ethan, either he or his #2 Hector would come to my home - I never had to be concerned about a new person showing up who didn’t know the home or my family.”</p><footer>Larry B., formerly of Short Hills</footer></blockquote>
+  <blockquote><p class="say">“When Sandy hit, my generator ran like a champ and I had full electrical power in my home.”</p><footer>Chris Vanadia, Roxbury Township</footer></blockquote></div>
+</div></section>
+
+<section class="more"><div class="w"><h2>And the rest of what a house needs</h2><div class="g">
+ <div><h3>Panels and wiring</h3><ul><li>Panel and fuse box replacement</li><li>Service upgrades, 200 to 600 amps and up</li><li>Federal Pacific panels replaced</li><li>Knob and tube wire removed</li><li>Aluminum wiring repairs</li></ul></div>
+ <div><h3>Outside and garage</h3><ul><li>Home EV chargers</li><li>Patio heaters</li><li>Garage heaters</li><li>Pool and spa wiring</li><li>Security lighting</li></ul></div>
+ <div><h3>Around the house</h3><ul><li>Lights you run from your phone</li><li>LED upgrades</li><li>Sonos and home audio</li><li>TVs and surround sound</li><li>Internet wiring and Wi-Fi boosters</li></ul></div>
+</div></div></section>
+
+<section class="end"><div class="w">
+ <div><h2>Walk him through the house.</h2><p>The first consultation is free, and so are estimates. Ethan works in Livingston, Short Hills, Essex Fells, Summit, Chatham, Florham Park, Millburn, Madison, South Orange, Maplewood and the rest of Essex and Morris counties.</p></div>
+ <div><a class="num" href="tel:+19732142497" target="_top">973.214.2497</a><small>Licensed and insured. NJ electrical license 34EB01158600.</small></div>
+</div></section>
+</main>
+<div class="foot"><div class="w"><span>Wilder Electrical Contracting, Inc.</span><span>Livingston, New Jersey</span><span>Since 1992</span></div></div>
+<div class="stick" data-callbar><a class="btn" href="tel:+19732142497" target="_top">Call (973) 214-2497</a></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://unpkg.com/lenis@1/dist/lenis.min.js"></script>
+<script>
+(function(){
+ var calm=matchMedia('(prefers-reduced-motion: reduce)').matches,g=calm?null:window.gsap,d=document.getElementById('d'),o=document.getElementById('o'),room=document.querySelector('.room'),touched=false;
+ function set(v){room.style.setProperty('--k',v/100);var t=v<38?'Too soft':v>80?'Too bright':'Just right';if(o.textContent!==t)o.textContent=t}
+ d.addEventListener('input',function(){touched=true;set(+d.value)});
+ var bar=document.querySelector('[data-callbar]'),top=document.querySelector('.hero .btn');
+ if(window.IntersectionObserver)new IntersectionObserver(function(e){bar.style.transform=e[0].isIntersecting?'translateY(110%)':''}).observe(top);
+ if(!g)return;
+ var s={v:4};set(4);d.value=4;
+ g.to(s,{v:62,duration:2.1,delay:.35,ease:'power2.inOut',onUpdate:function(){if(!touched){set(s.v);d.value=s.v}}});
+ if(window.ScrollTrigger){g.registerPlugin(ScrollTrigger);
+  g.fromTo('.cable',{strokeDasharray:100,strokeDashoffset:100},{strokeDashoffset:0,duration:2.2,ease:'power1.inOut',scrollTrigger:{trigger:'.cable',start:'top 82%'}})}
+ if(window.Lenis&&matchMedia('(pointer: fine)').matches){var L=new Lenis();if(window.ScrollTrigger)L.on('scroll',ScrollTrigger.update);g.ticker.add(function(t){L.raf(t*1000)});g.ticker.lagSmoothing(0)}
+})();
+</script>
+</body>
+</html>
