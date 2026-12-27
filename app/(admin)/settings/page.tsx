@@ -61,10 +61,6 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <textarea name="shore_towns" rows={4} defaultValue={s.shore_towns} />
         </label>
         <label>Email shown on postcards (leave blank to use your Gmail) <input name="my_email" defaultValue={s.my_email} /></label>
-        <div className="row gap">
-          <label style={{ flex: 1 }}>Site price ($) <input name="site_price" defaultValue={s.site_price} /></label>
-          <label style={{ flex: 1 }}>Hosting per month ($) <input name="hosting_price" defaultValue={s.hosting_price} /></label>
-        </div>
         <button className="btn primary">Save</button>
       </form>
 

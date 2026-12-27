@@ -47,8 +47,6 @@ export const PLACEHOLDERS = [
   ["my_email", "Your email (Settings, or your Gmail)"],
   ["my_area", "Where you're from (Settings)"],
   ["local", "Your local line, picked by the business's town (Settings)"],
-  ["site_price", "Site price (Settings)"],
-  ["hosting_price", "Monthly hosting price (Settings)"],
   ["current_site", "Their current website (outdated-site leads)"],
   ["site_issues", "Top 3 problems found on their site (outdated-site leads)"],
 ] as const;

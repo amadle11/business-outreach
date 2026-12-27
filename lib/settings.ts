@@ -4,17 +4,17 @@ export const DEFAULT_EMAIL_SUBJECT = "{{business_name}}: I built you a website (
 
 export const DEFAULT_EMAIL_BODY = `Hi {{business_name}} team,
 
-I'm {{my_name}}, and I'm local: {{local}}. I build web apps that help small businesses run smoother, and I take on side projects to chip away at my student loans. So I'm hungry for work. Starving, actually. Genuinely just a fella trying to figure out life and doing my best.
-
-I couldn't find a website for {{business_name}}, so I started one for you:
+I went looking for {{business_name}} online and couldn't find a website, so anyone searching in {{town}} has nowhere to land. I built you one:
 
 {{preview_url}}
 
-It's not perfect yet, and I'd want your feedback and guidance on it. But I wanted to show you I'm serious about this kind of work, and I'll keep at it until you're fully satisfied. If you like where it's going, I'll make it yours on your own domain for \${{site_price}} one-time, plus \${{hosting_price}}/month for hosting and updates.
+I'm {{my_name}}, and I'm local: {{local}}. I build websites and web apps for small businesses, and I take on side projects to chip away at my student loans. So I'm hungry for work. Starving, actually. Genuinely just a fella trying to figure out life and doing my best.
 
-Full transparency: web design is the fun part for me, but where I really thrive is building custom tools that streamline and automate parts of your business. Think connecting your data so nothing gets entered twice, dashboards that show how things are going at a glance, and automating the repetitive stuff, all saving you time and money. If that kind of work is interesting, let me know, and we can really start working together and build a partnership.
+It's not perfect yet, and I'd want your feedback and guidance on it. If you like where it's going, I'll finish it with you and put it on your own domain, and I'll keep at it until you're fully satisfied.
 
-And if you're not interested, I'd really appreciate a quick reply so I don't keep bothering you. Like I said, I'm hungry right now, and I'll spare you from me being too annoying. My girlfriend already tells me that enough.
+The website is the start. Once it's up, I can add AI that keeps it working for you: missed calls get a text back, new Google reviews get a reply, and questions on your site get answered and turned into booked jobs. Take what helps and skip the rest. It's all laid out under the sample.
+
+And if you're not interested, I'd really appreciate a quick reply so I don't keep bothering you. My girlfriend already tells me I'm annoying enough.
 
 Happy to talk anytime. Just reply here or call/text me at {{my_phone}}.
 
@@ -29,7 +29,7 @@ Bumping this in case it got buried. Your free sample is still up:
 
 {{preview_url}}
 
-If it's not for you, just reply "no thanks" and I'll stop bugging you, promise. If it is, or if a custom tool for your business sounds useful, reply here or call/text me at {{my_phone}}.
+If it's not for you, just reply "no thanks" and I'll stop bugging you, promise. If it is, or if having missed calls and reviews handled for you sounds useful, reply here or call/text me at {{my_phone}}.
 
 {{my_name}}`;
 
@@ -39,7 +39,7 @@ I'm {{my_name}}, and I'm local: {{local}}. I build websites and web apps for loc
 
 I built you a free sample website. Scan the code to see it. No strings.
 
-I also build custom tools that automate the repetitive parts of running a business.
+And once it's up, I can add AI that handles missed calls, reviews and questions for you.
 
 Call or text: {{my_phone}}
 Email: {{my_email}}`;
@@ -48,20 +48,20 @@ export const DEFAULT_OUTDATED_SUBJECT = "{{business_name}}: I redid your website
 
 export const DEFAULT_OUTDATED_BODY = `Hi {{business_name}} team,
 
-I'm {{my_name}}, and I'm local: {{local}}. I build web apps that help small businesses run smoother, and I take on side projects to chip away at my student loans. So I'm hungry for work. Starving, actually. Genuinely just a fella trying to figure out life and doing my best.
-
 I checked out {{current_site}} and spotted a few things that might be costing you customers:
 {{site_issues}}
 
-So I started a new, phone-friendly website for you:
+So I built you a new, phone-friendly one:
 
 {{preview_url}}
 
-It's not perfect yet, and I'd want your feedback and guidance on it. But I wanted to show you I'm serious about this kind of work, and I'll keep at it until you're fully satisfied. If you like where it's going, I'll put it on your domain for \${{site_price}} one-time, plus \${{hosting_price}}/month for hosting and updates.
+I'm {{my_name}}, and I'm local: {{local}}. I build websites and web apps for small businesses, and I take on side projects to chip away at my student loans. So I'm hungry for work. Starving, actually. Genuinely just a fella trying to figure out life and doing my best.
 
-Full transparency: web design is the fun part for me, but where I really thrive is building custom tools that streamline and automate parts of your business. Think connecting your data so nothing gets entered twice, dashboards that show how things are going at a glance, and automating the repetitive stuff, all saving you time and money. If that kind of work is interesting, let me know, and we can really start working together and build a partnership.
+It's not perfect yet, and I'd want your feedback and guidance on it. If you like where it's going, I'll finish it with you and put it on your domain, and I'll keep at it until you're fully satisfied.
 
-And if you're not interested, I'd really appreciate a quick reply so I don't keep bothering you. Like I said, I'm hungry right now, and I'll spare you from me being too annoying. My girlfriend already tells me that enough.
+The website is the start. Once it's up, I can add AI that keeps it working for you: missed calls get a text back, new Google reviews get a reply, and questions on your site get answered and turned into booked jobs. Take what helps and skip the rest. It's all laid out under the sample.
+
+And if you're not interested, I'd really appreciate a quick reply so I don't keep bothering you. My girlfriend already tells me I'm annoying enough.
 
 Happy to talk anytime. Just reply here or call/text me at {{my_phone}}.
 
@@ -75,17 +75,17 @@ I was on {{business_name}}'s website and noticed a couple things that might be l
 
 So I built you a free redesign. Can I text you the link?
 
-(If yes, send the text, then:) If you like it, I'll swap it in on your current web address, usually around \${{site_price}}. And honestly, where I really shine is custom tools that automate the repetitive parts of a business, so if anything like that eats your time, I'd love to hear about it. Text or call me back anytime at this number.`;
+(If yes, send the text, then:) If you like it, I'll swap it in on your current web address. The website comes first. After that I can add AI that keeps it working for you: missed calls get a text back, reviews get a reply, questions get answered. Text or call me back anytime at this number.`;
 
 export const DEFAULT_CALL_SCRIPT = `Hi, is this the owner? I'm {{my_name}}, I build websites and web apps for local businesses. I'm local myself, {{local}}. Quick 30 seconds, I promise.
 
 I couldn't find a website for {{business_name}}, so I built you one for free. Can I text you the link?
 
-(If yes, send the text, then:) If you like it, I'll make it yours, usually around \${{site_price}}. And honestly, where I really shine is custom tools that automate the repetitive parts of a business, so if anything like that eats your time, I'd love to hear about it. Text or call me back anytime at this number.`;
+(If yes, send the text, then:) If you like it, I'll finish it with you and make it yours. The website comes first. After that I can add AI that keeps it working for you: missed calls get a text back, reviews get a reply, questions get answered. Text or call me back anytime at this number.`;
 
 export const DEFAULT_SMS = `Hey, it's {{my_name}}, the web guy who just called (the one drowning in student loans). Here's the free site I made for {{business_name}}: {{preview_url}}
 
-Text me anytime if you want it, or if there's a tool that would make running the business easier!`;
+Text me anytime if you want it, or if you'd like missed calls and reviews handled for you too!`;
 
 export const SHORE_TOWNS = "Wildwood\nNorth Wildwood\nWildwood Crest\nRio Grande\nCape May\nCape May Court House\nStone Harbor\nAvalon\nSea Isle City\nOcean City\nSomers Point\nLinwood\nNorthfield\nEgg Harbor Township\nMargate City\nVentnor City";
 
@@ -168,7 +168,7 @@ export const DEFAULTS: Record<string, string> = {
 export type Settings = typeof DEFAULTS;
 
 /** Bump when the default message wording changes: saved copies are replaced once. */
-const TEMPLATES_VERSION = "5";
+const TEMPLATES_VERSION = "6";
 const TEMPLATE_KEYS = [
   "email_subject", "email_body", "followup_subject", "followup_body", "postcard_message",
   "email_subject_outdated", "email_body_outdated", "call_script", "call_script_outdated", "sms_message",
@@ -177,7 +177,11 @@ const TEMPLATE_KEYS = [
 export async function getSettings(): Promise<Settings> {
   let rows = await all<{ key: string; value: string }>("SELECT key, value FROM settings");
   if ((rows.find((r) => r.key === "templates_version")?.value || "1") !== TEMPLATES_VERSION) {
-    for (const k of TEMPLATE_KEYS) await run("DELETE FROM settings WHERE key = ?", [k]);
+    // The wording being replaced is kept under "before_6_<name>", so nothing Anthony typed is lost.
+    for (const k of TEMPLATE_KEYS) {
+      await run("INSERT OR IGNORE INTO settings (key, value) SELECT ?, value FROM settings WHERE key = ?", [`before_${TEMPLATES_VERSION}_${k}`, k]);
+      await run("DELETE FROM settings WHERE key = ?", [k]);
+    }
     // Old defaults that were replaced: drop them so the new ones apply (anything you edited stays).
     await run("DELETE FROM settings WHERE key = 'my_area' AND value = 'New Jersey'");
     await run("DELETE FROM settings WHERE key = 'towns' AND value IN (?, ?)", [
