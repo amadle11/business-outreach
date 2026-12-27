@@ -3,6 +3,7 @@ import { emailOwner } from "./audit";
 import { checkEmail, cleanEmail, SEEN_ON_SITE } from "./email-gate";
 import { LEAN, PASS_SCORE, readySplit } from "./ready";
 import { randomToken, slugify } from "./ids";
+import { IS_SITE } from "./tracks";
 import type { Print } from "./uniqueness";
 import { emailTakenBy } from "./businesses";
 import { ensurePhotos } from "./places";
@@ -38,12 +39,12 @@ export async function pendingJobs(onlyId: number | null, buildLimit: number) {
   );
   if (buildLimit > 0) await holdTwins(onlyId);
   const builds = await all<Business>(
-    `SELECT * FROM businesses WHERE status='queued' ${only} ORDER BY updated_at, id LIMIT ?`,
+    `SELECT * FROM businesses WHERE status='queued' AND ${IS_SITE} ${only} ORDER BY updated_at, id LIMIT ?`,
     [buildLimit],
   );
   // Built samples that haven't been through the quality check yet.
   const qa = await all<Business>(
-    `SELECT * FROM businesses WHERE status='approved' AND qa_status IS NULL AND custom_html IS NOT NULL AND is_sample=0 ${only} ORDER BY id LIMIT 10`,
+    `SELECT * FROM businesses WHERE status='approved' AND qa_status IS NULL AND custom_html IS NOT NULL AND is_sample=0 AND ${IS_SITE} ${only} ORDER BY id LIMIT 10`,
   );
   // Leads with a website but no email: the worker reads their site in a real browser (pages built by scripts,
   // contact pages, hidden addresses). Built samples first, then the newest leads; each one again after 14 days.
@@ -146,7 +147,7 @@ export async function saveRevision(id: number, html: string, notes: string) {
 /** Put every held-back sample back in line for a new build (after the builder or the check was fixed). */
 export async function requeueHeld() {
   const rows = await all<{ id: number; name: string }>(
-    "SELECT id, name FROM businesses WHERE status='approved' AND qa_status='failed' AND is_sample=0 AND email IS NOT NULL",
+    "SELECT id, name FROM businesses WHERE status='approved' AND qa_status='failed' AND is_sample=0 AND email IS NOT NULL AND tracks LIKE 'sites%'",
   );
   await batch(
     rows.flatMap((b) => [
@@ -183,7 +184,7 @@ export async function resetSamples() {
 /** Queue chosen leads for a build. */
 export async function queueBuilds(ids: number[]) {
   if (!ids.length) return [];
-  const rows = await all<{ id: number; name: string }>(`SELECT id, name FROM businesses WHERE status='new' AND is_sample=0 AND id IN (${ids.map(() => "?").join(",")})`, ids);
+  const rows = await all<{ id: number; name: string }>(`SELECT id, name FROM businesses WHERE status='new' AND is_sample=0 AND email IS NOT NULL AND ${IS_SITE} AND id IN (${ids.map(() => "?").join(",")})`, ids);
   await batch(
     rows.flatMap((b) => [
       { sql: "UPDATE businesses SET status='queued', build_attempts=0, build_error=NULL, updated_at=datetime('now') WHERE id=?", args: [b.id] },
@@ -230,6 +231,8 @@ export async function report(names: string[] = []) {
          FROM businesses WHERE email IS NULL AND is_sample=0 AND status IN ('new','queued','approved') GROUP BY 1, 2 ORDER BY status, n DESC`,
     ),
     lookup: found.map((b) => ({ id: b.id, name: b.name, status: b.status, isSample: !!b.is_sample, category: b.category, city: b.city, hasEmail: !!b.email, custom: !!b.custom_html, qa: b.qa_status, updated: b.updated_at, ...emailInfo(b) })),
+    // A lead that fits two tracks counts in both.
+    byTrack: await all("SELECT tracks, status, count(*) AS n, sum(email IS NOT NULL) AS withEmail FROM businesses WHERE is_sample=0 AND status NOT IN ('modern_site','checking') GROUP BY 1, 2 ORDER BY 1, 3 DESC"),
     byStatus: await all("SELECT status, count(*) AS n, sum(email IS NOT NULL) AS withEmail FROM businesses WHERE is_sample=0 GROUP BY status ORDER BY n DESC"),
     batches: await all(
       `SELECT b.id, b.created_at, b.summary, sum(x.status='new') AS ready, sum(x.status!='modern_site' AND x.status!='checking') AS kept,
@@ -246,7 +249,7 @@ export async function report(names: string[] = []) {
     checks: await all(
       "SELECT e.business_id, b.name, e.created_at, e.detail FROM events e JOIN businesses b ON b.id=e.business_id WHERE e.type='qa' ORDER BY e.id DESC LIMIT 40",
     ),
-    settings: await all("SELECT key, value FROM settings WHERE key IN ('autopilot','live_sending','daily_builds','lead_types','weekly_lead_cap','outreach_mode','last_brief_date','last_weekly_done')"),
+    settings: await all("SELECT key, value FROM settings WHERE key IN ('autopilot','live_sending','lead_types','weekly_lead_cap','ops_lane','last_weekly_done','last_pick_date')"),
   };
 }
 
@@ -285,4 +288,16 @@ export async function saveQa(id: number, pass: boolean, notes: string, score: nu
   }
   const issue = ok ? await checkEmail(b) : null;
   if (issue) await logEvent(id, "qa", `Can't be sent yet: ${issue.reason}`);
+}
+
+/** A demo Anthony sent back was changed by hand: it returns to the batch with what changed, and needs a new yes. */
+export async function demoReady(id: number, changed: string) {
+  const b = await one<Business>(`SELECT * FROM businesses WHERE id=? AND status='queued' AND NOT ${IS_SITE}`, [id]);
+  if (!b) return false;
+  await batch([
+    { sql: "UPDATE redesigns SET done_at=datetime('now'), changed=? WHERE business_id=? AND done_at IS NULL", args: [changed.slice(0, 600), id] },
+    { sql: "UPDATE businesses SET status='approved', redesign_note=NULL, ok_to_send=0, updated_at=datetime('now') WHERE id=?", args: [id] },
+    eventStmt(id, "redesign", `Demo changed. ${changed.slice(0, 600)}`),
+  ]);
+  return true;
 }

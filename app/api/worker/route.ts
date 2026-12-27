@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { cronAuthorized } from "@/lib/cron";
-import { before, currentRules, failBuild, pendingJobs, queueBuilds, report, requeueHeld, resetSamples, samplePrints, saveBuild, saveEmail, saveQa, saveRevision, saveShot, WORKER_API } from "@/lib/worker-jobs";
+import { before, currentRules, demoReady, failBuild, pendingJobs, queueBuilds, report, requeueHeld, resetSamples, samplePrints, saveBuild, saveEmail, saveQa, saveRevision, saveShot, WORKER_API } from "@/lib/worker-jobs";
 
 import type { Print } from "@/lib/uniqueness";
 
@@ -29,10 +29,12 @@ export async function POST(req: Request) {
     | { type: "requeue_held" }
     | { type: "reset_samples"; confirm: "delete every sample" }
     | { type: "queue"; ids: number[] }
+    | { type: "demo_ready"; id: number; changed: string }
     | { type: "qa"; id: number; pass: boolean; notes: string; score?: number | null; print?: Print | null; changed?: string | null }
     | { type: "email"; id: number; email: string | null; note: string };
   if (body.type === "requeue_held") return NextResponse.json({ queued: await requeueHeld() });
   if (body.type === "queue") return NextResponse.json({ queued: await queueBuilds(body.ids) });
+  if (body.type === "demo_ready") return NextResponse.json({ ok: await demoReady(body.id, body.changed) });
   if (body.type === "reset_samples") {
     if (body.confirm !== "delete every sample") return NextResponse.json({ error: "not confirmed" }, { status: 400 });
     return NextResponse.json(await resetSamples());

@@ -10,13 +10,13 @@ on:
     - cron: "17 10-20 * * 1-5" # Weekdays, hourly from 5:17 AM Eastern: find new leads (first success that day wins)
     - cron: "43 12 * * *" # Daily 12:43 UTC = 7:43 AM Eastern: check Gmail, the week's batch, follow-ups
     - cron: "13 14 * * 1-5" # Weekdays 14:13 UTC = 9:13 AM Eastern: send what you approved (the app sends nothing before Jan 5, 2027)
-    - cron: "29 11-23,0-3 * * *" # Hourly 7 AM-11 PM Eastern: screenshots + build approved homepages (skips fast if nothing to do)
+    - cron: "29 11-23,0-3 * * *" # Hourly 7 AM-11 PM Eastern: screenshots + build the week's website samples (skips fast if nothing to do)
   workflow_dispatch:
     inputs:
       job:
         description: "Which job to run"
         type: choice
-        options: [weekly, daily, send, replies, recheck, worker, report, health, rebuild-held, resend-brief, check-designs, reset-samples, publish-designs, score-designs, queue]
+        options: [weekly, daily, send, replies, recheck, worker, report, health, rebuild-held, batch, check-designs, reset-samples, publish-designs, score-designs, queue]
         default: daily
       names:
         description: "report: business names to look up, separated by |. publish-designs and score-designs: sample folder names, separated by commas (blank is all)"
@@ -106,18 +106,19 @@ jobs:
         run: |
           curl -sS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/daily?part=replies"; echo
 
-  resend-brief:
-    # Sends the brief to you now, whatever the day.
-    if: inputs.job == 'resend-brief'
+  batch:
+    # Picks the week's batch now, with Autopilot off: about five leads with an email address, Systems and Automations first.
+    # Website samples in it get built by the next worker run, which costs a little API money. Nothing is emailed.
+    if: inputs.job == 'batch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Send the brief again
+      - name: Pick the batch
         env:
           APP_URL: ${{ secrets.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          curl -sS --fail-with-body --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/daily?part=resend"
+          curl -sS --fail-with-body --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/daily?part=batch"
 
   health:
     # Opens every signed-in page on the live app and says if it loads, then prints the last crashes. No contact details.
@@ -131,9 +132,13 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           bad=0; get() { curl -sS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL$1"; echo; }
-          for i in 1 2 3; do for p in / /pipeline '/pipeline?stage=recommended' '/pipeline?stage=building' '/pipeline?stage=ready' '/pipeline?stage=reached' /calls /settings /batch /leads/332; do
+          for i in 1 2 3; do for p in / /leads '/leads?show=open' '/leads?show=batch' '/leads?show=sent' '/leads?show=parked' /settings /leads/332; do
             out=$(get "/api/cron/health?page=$(printf %s "$p" | sed 's/?/%3F/;s/=/%3D/')"); echo "$out" | cut -c1-300; echo "$out" | grep -q '"ok":true' || bad=1
           done; done
+          # The public files: demos, offer sheet and the page chat.
+          for p in /demo/systems/ /demo/automations/ /demo/reviews/ /offer/ /widget/chat.js; do
+            code=$(curl -sSL -o /dev/null -w '%{http_code}' --max-time 30 "$APP_URL$p"); echo "$p $code"; [ "$code" = 200 ] || bad=1
+          done
           echo "Last crashes:"; get /api/cron/errors | python3 -m json.tool
           exit $bad
 
@@ -250,7 +255,7 @@ jobs:
           curl -sS --fail-with-body --max-time 60 -X POST -H "Authorization: Bearer $CRON_SECRET" -H "content-type: application/json" -d "$body" "$APP_URL/api/worker"
 
   worker:
-    # Also runs right after the Monday search so new recommendations get screenshots.
+    # Also runs right after the Monday search so new leads get screenshots.
     needs: [weekly]
     if: always() && (github.event.schedule == '29 11-23,0-3 * * *' || github.event.schedule == '17 10-20 * * 1-5' || inputs.job == 'worker' || inputs.job == 'recheck' || inputs.job == 'rebuild-held')
     runs-on: ubuntu-latest

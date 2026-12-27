@@ -31,7 +31,8 @@ export type NewBusiness = {
   lng?: number | null;
   business_status?: string | null;
   search_query?: string | null;
-  lead_type?: "no_site" | "outdated";
+  lead_type?: "no_site" | "outdated" | "has_site";
+  tracks?: string;
   status?: string;
 };
 
@@ -41,8 +42,8 @@ export async function insertBusiness(b: NewBusiness): Promise<number> {
   const r = await run(
     `INSERT INTO businesses (place_id, batch_id, is_sample, name, category, primary_type, types, profile,
       address, street, city, state, zip, phone, email, socials, listed_website, hours, rating, review_count,
-      reviews, photos, maps_url, lat, lng, business_status, search_query, slug, token, lead_type, status)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      reviews, photos, maps_url, lat, lng, business_status, search_query, slug, token, lead_type, tracks, status)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       b.place_id ?? null,
       b.batch_id ?? null,
@@ -74,6 +75,7 @@ export async function insertBusiness(b: NewBusiness): Promise<number> {
       slug,
       token,
       b.lead_type ?? "no_site",
+      b.tracks ?? "sites",
       b.status ?? "new",
     ],
   );
@@ -130,22 +132,4 @@ export async function suppress(b: Pick<Business, "email" | "place_id">) {
   for (const v of [b.email?.toLowerCase(), b.place_id]) {
     if (v) await run("INSERT OR IGNORE INTO suppression (value) VALUES (?)", [v]);
   }
-}
-
-export type Channel = "email" | "postcard" | "call" | "none";
-
-/**
- * How a lead gets reached, based on Settings → outreach mode:
- *  "call"      email if we have one, otherwise your call list
- *  "postcard"  email if we have one, otherwise a postcard (or the call list if there's no full address)
- *  "call_all"  everyone goes on your call list
- */
-export function channelFor(b: Business, mode: string): Channel {
-  const hasEmail = !!b.email && /.+@.+\..+/.test(b.email);
-  const mailable = !!(b.street && b.city && b.state && b.zip);
-  if (mode !== "call_all" && hasEmail) return "email";
-  if (mode === "postcard" && mailable) return "postcard";
-  if (b.phone) return "call";
-  if (mailable) return "postcard";
-  return "none";
 }

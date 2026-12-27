@@ -5,7 +5,7 @@ import { getSettings } from "./settings";
 import type { Business } from "./types";
 
 /**
- * Checks a few businesses' websites (status "checking"). Outdated ones move to the review screen;
+ * Checks a few businesses' websites (status "checking"). Outdated ones become leads;
  * ones that look fine are set aside as "modern_site". Call repeatedly while it returns more: true.
  */
 const FILLER = /\b(the|and|of|llc|inc|co|restaurant|bar|grill|cafe|café|bistro|pizzeria|pizza|deli|bakery|shop|barbershop|barber|salon|market|store|services?|company|nj)\b/g;
@@ -66,7 +66,9 @@ export async function checkPendingSites(limit = 4): Promise<{ checked: number; o
     // Must have a clear, major problem (not just small stuff adding up) and clear the score bar.
     // The same address on two businesses belongs to neither for sure: leave it for a person to confirm.
     const email = a?.emails[0] && !(await emailTakenBy(a.emails[0], b.id)) ? a.emails[0] : null;
-    const keep = !!a && !a.skipped && a.major && score >= min;
+    // Systems and Automations leads don't need a bad website, just office work and an address to write to.
+    const ops = b.lead_type === "has_site";
+    const keep = ops || (!!a && !a.skipped && a.major && score >= min);
     await run(
       `UPDATE businesses SET status=?, site_score=?, site_issues=?, site_checked_at=datetime('now'),
          email=coalesce(email, ?), updated_at=datetime('now') WHERE id=?`,
@@ -77,7 +79,7 @@ export async function checkPendingSites(limit = 4): Promise<{ checked: number; o
       await logEvent(
         b.id,
         "found",
-        `Outdated website (score ${score}/100) found via "${b.search_query}"${email ? `. Email found: ${email}` : ""}`,
+        `${ops ? "Found" : `Outdated website (score ${score}/100) found`} via "${b.search_query}"${email ? `. Email found: ${email}` : ""}`,
         a,
       );
     }

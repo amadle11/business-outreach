@@ -7,11 +7,13 @@ const SAMPLES = [
   { name: "Wildwood Boat & Engine Repair", category: "Boat repair shop", profile: "auto", street: "3301 Park Blvd", city: "Wildwood", zip: "08260", email: "" },
   { name: "Franklin Ave Tailoring", category: "Tailor", profile: "retail", street: "245 Franklin Ave", city: "Nutley", zip: "07110", email: "franklintailor.sample@example.com" },
   { name: "Shore Point Plumbing & Heating", category: "Plumber", profile: "home", street: "17 W Pacific Ave", city: "Wildwood", zip: "08260", email: "" },
+  { name: "Shoreline Supply Co.", category: "Building supply store", profile: "retail", street: "40 Tilton Rd", city: "Egg Harbor Township", zip: "08234", email: "shoreline.supply.sample@example.com", tracks: "systems,automations" },
+  { name: "Hudson Ledger Accounting", category: "Accountant", profile: "retail", street: "88 Route 46", city: "Fairfield", zip: "07004", email: "hudson.ledger.sample@example.com", tracks: "automations,systems" },
   { name: "Paws on Passaic Grooming", category: "Pet groomer", profile: "pet", street: "101 Passaic Ave", city: "Nutley", zip: "07110", email: "" },
 ];
 
 export async function loadSamples() {
-  const b = await run("INSERT INTO batches (source, summary) VALUES ('sample', 'Sample leads for trying the tool')");
+  const b = await run("INSERT INTO batches (source, summary) VALUES ('sample', 'Sample leads for trying the app')");
   const batchId = Number(b.lastInsertRowid);
   for (const [i, s] of SAMPLES.entries()) {
     await insertBusiness({

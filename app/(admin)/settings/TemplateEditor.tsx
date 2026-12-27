@@ -2,106 +2,45 @@
 
 import { useState } from "react";
 
-type T = {
-  email_subject: string;
-  email_body: string;
-  followup_subject: string;
-  followup_body: string;
-  postcard_message: string;
-  call_script: string;
-  sms_message: string;
-  email_subject_outdated: string;
-  email_body_outdated: string;
-  call_script_outdated: string;
-};
-
 const SAMPLE = {
-  business_name: "Bay Avenue Barbers",
-  town: "Somers Point",
-  category: "barber shop",
-  preview_url: "https://your-site.netlify.app/p/bay-avenue-barbers-x1y2z",
-  current_site: "bayavenuebarbers.com",
-  site_issues: "- Not built for phones: on a phone the page shows up tiny and zoomed out\n- Footer still says © 2016, so it looks abandoned\n- No secure connection (https): Chrome shows \"Not secure\" next to the address",
+  business_name: "Bay Avenue Supply", town: "Somers Point", category: "building supply store", preview_url: "https://example.com/p/bay-avenue-supply", current_site: "bayavenuesupply.com",
+  local: "I grew up in Wildwood and my mom's in Somers Point",
+  site_issues: "• On a phone the page shows up tiny and zoomed out\n• Footer still says © 2016, so it looks abandoned",
 };
+const TABS = [
+  { k: "systems", label: "Systems", s: "email_subject_systems", b: "email_body_systems" },
+  { k: "automations", label: "Automations", s: "email_subject_automations", b: "email_body_automations" },
+  { k: "ops2", label: "Their follow up", s: "followup_subject_ops", b: "followup_body_ops" },
+  { k: "old", label: "Sites: old website", s: "email_subject_outdated", b: "email_body_outdated" },
+  { k: "none", label: "Sites: no website", s: "email_subject", b: "email_body" },
+  { k: "site2", label: "Sites follow up", s: "followup_subject", b: "followup_body" },
+] as const;
+export const WORDING_KEYS = TABS.flatMap((t) => [t.s, t.b]);
 
-function fill(t: string, v: Record<string, string>) {
-  return t.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k: string) => (k in v ? v[k] : `{{${k}}}`));
-}
+const fill = (t: string, v: Record<string, string>) => t.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k: string) => (k in v ? v[k] : `{{${k}}}`));
 
-export default function TemplateEditor({
-  initial,
-  settings,
-  followupEnabled,
-  followupDays,
-}: {
-  initial: T;
-  settings: Record<string, string>;
-  followupEnabled: boolean;
-  followupDays: string;
-}) {
-  const [t, setT] = useState<T>(initial);
-  const [tab, setTab] = useState<"email" | "outdated" | "followup" | "call" | "callOutdated" | "sms" | "postcard">("outdated");
+export default function TemplateEditor({ initial, settings, followupEnabled, followupDays }: { initial: Record<string, string>; settings: Record<string, string>; followupEnabled: boolean; followupDays: string }) {
+  const [t, setT] = useState(initial);
+  const [tab, setTab] = useState<(typeof TABS)[number]["k"]>("systems");
   const v = { ...SAMPLE, ...settings };
-  const set = (k: keyof T) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setT({ ...t, [k]: e.target.value });
-
+  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setT({ ...t, [k]: e.target.value });
   return (
     <div className="stack">
-      <div className="row gap tabs">
-        <button type="button" className={tab === "outdated" ? "tab on" : "tab"} onClick={() => setTab("outdated")}>Email: outdated site</button>
-        <button type="button" className={tab === "email" ? "tab on" : "tab"} onClick={() => setTab("email")}>Email: no website</button>
-        <button type="button" className={tab === "followup" ? "tab on" : "tab"} onClick={() => setTab("followup")}>Follow-up email</button>
-        <button type="button" className={tab === "callOutdated" ? "tab on" : "tab"} onClick={() => setTab("callOutdated")}>Call: outdated site</button>
-        <button type="button" className={tab === "call" ? "tab on" : "tab"} onClick={() => setTab("call")}>Call: no website</button>
-        <button type="button" className={tab === "sms" ? "tab on" : "tab"} onClick={() => setTab("sms")}>Text message</button>
-        <button type="button" className={tab === "postcard" ? "tab on" : "tab"} onClick={() => setTab("postcard")}>Postcard back</button>
+      <div className="row wrap tabs" role="group" aria-label="Which email">
+        {TABS.map((x) => <button key={x.k} type="button" aria-pressed={tab === x.k} className={tab === x.k ? "tab on" : "tab"} onClick={() => setTab(x.k)}>{x.label}</button>)}
       </div>
-      <div className="grid2">
-        <div className="stack">
-          {/* All fields stay mounted so every template is saved together. */}
-          <div style={{ display: tab === "outdated" ? "block" : "none" }} className="stack">
-            <label>Subject <input name="email_subject_outdated" value={t.email_subject_outdated} onChange={set("email_subject_outdated")} /></label>
-            <label>Body <textarea name="email_body_outdated" rows={18} value={t.email_body_outdated} onChange={set("email_body_outdated")} /></label>
+      {/* Every field stays in the form so saving one tab saves them all. */}
+      {TABS.map((x) => (
+        <div key={x.k} className="grid2" hidden={tab !== x.k} style={tab !== x.k ? { display: "none" } : undefined}>
+          <div className="form">
+            <label>Subject <input name={x.s} value={t[x.s]} onChange={set(x.s)} /></label>
+            <label>Body <textarea name={x.b} rows={20} value={t[x.b]} onChange={set(x.b)} /></label>
           </div>
-          <div style={{ display: tab === "callOutdated" ? "block" : "none" }} className="stack">
-            <label>What to say on the phone (only you see this) <textarea name="call_script_outdated" rows={14} value={t.call_script_outdated} onChange={set("call_script_outdated")} /></label>
-          </div>
-          <div style={{ display: tab === "email" ? "block" : "none" }} className="stack">
-            <label>Subject <input name="email_subject" value={t.email_subject} onChange={set("email_subject")} /></label>
-            <label>Body <textarea name="email_body" rows={18} value={t.email_body} onChange={set("email_body")} /></label>
-          </div>
-          <div style={{ display: tab === "followup" ? "block" : "none" }} className="stack">
-            <label className="row gap check">
-              <input type="checkbox" name="followup_enabled" defaultChecked={followupEnabled} />
-              Automatically send one follow-up if they haven&apos;t replied after
-              <input name="followup_days" defaultValue={followupDays} style={{ width: 50 }} /> days
-            </label>
-            <label>Subject <input name="followup_subject" value={t.followup_subject} onChange={set("followup_subject")} /></label>
-            <label>Body <textarea name="followup_body" rows={12} value={t.followup_body} onChange={set("followup_body")} /></label>
-          </div>
-          <div style={{ display: tab === "call" ? "block" : "none" }} className="stack">
-            <label>What to say on the phone (only you see this) <textarea name="call_script" rows={14} value={t.call_script} onChange={set("call_script")} /></label>
-          </div>
-          <div style={{ display: tab === "sms" ? "block" : "none" }} className="stack">
-            <label>Text you send with their sample link <textarea name="sms_message" rows={8} value={t.sms_message} onChange={set("sms_message")} /></label>
-          </div>
-          <div style={{ display: tab === "postcard" ? "block" : "none" }} className="stack">
-            <label>
-              Message (keep it short, it has to fit on half a 6×9 card)
-              <textarea name="postcard_message" rows={12} value={t.postcard_message} onChange={set("postcard_message")} />
-            </label>
-            <span className={`small ${t.postcard_message.length > 650 ? "err" : "muted"}`}>{t.postcard_message.length} / ~650 characters</span>
-          </div>
+          <div className="preview-mail"><b>{fill(t[x.s], v)}</b><pre className="emailpre" style={{ marginTop: 10 }}>{fill(t[x.b], v)}</pre></div>
         </div>
-        <div className="preview-mail">
-          <div className="muted small">Preview for a sample business</div>
-          {(tab === "email" || tab === "outdated" || tab === "followup") && (
-            <p><b>Subject:</b> {fill({ email: t.email_subject, outdated: t.email_subject_outdated, followup: t.followup_subject }[tab], v)}</p>
-          )}
-          <pre className="emailpre">
-            {fill({ email: t.email_body, outdated: t.email_body_outdated, followup: t.followup_body, call: t.call_script, callOutdated: t.call_script_outdated, sms: t.sms_message, postcard: t.postcard_message }[tab], v)}
-          </pre>
-        </div>
-      </div>
+      ))}
+      <label className="row gap check"><input type="checkbox" name="followup_enabled" defaultChecked={followupEnabled} /><span>Send one follow up by itself if nobody answers after</span>
+        <input type="number" name="followup_days" min="2" max="30" defaultValue={followupDays} style={{ width: 76 }} aria-label="Days before the follow up" /><span>days</span></label>
     </div>
   );
 }

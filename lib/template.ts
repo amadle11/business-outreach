@@ -22,13 +22,11 @@ export function vars(b: Business, s: Settings, source = "email"): Record<string,
     my_phone: s.my_phone,
     my_area: s.my_area,
     local: localLine(b, s),
-    my_email: s.my_email || process.env.GMAIL_ADDRESS || "",
-    site_price: s.site_price,
-    hosting_price: s.hosting_price,
+    my_email: process.env.GMAIL_ADDRESS || "",
     current_site: (b.listed_website || "").replace(/^https?:\/\//, "").replace(/\/$/, ""),
     site_issues: parseJson<string[]>(b.site_issues, [])
       .slice(0, 3)
-      .map((i) => `- ${i}`)
+      .map((i) => `• ${i}`)
       .join("\n"),
   };
 }
@@ -41,10 +39,10 @@ export const PLACEHOLDERS = [
   ["business_name", "The business's name"],
   ["town", "Town the business is in"],
   ["category", "Business type, e.g. barber shop"],
-  ["preview_url", "Link to their sample site"],
+  ["preview_url", "Link to their sample or demo"],
   ["my_name", "Your name (Settings)"],
   ["my_phone", "Your phone (Settings)"],
-  ["my_email", "Your email (Settings, or your Gmail)"],
+  ["my_email", "Your Gmail"],
   ["my_area", "Where you're from (Settings)"],
   ["local", "Your local line, picked by the business's town (Settings)"],
   ["current_site", "Their current website (outdated-site leads)"],

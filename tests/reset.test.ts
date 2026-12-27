@@ -23,14 +23,13 @@ test("a personal mailbox counts only once it was seen on their site or you confi
   assert.equal(emailIssue({ ...b, email_confirmed: 1 }), null);
 });
 
-test("reset deletes every sample, keeps every lead, and ends old links; Approve all takes only what passed", async () => {
+test("reset deletes every sample, keeps every lead, and ends old links; only what passed can be approved", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "reset-"));
   Object.assign(process.env, { DATABASE_URL: `file:${dir}/t.db`, CRON_SECRET: "x", APP_URL: "https://example.test", GMAIL_ADDRESS: "me@example.test", GMAIL_APP_PASSWORD: "x" });
   const { run, all, one } = await import("../lib/db");
   const { insertBusiness, getBySlug } = await import("../lib/businesses");
   const { resetSamples, saveBuild, saveQa, saveShot } = await import("../lib/worker-jobs");
-  const { decisionLink, checkDecision, approveAllLink, checkApproveAll } = await import("../lib/sign");
-  const { readySplit, approveAll } = await import("../lib/ready");
+  const { readySplit } = await import("../lib/ready");
   type B = import("../lib/types").Business;
 
   const add = async (name: string, email: string | null, status = "approved") => {
@@ -47,9 +46,6 @@ test("reset deletes every sample, keeps every lead, and ends old links; Approve 
   const sentTo = await add("Already Contacted", "hi@alreadycontacted.example");
   await run("UPDATE businesses SET status='contacted' WHERE id=?", [sentTo]);
   const old = (await one<B>("SELECT * FROM businesses WHERE id=?", [a]))!;
-  const link = new URL(decisionLink("https://example.test", old, "approve"));
-  const good = (b: B | null) => checkDecision(b, "approve", Number(link.searchParams.get("exp")), link.searchParams.get("sig")!);
-  assert.equal(good(old), true);
 
   const contact = "SELECT id, name, email, phone, city, notes FROM businesses ORDER BY id";
   const before = await all(contact);
@@ -60,7 +56,6 @@ test("reset deletes every sample, keeps every lead, and ends old links; Approve 
   assert.deepEqual([now.status, now.custom_html, now.qa_status, now.ok_to_send], ["new", null, null, 0]);
   assert.equal(await getBySlug(old.slug), null);
   assert.equal((await one<{ n: number }>("SELECT count(*) AS n FROM shots WHERE business_id=?", [a]))!.n, 0);
-  assert.equal(good(now), false);
   assert.equal((await one<B>("SELECT * FROM businesses WHERE id=?", [sentTo]))!.custom_html, "<old>");
 
   // Rebuilt: a new link works, the old one still doesn't.
@@ -69,7 +64,6 @@ test("reset deletes every sample, keeps every lead, and ends old links; Approve 
   assert.equal((await one<B>("SELECT * FROM businesses WHERE id=?", [a]))!.qa_status, "failed", "7 is below the bar even if marked as a pass");
   await saveBuild(a, "<new>", "n", "brief", true);
   await saveQa(a, true, "Score 9/10", 9);
-  assert.equal(good(await one<B>("SELECT * FROM businesses WHERE id=?", [a])), false);
 
   const wrong = await add("Harbor Diner", "orders@centennialwine.example");
   const none = await add("Corner Bakery", null);
@@ -77,12 +71,44 @@ test("reset deletes every sample, keeps every lead, and ends old links; Approve 
   const split = await readySplit();
   assert.deepEqual(split.go.map((b) => b.id), [a]);
   assert.deepEqual(split.out.map((o) => o.b.id).sort(), [wrong, none].sort());
-  const res = await approveAll("test", 0); // 0 per call: approves, sends nothing
-  assert.deepEqual(res.approved, ["Harbor Painting"]);
-  assert.equal(res.left.length, 2);
+  const { approveSample } = await import("../lib/decide");
+  assert.deepEqual([(await approveSample(a, "test")).ok, (await approveSample(wrong, "test")).ok, (await approveSample(none, "test")).ok], [true, false, false]);
   assert.deepEqual((await all<{ id: number }>("SELECT id FROM businesses WHERE ok_to_send=1")).map((x) => x.id), [a]);
+  assert.match(split.out.find((o) => o.b.id === wrong)!.issue.reason, /centennialwine\.example looks like another business's address/);
+});
 
-  const all1 = new URL(approveAllLink("https://example.test"));
-  assert.equal(checkApproveAll(Number(all1.searchParams.get("exp")), all1.searchParams.get("sig")!), true);
-  assert.equal(checkApproveAll(Number(all1.searchParams.get("exp")) + 1, all1.searchParams.get("sig")!), false);
+test("one address on two leads is not saved twice, and both stay out", async () => {
+  const { run, all } = await import("../lib/db");
+  const { insertBusiness } = await import("../lib/businesses");
+  const { saveEmail, report } = await import("../lib/worker-jobs");
+  const { readySplit } = await import("../lib/ready");
+  await run("DELETE FROM businesses");
+  const a = await insertBusiness({ name: "Corner Deli", profile: "home", status: "approved" });
+  const b = await insertBusiness({ name: "Harbor Diner", profile: "home", status: "approved" });
+  await run("UPDATE businesses SET qa_status='passed', qa_score=8, custom_html='<x>'");
+  await saveEmail(a, "someone@gmail.com", "on their website");
+  await saveEmail(b, "Someone@gmail.com", "on their website");
+  const rows = await all<{ email: string | null; email_note: string }>("SELECT email, email_note FROM businesses ORDER BY id");
+  assert.deepEqual(rows.map((r) => r.email), ["someone@gmail.com", null]);
+  assert.match(rows[1].email_note, /already on another lead \(Corner Deli\)/);
+  assert.deepEqual((await readySplit()).go.map((x) => x.id), [a]);
+  await run("UPDATE businesses SET email='someone@gmail.com', email_note='on their website' WHERE id=?", [b]); // saved before this check existed
+  const s = await readySplit();
+  assert.equal(s.go.length, 0);
+  assert.match(s.out[0].issue.reason, /has the same address/);
+  await saveEmail(a, "other@else.example", "on their website"); // never replaces an address
+  assert.equal((await all<{ email: string }>("SELECT email FROM businesses WHERE id=?", [a]))[0].email, "someone@gmail.com");
+  assert.doesNotMatch(JSON.stringify(await report(["corner"])), /someone@/, "GitHub's logs never show an address");
+});
+
+test("held-back samples can be queued again, and a lead without an address can't be", async () => {
+  const { run } = await import("../lib/db");
+  const { insertBusiness } = await import("../lib/businesses");
+  const { queueBuilds, requeueHeld } = await import("../lib/worker-jobs");
+  await run("DELETE FROM businesses");
+  const a = await insertBusiness({ name: "Old Stuck Sample", profile: "home", email: "hi@oldstuck.example", status: "approved" });
+  await run("UPDATE businesses SET custom_html='<x>', qa_status='failed', qa_notes='Score 4/10' WHERE id=?", [a]);
+  assert.deepEqual(await requeueHeld(), ["Old Stuck Sample"]);
+  const parked = await insertBusiness({ name: "Parked", profile: "home" });
+  assert.deepEqual(await queueBuilds([parked]), []);
 });

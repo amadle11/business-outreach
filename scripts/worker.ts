@@ -1,7 +1,7 @@
 /**
- * Background worker, run by GitHub Actions (it needs a real browser and can take minutes, which Netlify can't do).
+ * Background worker, run by GitHub Actions (it needs a real browser and can take minutes, which the app's host can't do).
  *
- * 1. Screenshots: for every recommended "outdated site" lead, saves what their current site looks like.
+ * 1. Screenshots: for every "outdated site" lead, saves what their current site looks like.
  * 2. Email finder: reads leads' own sites in a real browser for an address, and checks addresses already saved.
  * 3. Builds: every sample starts from its own one-line design brief (fonts, palette, sections, photo plan), written
  *    knowing what the other samples already use. There is no template and no stand-in design.
@@ -26,7 +26,7 @@ import { brandClash, photoKey, sameOrder, type Other, type Print } from "../lib/
 import { bestEmail, contactLinks, extractEmails, looksHacked, onSharedSite } from "../lib/audit";
 import { textOf, wrongTrade } from "../lib/trade";
 
-const APP_URL = (process.env.APP_URL || "https://anthony-builds.netlify.app").replace(/\/$/, "");
+const APP_URL = (process.env.APP_URL || "https://anthony-builds.amadle11.workers.dev").replace(/\/$/, "");
 const CHROME = process.env.CHROME_PATH || "/usr/bin/google-chrome";
 const ONLY_ID = process.env.ONLY_ID ? Number(process.env.ONLY_ID) : null;
 const BUILD_LIMIT = Number(process.env.BUILD_LIMIT || 6);

@@ -36,13 +36,11 @@ const EV: Record<string, string> = {
   email_sent: ICONS.mail,
   followup_sent: ICONS.refresh,
   test_send: ICONS.mail,
-  postcard_sent: ICONS.mail,
-  scan: ICONS.eye,
   view: ICONS.eye,
   reply: "M4 5h16v11H8l-4 4z",
   you_replied: ICONS.check,
   handled: ICONS.check,
-  call: ICONS.calls,
+  review_drafts: ICONS.reply,
   edit: "M4 20h4L19 9l-4-4L4 16zM14 6l4 4",
   bounce: "M12 4l9 16H3zM12 10v4M12 17v.5",
   error: "M12 4l9 16H3zM12 10v4M12 17v.5",
@@ -53,7 +51,7 @@ const EV: Record<string, string> = {
 
 /** Small round icon for an activity-feed event. */
 export function EventIcon({ type }: { type: string }) {
-  const tone = ["reply", "view", "scan"].includes(type) ? "good" : ["bounce", "error", "unsubscribe"].includes(type) ? "bad" : "";
+  const tone = ["reply", "view"].includes(type) ? "good" : ["bounce", "error", "unsubscribe"].includes(type) ? "bad" : "";
   return (
     <span className={`ico ${tone}`}>
       <Icon d={EV[type] ?? ICONS.check} size={13} />

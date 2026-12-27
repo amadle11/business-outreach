@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BUNDLES, SERVICES } from "@/lib/offer";
 
+type Chat = { mount: (d: Document, o: object) => { open: () => void } };
 type Look = { accent: string; on: string; display: string | null; body: string | null };
 
 /** The sample at full height with the offer under it. The sample itself is never touched. */
@@ -42,11 +43,26 @@ export default function Sample({ html, name, short, note, look, tel, phone, me }
     setOpen(i);
     if (bundle === 1 && !picked.includes(i)) setPicked([picked[1], i]);
   };
+  // Always On Chat, for real: it reads this sample's own words and answers from nothing else (public/widget/chat.js).
+  const tryChat = async () => {
+    const w = window as unknown as { AskThisPage?: Chat };
+    if (!w.AskThisPage)
+      await new Promise<void>((ok, no) => {
+        const el = Object.assign(document.createElement("script"), { src: "/widget/chat.js", onload: () => ok(), onerror: () => no(new Error("chat")) });
+        document.head.appendChild(el);
+      }).catch(() => {});
+    const d = frame.current?.contentDocument;
+    if (!w.AskThisPage || !d?.body) return;
+    w.AskThisPage.mount(d, { name: short, color: look.accent, on: look.on }).open();
+    scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
   const s = SERVICES[open];
   const example = (cls: string) => (
     <div className={`ab-ex ${cls}`}>
       <small>Example</small>
       <div key={s.key}>{s.example.map((m, i) => <p key={i} className={m.who} style={{ animationDelay: `${0.12 + i * 0.5}s` }}>{m.text.replace("{name}", short)}</p>)}</div>
+      {s.key === "chat" && <button className="ab-try" onClick={tryChat}>Try it on the sample above</button>}
+      {s.key === "reviews" && <a className="ab-try" href="/demo/reviews/" target="_blank" rel="noreferrer">Try the reviews demo</a>}
     </div>
   );
   const fam = [look.display, look.body].filter((x, i, a) => x && a.indexOf(x) === i).map((x) => `family=${encodeURIComponent(x!)}`).join("&");
@@ -60,11 +76,11 @@ export default function Sample({ html, name, short, note, look, tel, phone, me }
         <button onClick={go}>What comes with it</button>
       </div>
       <iframe ref={frame} data-custom-site="" /* how the quality check finds this frame (lib/capture.ts) */ srcDoc={html} title={name} />
-      <button className={`ab-next ${atEnd && !seen ? "on" : ""}`} onClick={go} tabIndex={atEnd && !seen ? 0 : -1}>Next: what keeps it working for you</button>
+      <button className={`ab-next ${atEnd && !seen ? "on" : ""}`} onClick={go} tabIndex={atEnd && !seen ? 0 : -1}>Next: what comes with it</button>
 
       <section ref={offer} className={`ab-offer ${seen ? "in" : ""}`} aria-labelledby="ab-h">
         <div className="ab-w">
-          <h2 id="ab-h">We build your website. Then the AI keeps it working for you.</h2>
+          <h2 id="ab-h">Start with the website. Then let it do some of the work.</h2>
           <div className="ab-tabs" role="group" aria-label="Packages" style={{ "--i": bundle } as React.CSSProperties}>
             {BUNDLES.map((b, i) => <button key={b.key} aria-pressed={bundle === i} onClick={() => setBundle(i)}>{b.name}</button>)}
           </div>
@@ -81,7 +97,12 @@ export default function Sample({ html, name, short, note, look, tel, phone, me }
             </ul>
             {example("side")}
           </div>
-          <p className="ab-foot">The add-ons are monthly. Start with the website and add one when it would help. {tel ? <>Call or text {me} at <a href={`tel:${tel}`}>{phone}</a>.</> : <>Reply to {me}&apos;s message to talk it over.</>}</p>
+          <div className="ab-ops">
+            <h3>What about the work behind the counter?</h3>
+            <p>That&apos;s most of what I build. Your data sources connected, invoices tracked, weekly reports that put themselves together, and the stuff somebody still does by hand every week. With AI where it helps, or without any.</p>
+            <div><a href="/demo/systems/" target="_blank" rel="noreferrer">Try a working tool</a><a href="/demo/automations/" target="_blank" rel="noreferrer">Watch a report make itself</a><a href="/offer/" target="_blank" rel="noreferrer">Questions and who I am</a></div>
+          </div>
+          <p className="ab-foot">The extras are monthly. Start with the website and add one when it would help. {tel ? <>Call or text {me} at <a href={`tel:${tel}`}>{phone}</a>.</> : <>Reply to {me}&apos;s message to talk it over.</>}</p>
         </div>
       </section>
     </div>
@@ -111,6 +132,8 @@ const CSS = `
 .ab-ex{min-height:330px;padding:26px 24px 30px;border-radius:30px;background:#141414;color:#fff;box-shadow:0 30px 60px -20px color-mix(in srgb,var(--a) 45%,#0006)}.ab-ex small{font-size:14px;opacity:.65}
 .ab-ex p{width:fit-content;max-width:88%;margin:14px 0 0;padding:12px 16px;border-radius:20px;animation:ab-up .5s cubic-bezier(.2,.9,.2,1) both}.ab-ex .them{background:#ffffff1f;border-bottom-left-radius:6px}.ab-ex .you{margin-left:auto;background:var(--a);color:var(--on);border-bottom-right-radius:6px}.ab-ex .note{margin:22px auto 8px;padding:0;font-size:15px;opacity:.75}
 .ab-ex.under{display:none}.ab-bar i{font-style:normal}.ab .slim{display:none}
+.ab-try{display:inline-flex;align-items:center;min-height:46px;margin-top:22px;padding:0 20px;border:0;border-radius:99px;background:#fff;color:#141414;font:600 16px var(--fb);text-decoration:none;cursor:pointer}
+.ab-ops{margin-top:clamp(48px,7vw,84px);padding:clamp(26px,4vw,44px);border-radius:24px;background:#fff}.ab-ops h3{font:700 clamp(25px,3vw,36px)/1.12 var(--fd);margin:0 0 12px;max-width:22ch;text-wrap:balance}.ab-ops p{margin:0;max-width:62ch}.ab-ops div{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:18px}.ab-ops a{display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:600;text-underline-offset:4px}
 .ab-foot{margin:34px 0 0;max-width:62ch}.ab-foot a{color:inherit;font-weight:700}
 .ab :focus-visible{outline:3px solid var(--a);outline-offset:3px}
 @keyframes ab-up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}

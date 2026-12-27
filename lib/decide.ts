@@ -2,10 +2,11 @@ import { getBusiness, setStatus } from "./businesses";
 import { whenItSends } from "./clock";
 import { logEvent, run } from "./db";
 import { checkEmail } from "./email-gate";
-import { PASS_SCORE } from "./ready";
+import { isShown } from "./ready";
 import { NOTE_MAX, sendBack } from "./redesigns";
 
-// The three answers to a sample. The brief's links, the app's cards and the lead page all go through here.
+// The three answers to a sample or demo: Approve, Redesign, Skip. The home page and the lead page both go through here.
+export type Act = "approve" | "redesign" | "skip";
 export type Decision = { ok: boolean; title: string; body: string };
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
@@ -19,7 +20,7 @@ async function open(id: number) {
 export async function approveSample(id: number, from: string): Promise<Decision> {
   const { b, no } = await open(id);
   if (!b) return no;
-  if (b.qa_status !== "passed" || (b.qa_score ?? 0) < PASS_SCORE || !b.custom_html)
+  if (!isShown(b))
     return { ok: false, title: `${b.name} can't be sent`, body: "It hasn't passed the quality check, so it stays held back." };
   const issue = await checkEmail(b);
   if (issue) return { ok: false, title: `${b.name} can't be emailed yet`, body: `${cap(issue.reason)}. Fix it on its page in the app.` };
@@ -44,5 +45,5 @@ export async function redesignSample(id: number, raw: string, from: string): Pro
   if (!b) return no;
   if (b.is_sample) return { ok: false, title: "Practice businesses aren't rebuilt", body: "Nothing changed." };
   await sendBack(b, note, from);
-  return { ok: true, title: `Sent back: ${b.name}`, body: "It's being redesigned around your note. The new version comes back to Ready once it passes the quality check." };
+  return { ok: true, title: `Sent back: ${b.name}`, body: "It's being redone around your note and comes back here when it's ready." };
 }

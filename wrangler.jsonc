@@ -10,7 +10,7 @@
   "workers_dev": true,
   // No preview links for branches.
   "preview_urls": false,
-  // The hourly timer stays off until the switch, so Netlify and Cloudflare never both send. Then use: ["7 * * * *"]
+  // The hourly timer is off on purpose. GitHub runs the jobs on a schedule. To turn it on: ["7 * * * *"]
   "triggers": { "crons": [] },
   "observability": { "enabled": true }
 }

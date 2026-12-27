@@ -72,10 +72,10 @@ export async function checkInbox(): Promise<InboxResult> {
 
         if (isBounce) {
           await run(
-            "UPDATE businesses SET status='approved', notes=trim(coalesce(notes,'') || ?), email=NULL, channel=NULL, last_reply_at=?, updated_at=datetime('now') WHERE id=?",
+            "UPDATE businesses SET status='new', ok_to_send=0, notes=trim(coalesce(notes,'') || ?), email=NULL, channel=NULL, last_reply_at=?, updated_at=datetime('now') WHERE id=?",
             [`\nBounced email: ${lead.email}`, when, lead.id],
           );
-          await logEvent(lead.id, "bounce", `Email to ${lead.email} bounced. Moved back to approved so it can go by postcard.`);
+          await logEvent(lead.id, "bounce", `Email to ${lead.email} bounced. Parked until there's a working address.`);
           result.bounces++;
           continue;
         }
