@@ -16,7 +16,7 @@ on:
       job:
         description: "Which job to run"
         type: choice
-        options: [weekly, daily, send, replies, recheck, worker, report, rebuild-held, resend-brief, check-designs, reset-samples, publish-designs, score-designs, queue]
+        options: [weekly, daily, send, replies, recheck, worker, report, health, rebuild-held, resend-brief, check-designs, reset-samples, publish-designs, score-designs, queue]
         default: daily
       names:
         description: "report: business names to look up, separated by |. publish-designs and score-designs: sample folder names, separated by commas (blank is all)"
@@ -118,6 +118,24 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           curl -sS --fail-with-body --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/daily?part=resend"
+
+  health:
+    # Opens every signed-in page on the live app and says if it loads, then prints the last crashes. No contact details.
+    if: inputs.job == 'health'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Open every page
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          bad=0; get() { curl -sS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL$1"; echo; }
+          for i in 1 2 3; do for p in / /pipeline '/pipeline?stage=recommended' '/pipeline?stage=building' '/pipeline?stage=ready' '/pipeline?stage=reached' /calls /settings /batch /leads/332; do
+            out=$(get "/api/cron/health?page=$(printf %s "$p" | sed 's/?/%3F/;s/=/%3D/')"); echo "$out" | cut -c1-300; echo "$out" | grep -q '"ok":true' || bad=1
+          done; done
+          echo "Last crashes:"; get /api/cron/errors | python3 -m json.tool
+          exit $bad
 
   report:
     # Prints where every lead and sample stands, with the quality check's reasons. No contact details.

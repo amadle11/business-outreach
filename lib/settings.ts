@@ -1,4 +1,4 @@
-import { all, run } from "./db";
+import { all, batch, run } from "./db";
 
 export const DEFAULT_EMAIL_SUBJECT = "{{business_name}}: I built you a website (free sample)";
 
@@ -178,17 +178,18 @@ export async function getSettings(): Promise<Settings> {
   let rows = await all<{ key: string; value: string }>("SELECT key, value FROM settings");
   if ((rows.find((r) => r.key === "templates_version")?.value || "1") !== TEMPLATES_VERSION) {
     // The wording being replaced is kept under "before_6_<name>", so nothing Anthony typed is lost.
-    for (const k of TEMPLATE_KEYS) {
-      await run("INSERT OR IGNORE INTO settings (key, value) SELECT ?, value FROM settings WHERE key = ?", [`before_${TEMPLATES_VERSION}_${k}`, k]);
-      await run("DELETE FROM settings WHERE key = ?", [k]);
-    }
-    // Old defaults that were replaced: drop them so the new ones apply (anything you edited stays).
-    await run("DELETE FROM settings WHERE key = 'my_area' AND value = 'New Jersey'");
-    await run("DELETE FROM settings WHERE key = 'towns' AND value IN (?, ?)", [
-      "Somers Point, NJ\nWildwood, NJ\nNutley, NJ",
-      "Somers Point, NJ\r\nWildwood, NJ\r\nNutley, NJ",
+    // One call for all of it: the page and its frame both get here at once, and one call each used to add up to more
+    // than the 50 the hosting plan allows, which crashed the first page opened after a wording change.
+    await batch([
+      ...TEMPLATE_KEYS.flatMap((k) => [
+        { sql: "INSERT OR IGNORE INTO settings (key, value) SELECT ?, value FROM settings WHERE key = ?", args: [`before_${TEMPLATES_VERSION}_${k}`, k] },
+        { sql: "DELETE FROM settings WHERE key = ?", args: [k] },
+      ]),
+      // Old defaults that were replaced: drop them so the new ones apply (anything you edited stays).
+      { sql: "DELETE FROM settings WHERE key = 'my_area' AND value = 'New Jersey'" },
+      { sql: "DELETE FROM settings WHERE key = 'towns' AND value IN (?, ?)", args: ["Somers Point, NJ\nWildwood, NJ\nNutley, NJ", "Somers Point, NJ\r\nWildwood, NJ\r\nNutley, NJ"] },
+      { sql: "INSERT INTO settings (key, value) VALUES ('templates_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", args: [TEMPLATES_VERSION] },
     ]);
-    await setSetting("templates_version", TEMPLATES_VERSION);
     rows = await all<{ key: string; value: string }>("SELECT key, value FROM settings");
   }
   const s: Settings = { ...DEFAULTS };
