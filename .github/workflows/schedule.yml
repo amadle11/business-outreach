@@ -19,7 +19,7 @@ on:
         options: [weekly, daily, send, replies, recheck, worker, report, rebuild-held, resend-brief, check-designs, reset-samples, publish-designs, score-designs, queue]
         default: daily
       names:
-        description: "report: business names to look up, separated by |. score-designs: sample folder names, separated by commas (blank is all)"
+        description: "report: business names to look up, separated by |. publish-designs and score-designs: sample folder names, separated by commas (blank is all)"
         type: string
         default: ""
       ids:
@@ -184,6 +184,7 @@ jobs:
         env:
           APP_URL: ${{ secrets.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          ONLY: ${{ inputs.names }}
 
   score-designs:
     # Puts the hand-made samples on their leads and scores only what is waiting for a score: no new builds, no paid corrections.
