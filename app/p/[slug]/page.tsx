@@ -5,6 +5,8 @@ import { getSettings, type Settings } from "@/lib/settings";
 import type { Business } from "@/lib/types";
 import { logEvent, run } from "@/lib/db";
 import { COOKIE, sessionValue } from "@/lib/auth";
+import { offerLook } from "@/lib/offer";
+import Sample from "./Offer";
 
 export const dynamic = "force-dynamic";
 
@@ -37,39 +39,18 @@ export default async function Preview({
   return <CustomSite b={b} s={s} />;
 }
 
-/** A homepage built for this business: shown full screen under a one-line note saying it's a sample. */
+/** A homepage built for this business, under a one-line note saying it's a sample, with what comes with it below. */
 function CustomSite({ b, s }: { b: Business; s: Settings }) {
-  const tel = s.my_phone ? s.my_phone.replace(/[^\d+]/g, "") : "";
   return (
-    <div style={{ position: "fixed", inset: 0, display: "flex", flexDirection: "column", background: "#fff" }}>
-      <div
-        style={{
-          background: "#0c0c0e",
-          color: "#d4d4d8",
-          font: "13px/1.4 system-ui, -apple-system, sans-serif",
-          textAlign: "center",
-          padding: "8px 16px",
-          flex: "none",
-        }}
-      >
-        A free {b.lead_type === "outdated" ? "redesign" : "website"} sample made for {b.name} by {s.my_name}.{" "}
-        {tel ? (
-          <>
-            Like it? Call or text{" "}
-            <a href={`tel:${tel}`} style={{ color: "#fff", fontWeight: 600 }}>
-              {s.my_phone}
-            </a>
-          </>
-        ) : (
-          "Like it? Reply to my message"
-        )}
-      </div>
-      <iframe
-        data-custom-site="" // how the quality check finds this frame (lib/capture.ts)
-        srcDoc={b.custom_html!}
-        title={b.name}
-        style={{ flex: 1, width: "100%", border: 0, display: "block" }}
-      />
-    </div>
+    <Sample
+      html={b.custom_html!}
+      name={b.name}
+      short={b.name.replace(/,?\s+(LLC|Inc|Corp|Co)\.?$/i, "")}
+      note={`A free ${b.lead_type === "outdated" ? "redesign" : "website"} sample made for ${b.name} by ${s.my_name}.`}
+      look={offerLook(b)}
+      tel={s.my_phone ? s.my_phone.replace(/[^\d+]/g, "") : ""}
+      phone={s.my_phone}
+      me={s.my_name}
+    />
   );
 }
