@@ -1,6 +1,8 @@
 import { all, logEvent, one, run } from "./db";
 import { auditSite, domainExists } from "./audit";
 import { emailTakenBy } from "./businesses";
+import { isExcluded } from "./exclude";
+import { opsTracks } from "./tracks";
 import { getSettings } from "./settings";
 import type { Business } from "./types";
 
@@ -67,8 +69,12 @@ export async function checkPendingSites(limit = 4): Promise<{ checked: number; o
     // The same address on two businesses belongs to neither for sure: leave it for a person to confirm.
     const email = a?.emails[0] && !(await emailTakenBy(a.emails[0], b.id)) ? a.emails[0] : null;
     // Systems and Automations leads don't need a bad website, just office work and an address to write to.
-    const ops = b.lead_type === "has_site";
-    const keep = ops || (!!a && !a.skipped && a.major && score >= min);
+    // A website lead whose site turns out fine becomes one of those, as long as we can email them (Anthony, Dec 27 2026).
+    const outdatedSite = !!a && !a.skipped && a.major && score >= min;
+    const fine = b.lead_type !== "has_site" && !outdatedSite && !!a && !a.skipped && !!(b.email || email);
+    const ops = b.lead_type === "has_site" || fine;
+    const keep = !isExcluded(b) && (ops || outdatedSite);
+    if (fine && keep) await run("UPDATE businesses SET lead_type='has_site', tracks=? WHERE id=?", [opsTracks(`${b.category ?? ""} ${b.search_query ?? ""}`), b.id]);
     await run(
       `UPDATE businesses SET status=?, site_score=?, site_issues=?, site_checked_at=datetime('now'),
          email=coalesce(email, ?), updated_at=datetime('now') WHERE id=?`,

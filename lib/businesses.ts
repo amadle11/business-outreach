@@ -1,4 +1,5 @@
 import { all, logEvent, one, run } from "./db";
+import { isExcluded } from "./exclude";
 import { cleanEmail } from "./email-gate";
 import { randomToken, slugify } from "./ids";
 import type { Business, Review } from "./types";
@@ -118,7 +119,8 @@ export async function emailOwners() {
   return (email: string, id: number) => rows.find((r) => r.email === email.toLowerCase() && r.id !== id)?.name ?? null;
 }
 
-export async function isSuppressed(b: Pick<Business, "email" | "place_id">) {
+export async function isSuppressed(b: Pick<Business, "email" | "place_id" | "name">) {
+  if (isExcluded(b)) return true;
   const vals = [b.email?.toLowerCase(), b.place_id].filter(Boolean) as string[];
   if (!vals.length) return false;
   const rows = await all(

@@ -1,4 +1,5 @@
 import { all, logEvent } from "./db";
+import { isExcluded } from "./exclude";
 import { emailOwners, setStatus } from "./businesses";
 import { inSendWindow, isWeekday, nyDate, nyParts, onHold } from "./clock";
 import { checkEmail } from "./email-gate";
@@ -34,7 +35,7 @@ export async function autoPick(now = false): Promise<{ picked: string[] }> {
   // Email is the only way in, so an address that can't be used takes a lead out.
   const good: Business[] = [];
   const taken = await emailOwners();
-  for (const b of pool) if (!(await checkEmail(b, taken))) good.push(b);
+  for (const b of pool) if (!isExcluded(b) && !(await checkEmail(b, taken))) good.push(b);
   // The week's mix first, then whatever is left, Systems and Automations before websites.
   const rows: Business[] = [];
   const inBatch = (k: string) => w.tracks.filter((t) => t === k).length + rows.filter((b) => leadTrack(b).key === k).length;
