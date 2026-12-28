@@ -148,6 +148,11 @@ const MIGRATIONS = [
     UNIQUE (business_id, key)
   )`,
   "UPDATE businesses SET status='new' WHERE status='to_call'",
+  // Dec 28: a fine website plus an email is a Systems and Automations lead now, so the ones set aside earlier come back.
+  `UPDATE businesses SET status='new', lead_type='has_site',
+     tracks=CASE WHEN category LIKE '%account%' OR category LIKE '%property%' OR category LIKE '%medical%' OR category LIKE '%dental%' OR category LIKE '%dentist%'
+       OR category LIKE '%clinic%' OR category LIKE '%insurance%' OR category LIKE '%law%' OR category LIKE '%staffing%' THEN 'automations,systems' ELSE 'systems,automations' END
+   WHERE status='modern_site' AND is_sample=0 AND email IS NOT NULL AND listed_website IS NOT NULL`,
 ];
 
 /**

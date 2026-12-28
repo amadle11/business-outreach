@@ -2,6 +2,7 @@ import { all, logEvent, run } from "./db";
 import { insertBusiness } from "./businesses";
 import { profileFor } from "./profiles";
 import { getSettings, lines, setSetting } from "./settings";
+import { isExcluded } from "./exclude";
 import { opsTracks } from "./tracks";
 import type { Review } from "./types";
 import { addressPart, type AddressComponent } from "./address";
@@ -149,7 +150,7 @@ export async function findLeadsChunk(opts: { fresh?: boolean; maxSearches?: numb
     }
     for (const p of places) {
       if (runAdded + added >= limit) break;
-      if (known.has(p.id) || suppressed.has(p.id)) continue;
+      if (known.has(p.id) || suppressed.has(p.id) || isExcluded({ name: p.displayName?.text ?? null, category: p.primaryTypeDisplayName?.text })) continue;
       known.add(p.id);
       if (p.businessStatus && p.businessStatus !== "OPERATIONAL") continue;
       const state = comp(p, "administrative_area_level_1", true);
