@@ -1,0 +1,133 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>The press schedule</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap">
+<style>
+/* A press sheet: white stock, black type, one process ink for each press. */
+:root{--k:#111318;--stock:#fff;--room:#e4e8ea;--c:#35c3ee;--m:#ff7ab4;--y:#ffdc2e;--grey:#525a63;--rule:#c3cacf}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:var(--room);color:var(--k);font:16px/1.45 Archivo,system-ui,sans-serif}
+h1,h2,p,ul{margin:0;padding:0}ul{list-style:none}button,textarea{font:inherit;color:inherit}button{cursor:pointer}[hidden]{display:none!important}
+:focus-visible{outline:3px solid #0b4fd6;outline-offset:2px}
+.wrap{max-width:1320px;margin:auto;padding:26px clamp(16px,3vw,40px) 70px}
+header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 40px;align-items:end;margin-bottom:22px}
+h1{font-size:clamp(30px,4.2vw,54px);font-weight:750;font-stretch:118%;line-height:1.02;letter-spacing:-.025em;text-wrap:balance}
+.shop{color:var(--grey);margin-top:10px;max-width:62ch}
+.btn{min-height:46px;padding:0 18px;border:2px solid var(--k);background:var(--k);color:#fff;font-weight:650;border-radius:2px}.btn:hover{background:#30353d}.btn.line{background:none;color:var(--k)}.btn.line:hover{background:#1113180f}.btn:disabled{opacity:.35;cursor:default}
+.acts{display:flex;gap:10px;flex-wrap:wrap}
+/* the rush ticket */
+.rush{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:16px 30px;align-items:center;min-height:120px;margin-bottom:16px}
+.ticket{position:relative;display:block;width:100%;text-align:left;border:0;background:var(--k);color:#fff;padding:16px 18px 16px 34px;border-radius:2px;cursor:grab;touch-action:none;transition:transform .2s}
+.ticket:before{content:"";position:absolute;left:12px;top:50%;width:11px;height:11px;margin-top:-6px;border-radius:50%;background:var(--room)}
+.ticket b{display:block;font-size:20px;font-stretch:88%;font-weight:700;line-height:1.15}.ticket span{display:block;color:#d5dade;margin-top:3px}
+.ticket[aria-pressed=true]{outline:3px solid #0b4fd6;outline-offset:3px}
+.say{font-size:19px;line-height:1.35;max-width:56ch}.say+.acts{margin-top:12px}
+/* the schedule */
+.sheet{position:relative;background:var(--stock);padding:0 0 18px;box-shadow:0 1px 0 var(--rule)}
+.bar{display:flex;height:9px}.bar i{flex:1}
+.stage{position:relative;margin:0 20px 0 146px}
+.hour{position:absolute;top:0;bottom:0;border-left:1px solid var(--rule);padding-left:6px;color:var(--grey);font-size:14px;font-variant-numeric:tabular-nums}
+.press{position:absolute;left:-126px;width:118px;line-height:1.2}.press b{display:block;font-weight:700;font-stretch:90%;font-size:17px}.press span{color:var(--grey);font-size:14px}
+.now{position:absolute;top:26px;bottom:0;width:2px;background:var(--k);z-index:0;pointer-events:none}.now:before{content:"Now";position:absolute;top:-24px;left:-20px;background:var(--k);color:#fff;font-size:14px;line-height:1;padding:4px 7px}
+.job{z-index:1;position:absolute;left:0;top:0;border:0;text-align:left;padding:9px 7px 6px 9px;overflow:hidden;border-radius:2px;background:var(--ink);box-shadow:inset -2px 0 0 #fff;touch-action:pan-y;transition:transform .38s cubic-bezier(.2,.8,.2,1),width .38s cubic-bezier(.2,.8,.2,1);font-stretch:76%;line-height:1.15}
+.job b{display:block;font-weight:700;font-size:17px}.job span{display:block;font-size:15px;margin-top:3px}.job em{font-style:normal;display:block;font-weight:700;font-size:15px;margin-top:4px}
+.job.run{cursor:default}.job.ghost{background:repeating-linear-gradient(135deg,#1113181f 0 6px,#fff 6px 12px);box-shadow:inset 0 0 0 2px var(--k)}
+.job.late{background:var(--k);color:#fff}.job.late em{color:#ffdc2e}.job.fresh{box-shadow:inset 0 0 0 3px var(--k)}
+.slot{position:absolute;left:0;top:0;width:46px;margin-left:-23px;z-index:4;border:0;background:none;display:grid;place-items:center}
+.slot i{width:34px;height:34px;border-radius:50%;background:#0b4fd6;color:#fff;font-style:normal;font-size:23px;line-height:32px;text-align:center;box-shadow:0 0 0 3px #fff}
+.slot:hover i{background:#083a9f}
+.down{position:absolute;display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(135deg,#d3232a 0 5px,#fff 5px 11px);transition:transform .38s,width .38s}.down span{background:#fff;color:#a3141a;font-weight:700;padding:2px 7px;font-stretch:80%}
+.under{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px clamp(30px,5vw,70px);margin-top:38px}
+h2{font-size:24px;font-weight:700;font-stretch:108%;letter-spacing:-.015em}.under p{color:var(--grey);margin:4px 0 12px;max-width:52ch}
+.out li{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:4px 14px;padding:11px 0;border-top:1px solid var(--rule);align-items:baseline}.out time{font-weight:700;font-variant-numeric:tabular-nums}.out small{font-size:15px;color:var(--grey)}.out .bad{font-weight:700;color:#a3141a}
+.out button{border:0;background:none;padding:0;min-height:32px;text-decoration:underline;font-weight:650;color:#a3141a;text-underline-offset:3px}
+.paper li{padding:12px 0;border-top:1px solid var(--rule)}.paper div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.paper b{font-weight:650}
+.gauge{position:relative;height:12px;margin-top:8px;background:#cfd6da}.gauge i{position:absolute;inset:0 auto 0 0;background:var(--k);transition:width .4s}.gauge i.over{background:#d3232a}
+.foot{margin-top:46px;padding-top:26px;border-top:2px solid var(--k);display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px clamp(30px,5vw,70px)}.foot p{max-width:56ch}.foot a{color:inherit;font-weight:650;text-underline-offset:3px;display:inline-block;padding:10px 18px 10px 0}
+.fly{position:fixed;z-index:20;pointer-events:none;width:230px;background:var(--k);color:#fff;padding:11px 14px;border-radius:2px;font-stretch:80%;font-weight:700;box-shadow:0 14px 34px #0005;transform:rotate(-2deg)}
+dialog{border:0;padding:26px;width:min(480px,calc(100vw - 28px));color:var(--k);border-radius:2px}dialog::backdrop{background:#111318a6}dialog p{margin:6px 0 14px;color:var(--grey)}dialog textarea{width:100%;padding:12px;border:2px solid var(--rule);border-radius:2px;margin:14px 0}dialog h2+textarea{margin-top:14px}
+body.drag{user-select:none;cursor:grabbing}
+@media(max-width:820px){.wrap{padding-top:20px}header,.under,.foot{grid-template-columns:minmax(0,1fr)}.rush{grid-template-columns:minmax(0,1fr);position:sticky;top:0;z-index:9;background:var(--room);padding:10px 0;margin-bottom:6px;gap:10px}.ticket{padding:11px 14px 11px 32px;touch-action:auto;cursor:pointer}.ticket b{font-size:18px}.say{font-size:17px}.stage{margin:0 14px}.hour,.now{display:none}.press{left:0;width:auto;display:flex;gap:10px;align-items:baseline}.job{padding:9px 12px 6px 92px;font-stretch:90%;box-shadow:inset 0 -2px 0 #fff}.job time{position:absolute;left:12px;top:9px;font-weight:700}.job em{position:absolute;right:12px;top:6px}.slot{margin:0;width:100%;justify-items:end;padding-right:10px}.slot i{width:auto;padding:0 14px;border-radius:17px;font-size:16px}.slot i:after{content:" Put it here"}.down{justify-content:flex-start;padding-left:12px}.out li{grid-template-columns:76px minmax(0,1fr)}.out li>:last-child{grid-column:2}}
+@media(min-width:821px){.job time{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><div class="wrap">
+<header><div><h1>Where does the rush job go?</h1><p class="shop" id="shop"></p></div><div class="acts"><button class="btn line" id="jam">Jam the digital press</button><button class="btn line" id="reset">Start over</button></div></header>
+<section class="rush" aria-label="Rush job"><button class="ticket" id="ticket" aria-pressed="false"></button><div><p class="say" id="say" role="status"></p><div class="acts" id="acts"></div></div></section>
+<section class="sheet" aria-label="Today on the presses"><div class="bar" aria-hidden="true"><i style="background:var(--c)"></i><i style="background:var(--m)"></i><i style="background:var(--y)"></i><i style="background:var(--k)"></i></div><div class="stage" id="stage"></div></section>
+<div class="under"><section><h2>Going out today</h2><p>In the order they finish. This list writes itself from the schedule.</p><ul class="out" id="out"></ul></section><section><h2>Paper for today</h2><p>What the jobs above will use, against what is on the shelf.</p><ul class="paper" id="paper"></ul></section></div>
+<div class="foot"><div><h2>What this would hook into</h2><p style="margin-top:8px">The jobs can come from wherever they live now: a spreadsheet, your order emails, the web form, the program that makes your estimates. You keep those. This reads them.</p></div><div><h2>No AI in this one</h2><p style="margin-top:8px">Finding the open spot is plain arithmetic, so it gives the same answer every time. If AI would help somewhere, like reading order emails, it can go there and nowhere else.</p><a href="/offer/" target="_top">How I work</a><a href="/demo/supplier-invoices/">See the invoice demo</a></div></div>
+</div><dialog id="d"></dialog>
+<script>
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const shop=(new URLSearchParams(location.search).get('for')||'').slice(0,60);
+$('shop').textContent=(shop?`A demo for ${shop}. `:'')+'Every job and customer here is made up. Drop the rush job on a press and see who it makes late before you promise anything.';
+const DAY=480,END=1080,NOW=550,t=m=>{const h=Math.floor(m/60);return`${(h+11)%12+1}:${String(m%60).padStart(2,'0')} ${h<12?'AM':'PM'}`},len=m=>m<60?`${m} min`:m%60?`${Math.floor(m/60)} hr ${m%60} min`:`${m/60} hr`;
+const PRESS=[{n:'Digital press',s:'Short runs',ink:'var(--c)'},{n:'Offset press',s:'Long runs',ink:'var(--m)'},{n:'Wide format',s:'Signs and boards',ink:'var(--y)'}];
+const STOCK=[{n:'100 lb gloss cover',have:2600},{n:'80 lb matte text',have:9200},{n:'Vinyl and board',have:140}];
+/* on: minutes on each press that can run it. use: [paper, sheets] */
+const JOBS=[
+{id:'a',c:'Harlow Realty',w:'500 postcards',on:{0:70,1:90},due:660,use:[0,250],run:1},{id:'b',c:'Elm Street Bakery',w:'300 menus',on:{0:45,1:80},due:660,use:[0,300]},{id:'c',c:'Grace Chapel',w:'400 programs',on:{0:60,1:85},due:840,use:[1,800]},{id:'d',c:'Kite & Co',w:'Business cards',on:{0:40},due:1020,use:[0,120]},
+{id:'e',c:'Township newsletter',w:'4,000 copies',on:{1:150},due:780,use:[1,6000],run:1},{id:'f',c:'Ridge Auto',w:'Door hangers',on:{1:110,0:140},due:930,use:[0,1000]},{id:'g',c:'Marlow Dental',w:'1,000 folders',on:{1:120},due:1020,use:[0,700]},
+{id:'h',c:'Open house banner',w:'One, 8 feet',on:{2:90},due:720,use:[2,20],run:1},{id:'i',c:'Cafe Lune',w:'Window decals',on:{2:75},due:780,use:[2,30]},{id:'j',c:'Bell Trade Show',w:'12 boards',on:{2:130},due:840,use:[2,48]}];
+const RUSH=[{id:'r1',c:'Riverside Theater',w:'600 programs',on:{0:80,1:85},due:720,use:[1,1800]},{id:'r2',c:'Fenwick Law',w:'40 foam boards',on:{2:60},due:870,use:[2,40]},{id:'r3',c:'County Fair',w:'2,500 flyers',on:{1:90,0:150},due:1050,use:[1,1200]}];
+const start=()=>({lanes:[['a','b','c','d'],['e','f','g'],['h','i','j']],q:0,jam:0,told:{}});
+let S=start(),pick=null,ghost=null,msg='',fresh='';
+const J=id=>[...JOBS,...RUSH].find(j=>j.id===id);
+/* Start times follow from the order. A jam holds everything on the digital press that isn't already running. */
+function times(lanes){const o={};lanes.forEach((ids,p)=>{let m=DAY;ids.forEach((id,i)=>{const j=J(id);if(p===0&&S.jam&&i===1)m+=S.jam;o[id]={p,i,s:m,e:m+j.on[p]};m+=j.on[p];o[id].late=Math.max(0,m-j.due)})});return o}
+const late=T=>Object.entries(T).filter(([,x])=>x.late).map(([id,x])=>({id,...x}));
+const put=(lanes,id,p,i)=>{const L=lanes.map(l=>l.filter(x=>x!==id));L[p].splice(i,0,id);return L};
+/* Try every open spot, keep the one that makes the fewest people wait. */
+function best(lanes,id){let b=null;for(const p of Object.keys(J(id).on).map(Number)){const n=lanes[p].filter(x=>x!==id).length;for(let i=1;i<=n;i++){const L=put(lanes,id,p,i),l=late(times(L)),x=[l.reduce((a,v)=>a+v.late,0),times(L)[id].e];if(!b||x[0]<b.x[0]||x[0]===b.x[0]&&x[1]<b.x[1])b={x,L,p,i,l}}}return b}
+const cost=L=>late(times(L)).reduce((a,v)=>a+v.late,0);
+/* Move one job if that settles it, otherwise two that make room for each other. */
+function shuffle(L){let b={c:cost(L),L,ids:[]};const free=L.flat().filter(i=>!J(i).run),spots=(M,id)=>Object.keys(J(id).on).map(Number).flatMap(p=>M[p].filter(x=>x!==id).map((_,i)=>put(M,id,p,i+1)));
+for(const id of free)for(const M of spots(L,id)){const c=cost(M);if(c<b.c)b={c,L:M,ids:[id]}}if(!b.c)return b;
+for(const id of free)for(const M of spots(L,id))for(const k of free){if(k===id)continue;const x=best(M,k);if(x.x[0]<b.c)b={c:x.x[0],L:x.L,ids:[id,k]};if(!b.c)return b}return b}
+const names=l=>l.map(x=>J(x.id).c).join(l.length===2?' and ':', ');
+function verdict(L,id){const T=times(L),l=late(T),me=T[id],others=l.filter(x=>x.id!==id);if(!l.length)return`It fits. ${J(id).c} is done at ${t(me.e)} and nobody else is late.`;
+const a=me.late?`${J(id).c} would be ${len(me.late)} late here`:`${J(id).c} makes it`;return others.length?`${a}, ${me.late?'and':'but'} ${names(others)} would be late${others.length===1?` by ${len(others[0].late)}`:''}.`:`${a}.`}
+const mobile=()=>innerWidth<=820,rush=()=>RUSH[S.q];
+function geo(){const m=mobile(),w=$('stage').clientWidth,k=w/(END-DAY),o={m,k,lane:[],h:0};if(m){let y=12;PRESS.forEach((_,p)=>{o.lane[p]=y+34;const n=(ghost?ghost.L:S.lanes)[p].length;y+=34+n*62+(p===0&&S.jam?36:0)+(pick&&!ghost?J(pick).on[p]?46:0:0)+18});o.h=y}else{PRESS.forEach((_,p)=>o.lane[p]=36+p*106);o.h=36+3*106}return o}
+function el(cls,key,tag='div'){let e=$('stage').querySelector(`[data-k="${key}"]`);if(!e){e=document.createElement(tag);e.dataset.k=key;$('stage').append(e);e._new=1}e.className=cls;e._keep=1;return e}
+function draw(){const g=geo(),L=ghost?ghost.L:S.lanes,T=times(L),st=$('stage');st.style.height=g.h+'px';[...st.children].forEach(e=>e._keep=0);
+for(let h=8;h<18;h++){const e=el('hour','h'+h);e.style.left=(h*60-DAY)*g.k+'px';e.textContent=(h+11)%12+1}
+el('now','now').style.left=(NOW-DAY)*g.k+'px';
+PRESS.forEach((p,i)=>{const e=el('press','p'+i);e.style.top=(g.m?g.lane[i]-28:g.lane[i]+20)+'px';e.innerHTML=`<b>${p.n}</b><span>${p.s}</span>`});
+const extra=(p,i)=>g.m?(p===0&&S.jam&&i>0?36:0):0;
+L.forEach((ids,p)=>ids.forEach((id,i)=>{const j=J(id),x=T[id],e=el(`job${j.run?' run':''}${ghost&&ghost.id===id?' ghost':x.late?' late':''}${fresh===id?' fresh':''}`,id,'button');e.dataset.job=id;e.style.setProperty('--ink',PRESS[p].ink);
+e.style.width=(g.m?st.clientWidth:(x.e-x.s)*g.k)+'px';e.style.height=(g.m?60:94)+'px';e.style.transform=g.m?`translate(0,${g.lane[p]+i*62+extra(p,i)}px)`:`translate(${(x.s-DAY)*g.k}px,${g.lane[p]}px)`;
+e.innerHTML=`<time>${t(x.s)}</time><b>${esc(j.c)}</b><span>${esc(j.w)}</span>${x.late?`<em>${len(x.late)} late</em>`:''}`;e.setAttribute('aria-label',`${j.c}, ${j.w}, ${t(x.s)} to ${t(x.e)}, promised ${t(j.due)}${x.late?`, ${len(x.late)} late`:''}`)}));
+if(S.jam){const e=el('down','down'),x=DAY+J(L[0][0]).on[0];e.style.height=(g.m?32:94)+'px';e.style.width=(g.m?st.clientWidth:S.jam*g.k)+'px';e.style.transform=g.m?`translate(0,${g.lane[0]+62}px)`:`translate(${(x-DAY)*g.k}px,${g.lane[0]}px)`;e.innerHTML='<span>Jammed</span>'}
+if(pick&&!ghost)PRESS.forEach((_,p)=>{if(!J(pick).on[p])return;const ids=S.lanes[p].filter(x=>x!==pick);for(let i=1;i<=ids.length;i++){if(g.m&&i<ids.length&&0)continue;const e=el('slot',`s${p}${i}`,'button'),x=T[ids[i-1]].e;e.dataset.slot=p+','+i;e.setAttribute('aria-label',`Put it on the ${PRESS[p].n.toLowerCase()} after ${J(ids[i-1]).c}`);e.style.height=(g.m?46:94)+'px';e.style.transform=g.m?`translate(0,${g.lane[p]+i*62-(i<ids.length?24:0)+(i>1?extra(p,1):0)}px)`:`translate(${(x-DAY)*g.k}px,${g.lane[p]}px)`;e.innerHTML='<i>+</i>'}});
+[...st.children].forEach(e=>e._keep||e.remove());
+const r=rush(),l=late(T);$('ticket').hidden=!r;if(r){$('ticket').innerHTML=`<b>${esc(r.c)}</b><span>${esc(r.w)}, needs it by ${t(r.due)}</span>`;$('ticket').setAttribute('aria-pressed',pick===r.id)}
+document.querySelector('.rush').style.gridTemplateColumns=r||mobile()?'':'minmax(0,1fr)';
+$('say').textContent=ghost?verdict(ghost.L,ghost.id):msg||(r?(pick?'Now pick a spot. The plus signs are the places it could go.':mobile()?'A rush job just came in. Tap it, then pick a spot.':'A rush job just came in. Drag it onto a press, or tap it and pick a spot.'):'Every rush job has a place.');
+$('acts').innerHTML=ghost&&!ghost.drag?'<button class="btn" data-a="keep">Put it there</button><button class="btn line" data-a="back">Try another spot</button>':ghost?'':(r?'<button class="btn" data-a="find">Find the best spot</button>':'')+(l.length&&S.jam?`<button class="btn${r?' line':''}" data-a="fix">Shuffle to fix it</button>`:'')+(pick?'<button class="btn line" data-a="back">Never mind</button>':'');
+$('jam').disabled=!!S.jam;
+$('out').innerHTML=Object.entries(T).sort((a,b)=>a[1].e-b[1].e).map(([id,x])=>{const j=J(id);return`<li><time>${t(x.e)}</time><div>${esc(j.c)}<br><small>${esc(j.w)}</small></div>${x.late?(S.told[id]?'<small>Note written</small>':`<button data-tell="${id}">${len(x.late)} late, tell them</button>`):`<small>Promised ${t(j.due)}</small>`}</li>`}).join('');
+$('paper').innerHTML=STOCK.map((s,n)=>{const u=Object.keys(T).reduce((a,id)=>a+(J(id).use[0]===n?J(id).use[1]:0),0),left=s.have-u,f=v=>v.toLocaleString('en-US');return`<li><div><b>${s.n}</b><span>${left<0?`${f(-left)} short, order today`:`${f(left)} left at the end of the day`}</span></div><div class="gauge"><i class="${left<0?'over':''}" style="width:${Math.min(100,u/s.have*100)}%"></i></div></li>`}).join('')}
+function commit(L,id){const m=verdict(L,id);S.lanes=L;const was=rush()?.id===id;if(was)S.q++;fresh=id;pick=ghost=null;msg=m+(was&&rush()?' Here comes another one.':was?' That was the last rush job. Try jamming the press.':'');draw()}
+const near=(p,x,id)=>{const T=times(S.lanes.map(l=>l.filter(v=>v!==id))),ids=S.lanes[p].filter(v=>v!==id);let i=1;ids.forEach((v,n)=>{if(n&&x>(T[v].s+T[v].e)/2)i=n+1});return i};
+/* Drag with a mouse or a finger on wide screens. Taps work everywhere. */
+let dr=null,skip=0;
+addEventListener('pointerdown',e=>{const b=e.target.closest('#ticket,.job');if(!b||mobile()||e.button)return;const id=b.id==='ticket'?rush().id:b.dataset.job;if(J(id).run)return;dr={id,x:e.clientX,y:e.clientY}});
+addEventListener('pointermove',e=>{if(!dr)return;if(!dr.f){if(Math.hypot(e.clientX-dr.x,e.clientY-dr.y)<7)return;dr.f=document.createElement('div');dr.f.className='fly';dr.f.textContent=J(dr.id).c;document.body.append(dr.f);document.body.classList.add('drag');pick=null;msg=''}
+dr.f.style.left=e.clientX-40+'px';dr.f.style.top=e.clientY+14+'px';const r=$('stage').getBoundingClientRect(),p=Math.floor((e.clientY-r.top-30)/106);const was=ghost&&ghost.p+','+ghost.i;
+if(p>=0&&p<3&&e.clientX>r.left-130&&e.clientX<r.right+20){if(!J(dr.id).on[p]){ghost=null;if(was!=='no'+p){draw();$('say').textContent=`The ${PRESS[p].n.toLowerCase()} can't run this one.`}return}const i=near(p,DAY+(e.clientX-r.left)/r.width*(END-DAY),dr.id);if(was!==p+','+i){ghost={id:dr.id,p,i,drag:1,L:put(S.lanes,dr.id,p,i)};draw()}}else if(ghost){ghost=null;draw()}});
+const drop=ok=>{if(!dr)return;const d=dr;dr=null;if(!d.f)return;d.f.remove();document.body.classList.remove('drag');skip=1;setTimeout(()=>skip=0);if(ghost&&ok)commit(ghost.L,d.id);else{ghost=null;draw()}};
+addEventListener('pointerup',()=>drop(1));addEventListener('pointercancel',()=>drop(0));
+function dlg(h){$('d').innerHTML=h;$('d').showModal()}
+addEventListener('click',e=>{if(skip)return;const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
+if(b.id==='ticket'){pick=pick===rush().id?null:rush().id;ghost=null;msg='';draw()}
+else if(b.id==='reset'){S=start();pick=ghost=null;msg=fresh='';draw()}
+else if(b.id==='jam'){S.jam=60;pick=ghost=null;const l=late(times(S.lanes));msg=l.length?`The digital press loses an hour. ${names(l)} would be late. Shuffle the jobs, or tell them now.`:'The digital press loses an hour, and everyone is still on time.';draw()}
+else if(b.dataset.slot){const[p,i]=b.dataset.slot.split(',').map(Number);ghost={id:pick,p,i,L:put(S.lanes,pick,p,i)};draw();$('acts').firstChild.focus({preventScroll:true})}
+else if(a==='find'){const x=best(S.lanes,rush().id);commit(x.L,rush().id)}
+else if(a==='keep')commit(ghost.L,ghost.id);else if(a==='back'){if(ghost)ghost=null;else pick=null;msg='';draw()}
+else if(a==='fix'){const was=S.lanes,x=shuffle(was);S.lanes=x.L;fresh=x.ids.at(-1)||'';const l=late(times(x.L)),n=x.ids.length;msg=(n?`Moved ${x.ids.map(i=>J(i).c).join(' and ')}. `:'Nothing better to move. ')+(l.length?`${names(l)} ${l.length===1?'is':'are'} still late, so tell them early.`:'Everyone is back on time.');draw()}
+else if(b.dataset.tell){const id=b.dataset.tell,x=times(S.lanes)[id],j=J(id);dlg(`<h2>Note to ${esc(j.c)}</h2><textarea rows="6" aria-label="Note">Hi, a heads up on your ${esc(j.w[0].toLowerCase()+j.w.slice(1))}. We're running behind today and they'll be ready at ${t(x.e)} instead of ${t(j.due)}. Sorry about that. If the time is a problem, call us and we'll work it out.</textarea><div class="acts"><button class="btn" data-ok="${id}">Looks good</button><button class="btn line" data-x>Close</button></div>`)}
+else if(b.dataset.ok){S.told[b.dataset.ok]=1;$('d').close();msg='In a real one that note would go out now. Here nothing leaves the page.';draw()}
+else if('x'in b.dataset)$('d').close();
+else if(b.dataset.job){const id=b.dataset.job,j=J(id),x=times(S.lanes)[id];dlg(`<h2>${esc(j.c)}</h2><p>${esc(j.w)}. ${t(x.s)} to ${t(x.e)} on the ${PRESS[x.p].n.toLowerCase()}. Promised for ${t(j.due)}.</p><div class="acts">${j.run?'':`<button class="btn" data-mv="${id}">Move it</button>`}<button class="btn line" data-x>Close</button></div>${j.run?'<p style="margin:14px 0 0">It is on the press right now, so it stays put.</p>':''}`)}
+else if(b.dataset.mv){pick=b.dataset.mv;msg='';$('d').close();draw()}});
+let w=innerWidth;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;draw()}});draw();document.fonts?.ready.then(draw);
+</script></body></html>
