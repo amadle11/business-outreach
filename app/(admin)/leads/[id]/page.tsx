@@ -50,7 +50,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           return { t: "Held back", d: `Its sample didn't make it, so Anthony never sees it. ${(found.qa_notes ?? "").slice(0, 200)}`, a: drop };
         return {
           t: b.redesign_note ? "Being redone from your note" : "The sample is being built",
-          d: b.redesign_note ? `Your note: ${b.redesign_note}` : "It shows up on This week once it passes the quality check.",
+          d: b.redesign_note ? `Your note: ${b.redesign_note}` : "It shows up on Home once it passes the quality check.",
           a: <ActionButton className="btn" action={unreviewLeads.bind(null, [b.id])} label="Take it out of the batch" />,
         };
       case "approved":

@@ -13,7 +13,7 @@ import type { Business } from "./types";
 // The only flow (Anthony, Dec 27 2026):
 //   1. each week about 5 leads with an email address become a finished batch, Systems and Automations first
 //   2. Monday, Muse brings Anthony the batch in chat: a name and a live link for each
-//   3. he answers approve, redesign or skip for each one, and Muse taps his answers on the home page
+//   3. he answers approve, redesign or skip for each one, and Muse taps his answers on each lead's page
 //   4. approved ones are emailed on weekdays 9 to 5, one follow up goes out by itself, and replies come back here
 // Picking and sending by itself need Autopilot, emailing a business needs Live. Both are off until Anthony turns them on,
 // and nothing at all goes out before Jan 5, 2027 (lib/clock.ts).
@@ -51,7 +51,7 @@ export async function autoPick(now = false): Promise<{ picked: string[] }> {
 }
 
 /** Send what you approved, a few per call. Weekdays 9 AM to 5 PM New York time only, and never during the holiday hold. */
-const PER_RUN = 4;
+export const PER_RUN = 4;
 export async function autoSend(): Promise<(SendSummary & { more: boolean }) | { skipped: string; more: false }> {
   const s = await getSettings();
   if (s.autopilot !== "1") return { skipped: "autopilot off", more: false };

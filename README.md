@@ -6,7 +6,7 @@ A small, mostly hands off outreach app. It finds NJ businesses, puts a finished 
 
 1. **Lead search, weekdays.** Two of every three searches look for Systems and Automations leads (distributors, printers, clinics, contractors, property managers), the third for a local business that needs a website. A lead with no email address is **parked**: nothing is built for it and nothing is sent.
 2. **The weekly batch, about five.** Two Systems, two Automations, one Site, then whatever is available. Systems and Automations leads get their track's demo with their name on it, which costs nothing. Site leads get a website built, and it has to score 8 out of 10 before Anthony sees it.
-3. **Monday, in the chat.** Muse copies the list from the home page (a name and a live link each). Anthony answers approve, redesign or skip, and Muse taps his answers on the home page.
+3. **Monday, in the chat.** Muse takes the finished ones from the home page (a name and a live link each). Anthony answers approve, redesign or skip, and Muse taps his answers on each lead's page.
 4. **Sending.** Approved ones are emailed on weekdays 9 to 5. One follow up goes out by itself. Replies show on the home page and Anthony gets a note.
 
 Two switches in Settings, both off until Anthony turns them on: **Live** (off means no business is emailed) and **Autopilot** (off means the batch is started by hand and approved ones wait). Nothing goes out before January 5, 2027 (`lib/clock.ts`).
@@ -24,7 +24,7 @@ Two switches in Settings, both off until Anthony turns them on: **Live** (off me
 
 ## Pages
 
-- `/` This week: replies, the batch, what's sent and its follow up, numbers per track
+- `/` Home, the pipeline in six numbers (`lib/home.ts`), each with what changed last: leads found, sites built, passed and waiting to send, emails sent, replies waiting, blocked. Under it, the reason for anything blocked, replies, what's waiting and what's sent. It only shows state
 - `/leads` and `/leads/<id>`: look things up, services and prices, review replies
 - `/settings`: Anthony's info, email wording per track, lead search, sending
 - `/p/<slug>`: the sample or demo for one business (by link, not indexed)

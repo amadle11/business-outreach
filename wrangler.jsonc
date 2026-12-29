@@ -10,6 +10,9 @@
   "workers_dev": true,
   // No preview links for branches.
   "preview_urls": false,
+  // Cloudflare tries a build of every pull request branch with "wrangler preview", which stops without this block. Left
+  // empty on purpose: a branch build gets none of the live secrets and, with the line above, no address.
+  "previews": {},
   // The hourly timer is off on purpose. GitHub runs the jobs on a schedule. To turn it on: ["7 * * * *"]
   "triggers": { "crons": [] },
   "observability": { "enabled": true }

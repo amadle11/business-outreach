@@ -5,7 +5,7 @@ import { checkEmail } from "./email-gate";
 import { isShown } from "./ready";
 import { NOTE_MAX, sendBack } from "./redesigns";
 
-// The three answers to a sample or demo: Approve, Redesign, Skip. The home page and the lead page both go through here.
+// The three answers to a sample or demo: Approve, Redesign, Skip. The lead page goes through here.
 export type Act = "approve" | "redesign" | "skip";
 export type Decision = { ok: boolean; title: string; body: string };
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
