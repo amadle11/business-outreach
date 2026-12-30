@@ -1,6 +1,6 @@
 # Anthony Builds
 
-A small, mostly hands off outreach app. It finds NJ businesses, puts a finished sample or demo in front of Anthony each week, emails the ones he approves, follows up once, and shows who wrote back. Email is the only way anyone is contacted.
+The app behind the **Business Outreach** stream. A small, mostly hands off outreach app. It finds NJ businesses, puts a finished sample or demo in front of Anthony each week, emails the ones he approves, follows up once, and shows who wrote back. Email is the only way anyone is contacted.
 
 ## The flow (there is only one)
 
@@ -10,6 +10,10 @@ A small, mostly hands off outreach app. It finds NJ businesses, puts a finished 
 4. **Sending.** Approved ones are emailed on weekdays 9 to 5. One follow up goes out by itself. Replies show on the home page and Anthony gets a note.
 
 Two switches in Settings, both off until Anthony turns them on: **Live** (off means no business is emailed) and **Autopilot** (off means the batch is started by hand and approved ones wait). Nothing goes out before January 5, 2027 (`lib/clock.ts`).
+
+**Daily limit** (`lib/limit.ts`): 10 emails a day, 15 from January 5, 20 from January 12, New York time. It covers first emails, follow ups and the Send button, because every email leaves through `lib/mail.ts`, which takes one of the day's places first. Notes to Anthony himself don't count. If the count can't be read, nothing is sent.
+
+**Good site or bad site** (`site_call` on each lead): set by the website check. Having no website counts as bad. It stays empty when the site couldn't be opened. It is a label for now: it doesn't change which email a lead gets.
 
 ## Tracks and services
 
@@ -24,7 +28,7 @@ Two switches in Settings, both off until Anthony turns them on: **Live** (off me
 
 ## Pages
 
-- `/` Home, the pipeline in six numbers (`lib/home.ts`), each with what changed last: leads found, sites built, passed and waiting to send, emails sent, replies waiting, blocked. Under it, the reason for anything blocked, replies, what's waiting and what's sent. It only shows state
+- `/` Home, the pipeline in six numbers (`lib/home.ts`), each with what changed last: leads found, sites built, passed and waiting to send, emails sent, replies waiting, blocked. Then the two tracks (good site or bad site, for every lead with an address). Under it, the reason for anything blocked, replies, what's waiting and what's sent. It only shows state
 - `/leads` and `/leads/<id>`: look things up, services and prices, review replies
 - `/settings`: Anthony's info, email wording per track, lead search, sending
 - `/p/<slug>`: the sample or demo for one business (by link, not indexed)

@@ -1,4 +1,5 @@
 import nodemailer, { type Transporter } from "nodemailer";
+import { takePlace } from "./limit";
 
 let transporter: Transporter | null = null;
 
@@ -26,6 +27,7 @@ export type OutMail = {
   unsubscribeUrl?: string;
 };
 
+/** The only way an email leaves the app. Anything not addressed to you alone takes one of the day's places first, or stops. */
 export async function sendMail(m: OutMail): Promise<{ messageId: string }> {
   if (!gmailConfigured()) throw new Error("Gmail is not configured");
   const from = process.env.GMAIL_ADDRESS!;
@@ -34,6 +36,7 @@ export async function sendMail(m: OutMail): Promise<{ messageId: string }> {
     headers["List-Unsubscribe"] = `<${m.unsubscribeUrl}>, <mailto:${from}?subject=unsubscribe>`;
     headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click";
   }
+  if (m.to.trim().toLowerCase() !== from.trim().toLowerCase()) await takePlace();
   const info = await getTransporter().sendMail({
     from: { name: m.fromName, address: from },
     to: m.to,

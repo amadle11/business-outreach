@@ -540,6 +540,10 @@ a.cpill:hover { border-color: #d6d6df; color: var(--ink); }
 .pipe-last time { display: block; color: var(--mute); }
 .pipe-last a { text-decoration: none; font-weight: 560; }
 .pipe-last a:hover { text-decoration: underline; }
+.two { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; }
+.two dt { font-weight: 560; color: var(--ink-2); }
+.two dd { margin: 0; font-size: 13.5px; color: var(--ink-2); }
+.two dd b { display: block; color: var(--ink); font-size: 28px; line-height: 1.25; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .wk.sent li p { color: var(--ink-2); font-size: 13.5px; }
 .chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
 a.chip { text-decoration: none; }
@@ -561,6 +565,7 @@ a.chip { text-decoration: none; }
   .wk li > .btn { justify-self: start; }
   .wk .review { min-width: 0; }
   .rowi.lead3 { grid-template-columns: minmax(0, 1fr) auto; }
+  .two { grid-template-columns: minmax(0, 1fr); }
   .card.pipe { padding: 0; }
   .pipe li { grid-column: 1 / -1; padding: 16px 18px 14px; }
   .of-3 { grid-template-columns: 1fr; }

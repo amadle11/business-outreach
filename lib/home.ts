@@ -1,8 +1,8 @@
-import { PER_RUN } from "./autopilot";
 import { FIRST_SEND, nyDate, onHold } from "./clock";
 import { all, one } from "./db";
 import { emailIssue } from "./email-gate";
 import { fmtDate } from "./format";
+import { dailyLimit, limitReached, nextStep, usedToday } from "./limit";
 import { PASS_SCORE, readySplit } from "./ready";
 import { scrub } from "./scrub";
 import { setupProblems, type Settings } from "./settings";
@@ -10,7 +10,7 @@ import { IS_SITE, leadTrack } from "./tracks";
 import type { Business } from "./types";
 
 // What the home page shows (Anthony, Dec 28 2026): the whole pipeline in six numbers, each with what changed last and
-// when. It only reads. Counts per track are left out on purpose; trackCounts() in lib/flow.ts still has them.
+// when, and how the leads split into the two tracks (good site or bad site, Anthony, Dec 29). It only reads.
 
 /** What changed last. `at` is a database date, null when the app doesn't save one. */
 export type Latest = { text: string; id: number | null; at: string | null };
@@ -41,10 +41,10 @@ export async function homeNumbers(s: Settings) {
   const REAL = "FROM events e JOIN businesses b ON b.id=e.business_id WHERE e.type IN ('email_sent','followup_sent') AND b.is_sample=0";
   const lastSite = (col: "custom_built_at" | "qa_at", where: string) =>
     one<Hit>(`SELECT id, name, ${col} AS at FROM businesses WHERE is_sample=0 AND ${IS_SITE} AND custom_html IS NOT NULL AND ${col} IS NOT NULL AND ${where} ORDER BY ${col} DESC LIMIT 1`);
-  const [split, count, mails, newLead, newMail, site, lastBuilt, lastPassed, total, recent, lastSent, replies, lastReply, checked] = await Promise.all([
+  const [split, count, mails, newLead, newMail, site, lastBuilt, lastPassed, total, recent, lastSent, replies, lastReply, checked, used, full] = await Promise.all([
     readySplit(),
     one<{ n: number }>(`SELECT count(*) AS n FROM businesses WHERE ${KEPT}`),
-    all<Business>("SELECT id, name, email, listed_website, email_note, email_confirmed, status FROM businesses WHERE is_sample=0 AND email IS NOT NULL"),
+    all<Business>("SELECT id, name, email, listed_website, email_note, email_confirmed, status, site_call FROM businesses WHERE is_sample=0 AND email IS NOT NULL"),
     one<Hit>(`SELECT id, name, created_at AS at FROM businesses WHERE ${KEPT} ORDER BY created_at DESC, id DESC LIMIT 1`),
     one<Hit>("SELECT b.id, b.name, e.created_at AS at FROM events e JOIN businesses b ON b.id=e.business_id WHERE e.type='edit' AND e.detail LIKE 'Email found:%' AND b.is_sample=0 ORDER BY e.id DESC LIMIT 1"),
     // The demos never go through the quality check, so only websites are counted as built and passed.
@@ -61,6 +61,8 @@ export async function homeNumbers(s: Settings) {
     one<{ n: number }>("SELECT count(*) AS n FROM businesses WHERE needs_response=1"),
     one<Hit>("SELECT b.id, b.name, b.last_reply_at AS at FROM events e JOIN businesses b ON b.id=e.business_id WHERE e.type='reply' AND b.last_reply_at IS NOT NULL ORDER BY b.last_reply_at DESC LIMIT 1"),
     all<{ id: number; at: string | null }>("SELECT id, qa_at AS at FROM businesses WHERE is_sample=0 AND status='approved'"),
+    usedToday().catch(() => null),
+    limitReached(),
   ]);
 
   // Verified means the address passes the same check that runs right before a send.
@@ -74,7 +76,8 @@ export async function homeNumbers(s: Settings) {
 
   // What is stuck, and on what.
   const dates = new Map(checked.map((r) => [Number(r.id), r.at]));
-  const off = sendingOff(s);
+  const off = [...sendingOff(s), ...(full ? [`${full[0].toUpperCase()}${full.slice(1)}.`] : [])];
+  const next = nextStep();
   const blocked: Blocked[] = [
     ...(off.length ? [{ id: null, name: "Sending", reason: off.join(" "), at: null }] : []),
     ...split.held.filter(({ b }) => b.qa_status === "failed").map(({ b, reason }) => ({ id: b.id, name: b.name, reason: `Its website was held back: ${plain(reason)}`, at: dates.get(Number(b.id)) ?? null })),
@@ -84,13 +87,17 @@ export async function homeNumbers(s: Settings) {
 
   return {
     leads: { found: Number(count?.n ?? 0), verified, unsure: kept.length - verified, latest: leadLatest },
+    // Every lead with an email address, split by the call on its website.
+    tracks: { bad: kept.filter((b) => b.site_call === "bad").length, good: kept.filter((b) => b.site_call === "good").length, unknown: kept.filter((b) => !b.site_call).length },
     built: { n: Number(site?.built ?? 0), building: Number(site?.building ?? 0), checking: Number(site?.checking ?? 0), latest: lastBuilt && { ...lastBuilt, text: `${lastBuilt.name}, built` } },
     passed: { n: passed.length, needYes: passed.filter((b) => !b.ok_to_send).length, demos: split.go.length - passed.length, latest: lastPassed && { ...lastPassed, text: `${lastPassed.name}, passed` } },
     sent: {
       today: recent.filter((r) => day(r.at) === nyDate()).length,
       total: Number(total?.n ?? 0),
-      // The approved ramp (10, 15, then 20 a day) isn't in the app, so this is the only limit the code really has.
-      limit: `The app has no daily limit yet. It sends ${PER_RUN} at a time until every approved one is out, weekdays 9 to 5${onHold() ? `, from ${fmtDate(FIRST_SEND)}` : ""}.`,
+      /** Places used today. Null when the count can't be read, and then nothing is sent. */
+      used,
+      limit: dailyLimit(),
+      next: next && `Goes up to ${next.max} on ${fmtDate(next.from)}`,
       latest: lastSent && { ...lastSent, text: `${lastSent.name}, ${lastSent.type === "followup_sent" ? "follow up" : "first email"}` },
     },
     replies: { n: Number(replies?.n ?? 0), checked: s.last_inbox_check || null, latest: lastReply && { ...lastReply, text: `${lastReply.name}, wrote back` } },

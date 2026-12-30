@@ -218,6 +218,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                 {b.email && issue && <div className="small err">Can&apos;t be used yet: {issue.reason}.</div>}
                 {issue?.canConfirm && <ActionButton className="btn small" action={confirmEmail.bind(null, b.id)} label="The address is right" />}
               </dd>
+              <dt>Website</dt><dd>{b.site_call === "good" ? "Good site" : b.site_call === "bad" ? (theirs ? "Bad site" : "None, counts as a bad site") : <span className="muted">Not judged yet</span>}</dd>
               <dt>Phone</dt><dd>{b.phone || <span className="muted">none</span>}</dd>
               <dt>Address</dt><dd>{b.address || <span className="muted">none</span>}</dd>
               {b.maps_url && <><dt>Google</dt><dd><a href={b.maps_url} target="_blank" rel="noreferrer">Maps listing</a></dd></>}

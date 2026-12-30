@@ -50,8 +50,8 @@ export async function autoPick(now = false): Promise<{ picked: string[] }> {
   return { picked: rows.map((b) => b.name) };
 }
 
-/** Send what you approved, a few per call. Weekdays 9 AM to 5 PM New York time only, and never during the holiday hold. */
-export const PER_RUN = 4;
+/** Send what you approved, a few per call. Weekdays 9 AM to 5 PM New York time only, and never during the holiday hold. lib/limit.ts caps the day. */
+const PER_RUN = 4;
 export async function autoSend(): Promise<(SendSummary & { more: boolean }) | { skipped: string; more: false }> {
   const s = await getSettings();
   if (s.autopilot !== "1") return { skipped: "autopilot off", more: false };
@@ -59,7 +59,7 @@ export async function autoSend(): Promise<(SendSummary & { more: boolean }) | { 
   const due = (await readySplit()).go.filter((b) => b.ok_to_send);
   if (!due.length) return { skipped: "nothing approved", more: false };
   const r = await sendApproved(due.slice(0, PER_RUN).map((b) => b.id));
-  return { ...r, more: due.length > PER_RUN && r.errors.length === 0 };
+  return { ...r, more: due.length > PER_RUN && r.errors.length === 0 && !r.limited };
 }
 
 /** Sent to you right away when the Gmail check finds a reply. */

@@ -26,21 +26,21 @@ function Tile({ label, n, unit, children, latest, none }: { label: string; n: nu
   );
 }
 
-// The pipeline at a glance (Anthony, Dec 28 2026): six numbers, what changed last for each, and the reason for anything
-// stuck. Nothing here starts a build, approves a sample or sends. Approve, Redesign and Skip are on each lead's page.
+// The pipeline at a glance (Anthony, Dec 28 2026): six numbers, what changed last for each, the two tracks, and the
+// reason for anything stuck. Nothing here starts a build, approves a sample or sends. Approve, Redesign and Skip are on each lead's page.
 export default async function Home() {
   const s = await getSettings();
-  const { leads, built, passed, sent, replies, blocked, waiting } = await homeNumbers(s);
+  const { leads, tracks, built, passed, sent, replies, blocked, waiting } = await homeNumbers(s);
   const wrote = replies.n ? await all<Business>("SELECT * FROM businesses WHERE needs_response=1 ORDER BY last_reply_at DESC") : [];
   const out = await all<Business>(`SELECT ${LEAN} FROM businesses WHERE status IN ('contacted','replied','talking') AND needs_response=0 ORDER BY contacted_at DESC LIMIT 40`);
 
   return (
     <div className="stack lg">
-      <PageHead title="Where things stand" sub={`${replies.n ? `${s1(replies.n, "reply needs", "replies need")} an answer.` : "No replies are waiting."} ${blocked.list.length ? `${s1(blocked.list.length, "thing is", "things are")} blocked, with the reason below.` : "Nothing is blocked."}`}>
+      <PageHead title="Business Outreach" sub={`${replies.n ? `${s1(replies.n, "reply needs", "replies need")} an answer.` : "No replies are waiting."} ${blocked.list.length ? `${s1(blocked.list.length, "thing is", "things are")} blocked, with the reason below.` : "Nothing is blocked."}`}>
         <ActionButton action={checkInboxNow} label="Check for replies" busyLabel="Checking…" />
       </PageHead>
 
-      <ol className="card pipe" id="pipeline">
+      <ol className="card pipe" id="pipeline" aria-label="Business Outreach pipeline">
         <Tile label="Leads found" n={leads.found} latest={leads.latest} none="No leads yet">
           <p><b>{leads.verified}</b> with a verified email</p>
           {leads.unsure > 0 && <p>{leads.unsure} more with an address that didn&apos;t pass the check</p>}
@@ -55,7 +55,8 @@ export default async function Home() {
         </Tile>
         <Tile label="Emails sent" n={sent.today} unit="today" latest={sent.latest} none="Nothing has gone out yet">
           <p><b>{sent.total}</b> in total</p>
-          <p>{sent.limit}</p>
+          <p>{sent.used === null ? "Today's count can't be read, so nothing is sent" : `${sent.used} of today's limit of ${sent.limit} used`}</p>
+          {sent.next && <p>{sent.next}</p>}
         </Tile>
         <Tile label="Replies waiting" n={replies.n} latest={replies.latest} none="No business has written back yet">
           <p>{replies.checked ? `Gmail last checked ${fmtDate(replies.checked, true)}` : "Gmail hasn't been checked yet"}</p>
@@ -64,6 +65,16 @@ export default async function Home() {
           <p>{blocked.list.length ? "Each one and its reason is right below" : "Everything can move"}</p>
         </Tile>
       </ol>
+
+      <section className="card" id="tracks">
+        <h3>The two tracks</h3>
+        <dl className="two">
+          <div><dt>Bad site, or none</dt><dd><b>{tracks.bad}</b>Meant for the website offer first</dd></div>
+          <div><dt>Good site</dt><dd><b>{tracks.good}</b>Meant for the process offer</dd></div>
+          <div><dt>Not judged yet</dt><dd><b>{tracks.unknown}</b>The app couldn&apos;t tell from its website check</dd></div>
+        </dl>
+        <p className="muted small" style={{ margin: "14px 0 0" }}>Counts every lead with an email address.</p>
+      </section>
 
       {blocked.list.length > 0 && (
         <section className="card" id="blocked">

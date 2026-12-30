@@ -51,11 +51,11 @@ export async function checkPendingSites(limit = 4): Promise<{ checked: number; o
     const found = foundSites[i];
     if (found) {
       await run(
-        "UPDATE businesses SET status='modern_site', listed_website=?, site_checked_at=datetime('now'), updated_at=datetime('now') WHERE id=?",
+        "UPDATE businesses SET status='modern_site', listed_website=?, site_call=NULL, site_checked_at=datetime('now'), updated_at=datetime('now') WHERE id=?",
         [`https://${found}`, b.id],
       );
     } else {
-      await run("UPDATE businesses SET status='new', site_checked_at=datetime('now'), updated_at=datetime('now') WHERE id=?", [b.id]);
+      await run("UPDATE businesses SET status='new', site_call='bad', site_checked_at=datetime('now'), updated_at=datetime('now') WHERE id=?", [b.id]);
       await logEvent(b.id, "found", `No website on Google or at the usual addresses. Found via "${b.search_query}"`);
     }
   }
@@ -71,14 +71,16 @@ export async function checkPendingSites(limit = 4): Promise<{ checked: number; o
     // Systems and Automations leads don't need a bad website, just office work and an address to write to.
     // A website lead whose site turns out fine becomes one of those, as long as we can email them (Anthony, Dec 27 2026).
     const outdatedSite = !!a && !a.skipped && a.major && score >= min;
+    // Good site or bad site, for the two tracks. A site that couldn't be opened keeps the call it had, if any.
+    const call = a && !a.skipped ? (outdatedSite ? "bad" : "good") : null;
     const fine = b.lead_type !== "has_site" && !outdatedSite && !!a && !a.skipped && !!(b.email || email);
     const ops = b.lead_type === "has_site" || fine;
     const keep = !isExcluded(b) && (ops || outdatedSite);
     if (fine && keep) await run("UPDATE businesses SET lead_type='has_site', tracks=? WHERE id=?", [opsTracks(`${b.category ?? ""} ${b.search_query ?? ""}`), b.id]);
     await run(
-      `UPDATE businesses SET status=?, site_score=?, site_issues=?, site_checked_at=datetime('now'),
+      `UPDATE businesses SET status=?, site_score=?, site_issues=?, site_call=coalesce(?, site_call), site_checked_at=datetime('now'),
          email=coalesce(email, ?), updated_at=datetime('now') WHERE id=?`,
-      [keep ? "new" : "modern_site", score, JSON.stringify(a?.issues ?? []), email, b.id],
+      [keep ? "new" : "modern_site", score, JSON.stringify(a?.issues ?? []), call, email, b.id],
     );
     if (keep) {
       outdated++;
