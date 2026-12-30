@@ -78,7 +78,7 @@ CREATE TABLE IF NOT EXISTS suppression (
 );
 `;
 
-function getClient(): Client {
+export function getClient(): Client {
   if (!client) {
     client = createClient({
       url: process.env.DATABASE_URL || "file:local.db",
@@ -153,19 +153,38 @@ const MIGRATIONS = [
      tracks=CASE WHEN category LIKE '%account%' OR category LIKE '%property%' OR category LIKE '%medical%' OR category LIKE '%dental%' OR category LIKE '%dentist%'
        OR category LIKE '%clinic%' OR category LIKE '%insurance%' OR category LIKE '%law%' OR category LIKE '%staffing%' THEN 'automations,systems' ELSE 'systems,automations' END
    WHERE status='modern_site' AND is_sample=0 AND email IS NOT NULL AND listed_website IS NOT NULL`,
+  // Dec 29: one row per email that left for a business, by New York day. lib/limit.ts counts them.
+  "CREATE TABLE IF NOT EXISTS sends (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')))",
+  "CREATE INDEX IF NOT EXISTS idx_sends_day ON sends(day)",
+  // Dec 29: is their own website good or bad? 'bad' includes having none. Empty when the app can't tell.
+  "ALTER TABLE businesses ADD COLUMN site_call TEXT",
+  // The calls the earlier website checks already made. A check that was blocked or skipped made none, and neither did a
+  // score of 0 with no record of the check, because both look the same afterwards.
+  `UPDATE businesses SET site_call=CASE
+     WHEN lead_type IN ('no_site','outdated') THEN 'bad'
+     ELSE coalesce(
+       (SELECT CASE WHEN json_extract(e.meta,'$.skipped') IS NOT NULL THEN NULL
+                    WHEN json_extract(e.meta,'$.major')=1 AND json_extract(e.meta,'$.score')>=coalesce((SELECT CAST(value AS INTEGER) FROM settings WHERE key='min_outdated_score'),35) THEN 'bad'
+                    ELSE 'good' END
+          FROM events e WHERE e.business_id=businesses.id AND e.type='found' AND json_type(e.meta)='object' AND e.created_at>=businesses.site_checked_at ORDER BY e.id DESC LIMIT 1),
+       CASE WHEN site_score>0 AND site_score<coalesce((SELECT CAST(value AS INTEGER) FROM settings WHERE key='min_outdated_score'),35) THEN 'good' END)
+     END
+   WHERE site_call IS NULL AND is_sample=0 AND site_checked_at IS NOT NULL AND status NOT IN ('modern_site','checking')`,
 ];
 
 /**
  * The hosting plan allows about 50 database calls per request, so a start that has nothing to add makes just one.
- * The list's own length is the version: adding a line above is enough to have it run once.
+ * The list's own length is the version: adding a line above is enough to have it run once. Only the new lines run, so
+ * a line that moved leads on one day never moves others later.
  */
 const VERSION = `s${MIGRATIONS.length}`;
-async function migrate(c: Client) {
+export async function migrate(c: Client) {
   const now = await c.execute("SELECT value FROM settings WHERE key='schema_version'").catch(() => null);
   if (now?.rows[0]?.value === VERSION) return;
   await c.executeMultiple(SCHEMA);
   const have = new Set((await c.execute("PRAGMA table_info(businesses)")).rows.map((r) => String(r.name)));
-  for (const m of MIGRATIONS) {
+  const done = Number(String(now?.rows[0]?.value ?? "").match(/^s(\d+)$/)?.[1] ?? 0);
+  for (const m of MIGRATIONS.slice(done < MIGRATIONS.length ? done : 0)) {
     const col = m.match(/ADD COLUMN (\w+)/)?.[1];
     if (col && have.has(col)) continue;
     await c.execute(m).catch((e) => {

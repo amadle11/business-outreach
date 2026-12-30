@@ -50,7 +50,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           return { t: "Held back", d: `Its sample didn't make it, so Anthony never sees it. ${(found.qa_notes ?? "").slice(0, 200)}`, a: drop };
         return {
           t: b.redesign_note ? "Being redone from your note" : "The sample is being built",
-          d: b.redesign_note ? `Your note: ${b.redesign_note}` : "It shows up on This week once it passes the quality check.",
+          d: b.redesign_note ? `Your note: ${b.redesign_note}` : "It shows up on Home once it passes the quality check.",
           a: <ActionButton className="btn" action={unreviewLeads.bind(null, [b.id])} label="Take it out of the batch" />,
         };
       case "approved":
@@ -218,6 +218,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                 {b.email && issue && <div className="small err">Can&apos;t be used yet: {issue.reason}.</div>}
                 {issue?.canConfirm && <ActionButton className="btn small" action={confirmEmail.bind(null, b.id)} label="The address is right" />}
               </dd>
+              <dt>Website</dt><dd>{b.site_call === "good" ? "Good site" : b.site_call === "bad" ? (theirs ? "Bad site" : "None, counts as a bad site") : <span className="muted">Not judged yet</span>}</dd>
               <dt>Phone</dt><dd>{b.phone || <span className="muted">none</span>}</dd>
               <dt>Address</dt><dd>{b.address || <span className="muted">none</span>}</dd>
               {b.maps_url && <><dt>Google</dt><dd><a href={b.maps_url} target="_blank" rel="noreferrer">Maps listing</a></dd></>}

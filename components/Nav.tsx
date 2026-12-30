@@ -8,7 +8,7 @@ export { Icon, ICONS };
 export default function Nav({ replies, live }: { replies: number; live: boolean }) {
   const path = usePathname();
   const items = [
-    { href: "/", label: "This week", icon: ICONS.today, n: replies },
+    { href: "/", label: "Home", icon: ICONS.today, n: replies },
     { href: "/leads", label: "Leads", icon: ICONS.pipeline, n: 0 },
     { href: "/settings", label: "Settings", icon: ICONS.settings, n: 0 },
   ];

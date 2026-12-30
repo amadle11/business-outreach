@@ -3,6 +3,7 @@ import { isSuppressed, setStatus } from "./businesses";
 import { FIRST_SEND, HOLD_REASON, onHold } from "./clock";
 import { checkEmail } from "./email-gate";
 import { composeEmail, unsubscribeUrl } from "./outreach";
+import { DailyLimit, limitReached } from "./limit";
 import { gmailConfigured, sendMail } from "./mail";
 import { isShown } from "./ready";
 import { getSettings, setupProblems, type Settings } from "./settings";
@@ -13,6 +14,8 @@ export type SendSummary = {
   tests: number;
   skipped: { name: string; reason: string }[];
   errors: { name: string; error: string }[];
+  /** The day's limit stopped at least one. */
+  limited?: boolean;
 };
 
 function addDays(days: number) {
@@ -27,6 +30,8 @@ export async function sendApproved(ids?: number[]): Promise<SendSummary> {
   let rows = await all<Business>("SELECT * FROM businesses WHERE status = 'approved' ORDER BY id");
   if (ids) rows = rows.filter((r) => ids.includes(r.id));
   const out: SendSummary = { emailed: 0, tests: 0, skipped: [], errors: [] };
+  // The day's limit comes first (lib/limit.ts). lib/mail.ts checks it again for every single email.
+  let full = live ? await limitReached() : null;
 
   for (const b of rows) {
     if (await isSuppressed(b)) {
@@ -60,6 +65,11 @@ export async function sendApproved(ids?: number[]): Promise<SendSummary> {
         out.skipped.push({ name: b.name, reason: `email paused: ${problems[0]}` });
         continue;
       }
+      if (live && full) {
+        out.skipped.push({ name: b.name, reason: full });
+        out.limited = true;
+        continue;
+      }
       const m = composeEmail(b, s);
       if (!live) {
         // Test mode: send the exact email to yourself instead of the business.
@@ -87,6 +97,12 @@ export async function sendApproved(ids?: number[]): Promise<SendSummary> {
       await markContacted(b, s, `Emailed ${b.email}: "${m.subject}"`, r.messageId);
       out.emailed++;
     } catch (e) {
+      if (e instanceof DailyLimit) {
+        full = e.message;
+        out.skipped.push({ name: b.name, reason: full });
+        out.limited = true;
+        continue;
+      }
       const msg = e instanceof Error ? e.message : String(e);
       await logEvent(b.id, "error", `Send failed: ${msg}`);
       out.errors.push({ name: b.name, error: msg });
@@ -115,6 +131,7 @@ export async function sendDueFollowups(limit = 5): Promise<{ sent: number; more:
   if (onHold()) return { sent: 0, more: false };
   const s = await getSettings();
   if (s.followup_enabled !== "1" || s.live_sending !== "1" || setupProblems(s).length > 0) return { sent: 0, more: false };
+  if (await limitReached()) return { sent: 0, more: false };
   const today = new Date().toISOString().slice(0, 10);
   const due = await all<Business>(
     `SELECT * FROM businesses WHERE status='contacted' AND channel='email' AND followups_sent=0
@@ -147,6 +164,8 @@ export async function sendDueFollowups(limit = 5): Promise<{ sent: number; more:
       await logEvent(b.id, "followup_sent", b.is_sample ? "Follow-up simulated (sample lead)" : `Follow-up email sent to ${b.email}`);
       n++;
     } catch (e) {
+      // Today's places are gone: the rest stay due and go out another day.
+      if (e instanceof DailyLimit) return { sent: n, more: false };
       await logEvent(b.id, "error", `Follow-up failed: ${e instanceof Error ? e.message : e}`);
     }
   }

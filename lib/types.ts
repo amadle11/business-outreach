@@ -59,6 +59,8 @@ export type Business = {
   site_score: number | null;
   site_issues: string | null;
   site_checked_at: string | null;
+  /** Their own website: 'good', 'bad' (or none at all), or null when the app can't tell. */
+  site_call: "good" | "bad" | null;
   custom_html: string | null;
   custom_built_at: string | null;
   qa_status: string | null;
